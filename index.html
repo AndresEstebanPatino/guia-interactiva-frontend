@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Guía web interactiva y estática para aprender Git, GitHub, HTML, CSS, JavaScript, IA como copiloto e introducción a React antes de 10.º grado.">
+  <title>Ruta Frontend de Vacaciones — Guía Interactiva</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <!--
+    Enlace para personas que navegan con teclado o lector de pantalla:
+    permite saltar la barra superior e ir directo al contenido principal.
+  -->
+  <a class="enlace-saltar" href="#contenido-principal">Saltar al contenido principal</a>
+
+  <header class="cabecera-sitio">
+    <div class="contenedor cabecera-contenido">
+      <a class="marca" href="#inicio" aria-label="Ir al inicio de Ruta Frontend de Vacaciones">
+        <span class="marca-icono" aria-hidden="true">&lt;/&gt;</span>
+        <span class="marca-texto">
+          <strong id="titulo-cabecera">Ruta Frontend</strong>
+          <small>Guía práctica · 10.º grado</small>
+        </span>
+      </a>
+
+      <nav class="nav-principal" aria-label="Navegación principal">
+        <ul class="nav-lista">
+          <li><a class="nav-enlace" href="#inicio" data-nav="inicio">Ruta</a></li>
+          <li><a class="nav-enlace" href="#flujo-pr" data-nav="flujo-pr">Entregas PR</a></li>
+          <li><a class="nav-enlace" href="#progreso" data-nav="progreso">Mi progreso</a></li>
+        </ul>
+      </nav>
+
+      <div class="progreso-cabecera" aria-label="Avance general en la ruta">
+        <span id="resumen-avance-cabecera" class="progreso-cabecera-texto">0% completado</span>
+        <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
+          <div id="barra-avance-cabecera" class="barra-progreso-relleno" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!--
+    Aviso silencioso que solo aparece si el navegador bloquea localStorage
+    (por ejemplo, en ciertos modos privados muy estrictos).
+  -->
+  <div id="aviso-almacenamiento" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>
+        Tu navegador no permitió guardar en <code>localStorage</code>. Puedes usar toda la guía sin problema,
+        pero el progreso no se conservará si cierras esta pestaña.
+      </p>
+    </div>
+  </div>
+
+  <!--
+    tabindex="-1" permite mover el foco aquí por código cuando cambiamos de vista
+    sin agregar el contenedor al orden normal de la tecla Tab.
+  -->
+  <main id="contenido-principal" class="contenedor contenido-principal" tabindex="-1">
+    <noscript>
+      <section class="tarjeta aviso-noscript">
+        <h1>Activa JavaScript para usar la guía interactiva</h1>
+        <p>
+          Esta guía funciona 100% en tu navegador sin servidores ni cuentas, pero necesita JavaScript
+          para mostrar los módulos, guardar tu avance y calcular tu rúbrica.
+        </p>
+      </section>
+    </noscript>
+  </main>
+
+  <!-- Región invisible para anunciar cambios importantes a lectores de pantalla -->
+  <div id="anuncio-accesible" class="solo-lectores" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="pie-sitio">
+    <div class="contenedor pie-contenido">
+      <p>
+        <strong>Hecha con HTML, CSS y JavaScript vanilla.</strong>
+        Abre los archivos de esta carpeta en tu editor: este mismo código es un ejemplo real que puedes leer y mejorar.
+      </p>
+      <p class="pie-nota">
+        Entrega cada proyecto como Pull Request a tu mentor en GitHub.
+      </p>
+    </div>
+  </footer>
+
+  <!--
+    ¿Por qué usamos etiquetas <script> normales y no type="module"?
+    Para que puedas abrir index.html directamente con doble clic (file://)
+    sin necesitar un servidor local ni herramientas de compilación.
+    El orden importa: primero los datos, luego el almacenamiento y por último la app.
+  -->
+  <script src="data/ruta.js"></script>
+  <script src="js/almacenamiento.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

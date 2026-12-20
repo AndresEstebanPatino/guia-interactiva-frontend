@@ -1,0 +1,1180 @@
+/* ==========================================================================
+   Estilos de la Ruta Frontend de Vacaciones
+   Enfoque: mobile-first, accesible (WCAG AA) y fácil de leer para estudiantes.
+   ========================================================================== */
+
+:root {
+  /* Paleta cálida inspirada en papel y verde cafetal con contraste >= 4.5:1 */
+  --color-fondo: #faf8f5;
+  --color-superficie: #ffffff;
+  --color-superficie-suave: #f2eee7;
+  --color-borde: #d9d2c7;
+  --color-borde-control: #6f6861;
+
+  --color-texto: #1c1917;
+  --color-texto-secundario: #4b453f;
+
+  /* Verde principal: contraste 6.3:1 con texto blanco */
+  --color-primario: #0f6b4b;
+  --color-primario-oscuro: #0b5239;
+  --color-primario-suave: #e6f4ee;
+
+  /* Acento para el Reto inicial */
+  --color-reto-fondo: #fef4e8;
+  --color-reto-borde: #b45309;
+  --color-reto-texto: #7c2d12;
+
+  /* Acento para recursos pendientes por confirmar */
+  --color-pendiente-fondo: #fef3c7;
+  --color-pendiente-borde: #b45309;
+  --color-pendiente-texto: #78350f;
+
+  /* Acento de peligro (botón de reiniciar progreso) */
+  --color-peligro: #b91c1c;
+  --color-peligro-oscuro: #991b1b;
+
+  /* Foco visible de alto contraste para navegación con teclado */
+  --color-foco: #1d4ed8;
+
+  /* Bloques de código */
+  --color-codigo-fondo: #1e242b;
+  --color-codigo-texto: #f3f4f6;
+
+  /* Tipografía del sistema: carga instantánea incluso sin internet (file://) */
+  --fuente-base: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fuente-codigo: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Espacios y radios consistentes */
+  --radio-pequeno: 6px;
+  --radio-medio: 12px;
+  --radio-grande: 16px;
+  --sombra-suave: 0 2px 8px rgba(28, 25, 23, 0.06);
+  --ancho-maximo: 1040px;
+}
+
+/* Hace que el ancho de cada caja incluya padding y borde */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fuente-base);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-texto);
+  background-color: var(--color-fondo);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Foco siempre visible al navegar con teclado (nunca usar outline: none sin reemplazo) */
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+/* Utilidad para textos útiles solo para lectores de pantalla */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Enlace "Saltar al contenido": oculto hasta recibir foco con teclado */
+.enlace-saltar {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  background-color: var(--color-primario-oscuro);
+  color: #ffffff;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio-pequeno);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.enlace-saltar:focus {
+  top: 1rem;
+}
+
+.contenedor {
+  width: 100%;
+  max-width: var(--ancho-maximo);
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+/* ==========================================================================
+   Cabecera y navegación
+   ========================================================================== */
+
+.cabecera-sitio {
+  background-color: var(--color-superficie);
+  border-bottom: 1px solid var(--color-borde);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.cabecera-contenido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--color-texto);
+  text-decoration: none;
+}
+
+.marca-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-primario);
+  color: #ffffff;
+  font-family: var(--fuente-codigo);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.marca-texto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.marca-texto strong {
+  font-size: 1rem;
+}
+
+.marca-texto small {
+  font-size: 0.8rem;
+  color: var(--color-texto-secundario);
+}
+
+.nav-lista {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-enlace {
+  display: inline-block;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radio-pequeno);
+  color: var(--color-texto);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.nav-enlace:hover {
+  background-color: var(--color-superficie-suave);
+}
+
+.nav-enlace[aria-current="page"] {
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.progreso-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.progreso-cabecera-texto {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  white-space: nowrap;
+}
+
+.barra-progreso {
+  width: 100%;
+  height: 0.65rem;
+  background-color: var(--color-superficie-suave);
+  border: 1px solid var(--color-borde);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.barra-progreso-compacta {
+  flex: 1;
+  height: 0.5rem;
+}
+
+.barra-progreso-relleno {
+  height: 100%;
+  background-color: var(--color-primario);
+  transition: width 0.25s ease;
+}
+
+.aviso-sistema {
+  background-color: var(--color-pendiente-fondo);
+  border-bottom: 1px solid var(--color-pendiente-borde);
+  color: var(--color-pendiente-texto);
+  padding: 0.65rem 0;
+  font-size: 0.92rem;
+}
+
+.aviso-sistema p {
+  margin: 0;
+}
+
+/* ==========================================================================
+   Contenido principal y tipografía
+   ========================================================================== */
+
+.contenido-principal {
+  flex: 1;
+  padding-top: 1.5rem;
+  padding-bottom: 3rem;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  margin-top: 0;
+  color: var(--color-texto);
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin-bottom: 0.75rem;
+}
+
+h2 {
+  font-size: 1.35rem;
+  margin-bottom: 0.6rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.45rem;
+}
+
+p {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  max-width: 72ch;
+}
+
+code {
+  font-family: var(--fuente-codigo);
+  font-size: 0.9em;
+  background-color: var(--color-superficie-suave);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Tarjetas, etiquetas y botones reutilizables
+   ========================================================================== */
+
+.tarjeta {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1.25rem;
+  box-shadow: var(--sombra-suave);
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.etiqueta-primaria {
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.etiqueta-reto {
+  background-color: var(--color-reto-fondo);
+  color: var(--color-reto-texto);
+  border: 1px solid var(--color-reto-borde);
+}
+
+.etiqueta-pendiente {
+  background-color: var(--color-pendiente-fondo);
+  color: var(--color-pendiente-texto);
+  border: 1px solid var(--color-pendiente-borde);
+}
+
+.etiqueta-neutra {
+  background-color: var(--color-superficie-suave);
+  color: var(--color-texto-secundario);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radio-pequeno);
+  border: 2px solid transparent;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  min-height: 44px; /* Tamaño mínimo cómodo para tocar en celular */
+}
+
+.boton-primario {
+  background-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.boton-primario:hover {
+  background-color: var(--color-primario-oscuro);
+}
+
+.boton-secundario {
+  background-color: var(--color-superficie);
+  color: var(--color-primario-oscuro);
+  border-color: var(--color-primario);
+}
+
+.boton-secundario:hover {
+  background-color: var(--color-primario-suave);
+}
+
+.boton-sutil {
+  background-color: var(--color-superficie-suave);
+  color: var(--color-texto);
+  border-color: var(--color-borde);
+}
+
+.boton-sutil:hover {
+  border-color: var(--color-borde-control);
+}
+
+.boton-peligro {
+  background-color: var(--color-superficie);
+  color: var(--color-peligro);
+  border-color: var(--color-peligro);
+}
+
+.boton-peligro:hover {
+  background-color: var(--color-peligro);
+  color: #ffffff;
+}
+
+.grupo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* ==========================================================================
+   Portada (Inicio)
+   ========================================================================== */
+
+.hero {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-grande);
+  padding: 1.5rem;
+  margin-bottom: 1.75rem;
+  box-shadow: var(--sombra-suave);
+}
+
+.hero-subtitulo {
+  font-size: 1.1rem;
+  color: var(--color-primario-oscuro);
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.hero-descripcion {
+  color: var(--color-texto-secundario);
+  margin-bottom: 1.25rem;
+}
+
+.seccion-inicio {
+  margin-bottom: 2rem;
+}
+
+.seccion-cabecera {
+  margin-bottom: 1rem;
+}
+
+.seccion-cabecera p {
+  color: var(--color-texto-secundario);
+  margin-bottom: 0;
+}
+
+/* Ciclo pedagógico en portada */
+.lista-ciclo-portada {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.item-ciclo-portada {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 0.9rem 1rem;
+}
+
+.item-ciclo-portada strong {
+  display: block;
+  color: var(--color-primario-oscuro);
+  margin-bottom: 0.2rem;
+}
+
+.item-ciclo-portada p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--color-texto-secundario);
+}
+
+/* Cuadrícula de módulos */
+.cuadricula-modulos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+.tarjeta-modulo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1.25rem;
+  box-shadow: var(--sombra-suave);
+}
+
+.tarjeta-modulo-completado {
+  border-color: var(--color-primario);
+}
+
+.modulo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.modulo-numero {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-primario-oscuro);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.modulo-lema {
+  font-weight: 600;
+  color: var(--color-texto-secundario);
+  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+}
+
+.modulo-resumen {
+  font-size: 0.94rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.75rem;
+}
+
+.modulo-proyecto-linea {
+  font-size: 0.88rem;
+  background-color: var(--color-superficie-suave);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radio-pequeno);
+  margin-bottom: 0.75rem;
+}
+
+.modulo-pie {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-superficie-suave);
+}
+
+.modulo-progreso-fila {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.35rem;
+}
+
+/* ==========================================================================
+   Vista de Módulo (Reto -> Explora -> Practica -> Construye -> Reflexiona -> Evalúa)
+   ========================================================================== */
+
+.miga-pan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.enlace-volver {
+  color: var(--color-primario-oscuro);
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
+}
+
+.enlace-volver:hover {
+  text-decoration: underline;
+}
+
+.encabezado-modulo {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-grande);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.encabezado-modulo-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Barra de las 6 fases del ciclo pedagógico */
+.ciclo-nav {
+  margin-bottom: 1.25rem;
+}
+
+.ciclo-botones {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.boton-fase {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radio-pequeno);
+  border: 2px solid var(--color-borde);
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.boton-fase:hover {
+  border-color: var(--color-primario);
+}
+
+.boton-fase-activa {
+  background-color: var(--color-primario);
+  border-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.boton-fase-completa:not(.boton-fase-activa) {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario);
+  color: var(--color-primario-oscuro);
+}
+
+.fase-estado-icono {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.barra-modo-vista {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+}
+
+/* Paneles de fase */
+.panel-fase {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-grande);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--sombra-suave);
+}
+
+.panel-fase-reto {
+  border-left: 5px solid var(--color-reto-borde);
+}
+
+.fase-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-superficie-suave);
+}
+
+.caja-reto-escenario {
+  background-color: var(--color-reto-fondo);
+  border: 1px solid var(--color-reto-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.caja-reto-escenario h3 {
+  color: var(--color-reto-texto);
+}
+
+.caja-pista {
+  background-color: var(--color-superficie-suave);
+  border-radius: var(--radio-pequeno);
+  padding: 0.85rem 1rem;
+  font-size: 0.94rem;
+  margin-bottom: 1rem;
+}
+
+/* Conceptos en Explora */
+.lista-conceptos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.tarjeta-concepto {
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+}
+
+.tarjeta-concepto p {
+  margin-bottom: 0;
+  color: var(--color-texto-secundario);
+}
+
+/* Bloques de código */
+.bloque-codigo {
+  margin: 1.25rem 0;
+  border-radius: var(--radio-medio);
+  overflow: hidden;
+  border: 1px solid #303841;
+}
+
+.bloque-codigo-titulo {
+  background-color: #283039;
+  color: #e5e7eb;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.55rem 1rem;
+}
+
+.bloque-codigo pre {
+  margin: 0;
+  padding: 1rem;
+  background-color: var(--color-codigo-fondo);
+  color: var(--color-codigo-texto);
+  overflow-x: auto;
+  font-family: var(--fuente-codigo);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.bloque-codigo pre code {
+  background-color: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* Recursos y estado PENDIENTE ("Recurso por confirmar") */
+.lista-recursos {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tarjeta-recurso {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  background-color: var(--color-fondo);
+}
+
+.tarjeta-recurso-pendiente {
+  border-style: dashed;
+  border-color: var(--color-pendiente-borde);
+  background-color: #fffdf7;
+}
+
+.recurso-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.recurso-nota-pendiente {
+  font-size: 0.88rem;
+  color: var(--color-pendiente-texto);
+  margin-bottom: 0;
+}
+
+.recurso-enlace {
+  color: var(--color-primario-oscuro);
+  font-weight: 700;
+}
+
+/* Listas de verificación (Practica y Construye) */
+.lista-checklist {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.item-checklist {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 0.9rem 1rem;
+  background-color: var(--color-fondo);
+}
+
+.item-checklist-marcado {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario);
+}
+
+.etiqueta-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.etiqueta-checkbox input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+  accent-color: var(--color-primario);
+  cursor: pointer;
+}
+
+.texto-checklist strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.texto-checklist span {
+  display: block;
+  color: var(--color-texto-secundario);
+  font-size: 0.94rem;
+}
+
+/* Campos de texto (notas del reto, reflexiones y enlace PR) */
+.campo-grupo {
+  margin-bottom: 1.15rem;
+}
+
+.campo-etiqueta {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.campo-ayuda {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.45rem;
+}
+
+.campo-texto,
+.campo-area {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 2px solid var(--color-borde-control);
+  border-radius: var(--radio-pequeno);
+  font-family: inherit;
+  font-size: 0.96rem;
+  color: var(--color-texto);
+  background-color: var(--color-superficie);
+}
+
+.campo-area {
+  min-height: 105px;
+  resize: vertical;
+}
+
+.estado-guardado {
+  font-size: 0.84rem;
+  color: var(--color-primario-oscuro);
+  font-weight: 600;
+  margin-top: 0.35rem;
+  min-height: 1.25rem;
+}
+
+.caja-entregable {
+  background-color: var(--color-primario-suave);
+  border: 1px solid var(--color-primario);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.caja-entregable h3 {
+  color: var(--color-primario-oscuro);
+}
+
+.detalles-pr {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 0.85rem 1rem;
+  background-color: var(--color-fondo);
+  margin-top: 1rem;
+}
+
+.detalles-pr summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--color-primario-oscuro);
+}
+
+/* ==========================================================================
+   Rúbrica interactiva de 4 niveles (Evalúa)
+   ========================================================================== */
+
+.criterio-rubrica {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  margin: 0 0 1.25rem;
+  background-color: var(--color-fondo);
+}
+
+.criterio-rubrica legend {
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 0 0.4rem;
+}
+
+.criterio-evidencia {
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.85rem;
+}
+
+.niveles-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+.opcion-nivel {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem;
+  border: 2px solid var(--color-borde);
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-superficie);
+  cursor: pointer;
+}
+
+.opcion-nivel:hover {
+  border-color: var(--color-primario);
+}
+
+.opcion-nivel-seleccionada {
+  border-color: var(--color-primario);
+  background-color: var(--color-primario-suave);
+}
+
+.opcion-nivel input[type="radio"] {
+  margin-top: 0.2rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  accent-color: var(--color-primario);
+}
+
+.opcion-nivel-titulo {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.opcion-nivel-desc {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+}
+
+.resumen-rubrica {
+  background-color: var(--color-superficie-suave);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+/* Navegación entre fases al pie del panel */
+.navegacion-fases {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-superficie-suave);
+}
+
+/* ==========================================================================
+   Vistas de Flujo PR y Mi Progreso
+   ========================================================================== */
+
+.lista-pasos-pr {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.paso-pr {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-left: 4px solid var(--color-primario);
+  border-radius: var(--radio-medio);
+  padding: 1rem 1.15rem;
+}
+
+.paso-pr p {
+  margin-bottom: 0;
+  color: var(--color-texto-secundario);
+}
+
+.resumen-metricas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+
+.metrica {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+}
+
+.metrica-valor {
+  display: block;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--color-primario-oscuro);
+}
+
+.metrica-etiqueta {
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+}
+
+.tabla-progreso-lista {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+
+.fila-progreso-modulo {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.confirmacion-reinicio {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: var(--radio-medio);
+  border: 2px solid var(--color-peligro);
+  background-color: #fef2f2;
+}
+
+/* ==========================================================================
+   Pie de página
+   ========================================================================== */
+
+.pie-sitio {
+  border-top: 1px solid var(--color-borde);
+  background-color: var(--color-superficie);
+  padding: 1.25rem 0;
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+}
+
+.pie-contenido p {
+  margin-bottom: 0.35rem;
+}
+
+.pie-nota {
+  margin-bottom: 0;
+  font-weight: 600;
+  color: var(--color-primario-oscuro);
+}
+
+/* ==========================================================================
+   Adaptación a pantallas medianas y grandes (mobile-first)
+   ========================================================================== */
+
+@media (min-width: 640px) {
+  .progreso-cabecera {
+    width: auto;
+    min-width: 190px;
+  }
+
+  .lista-ciclo-portada {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cuadricula-modulos {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ciclo-botones {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .lista-conceptos {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .niveles-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .resumen-metricas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  h1 {
+    font-size: 2.1rem;
+  }
+
+  .hero {
+    padding: 2rem;
+  }
+
+  .lista-ciclo-portada {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .ciclo-botones {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .niveles-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .fila-progreso-modulo {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Respeta la preferencia del usuario si solicita menos animaciones */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .barra-progreso-relleno {
+    transition: none;
+  }
+}
