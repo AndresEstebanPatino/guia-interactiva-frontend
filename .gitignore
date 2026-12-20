@@ -1,0 +1,6 @@
+# Soluciones y guías privadas del mentor (se ejecutan en Supabase, nunca se suben al repo público)
+supabase/seed-contenido-mentor.sql
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db

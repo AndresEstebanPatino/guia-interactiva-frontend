@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Módulo interactivo de la Ruta Frontend: Reto, Explora, Descargas, Practica, Construye, Uso de IA, Reflexiona y Evalúa.">
+  <meta name="theme-color" content="#1f5e43" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:site_name" content="Ruta Frontend · De Git a React">
+  <meta property="og:title" content="Módulo — Ruta Frontend">
+  <meta property="og:description" content="Empieza por el reto antes de los videos, practica con ejercicios progresivos y entrega tu proyecto por Pull Request.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+  <title>Módulo — Ruta Frontend de Vacaciones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    // Aplica el tema guardado antes del primer pintado para evitar parpadeos al cambiar de página.
+    try {
+      var temaGuardado = localStorage.getItem("ruta_frontend_tema_v1");
+      if (temaGuardado === "claro" || temaGuardado === "oscuro") {
+        document.documentElement.setAttribute("data-tema", temaGuardado);
+      }
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="enlace-saltar" href="#contenido-principal">Saltar al contenido principal</a>
+
+  <header class="cabecera-sitio">
+    <div class="contenedor cabecera-contenido">
+      <a class="marca" href="index.html" aria-label="Ir al inicio de Ruta Frontend de Vacaciones">
+        <span class="marca-icono" aria-hidden="true">🧭</span>
+        <span class="marca-texto">
+          <strong>Ruta Frontend</strong>
+          <small>Cuaderno de ruta · 10.º grado</small>
+        </span>
+      </a>
+
+      <nav class="nav-principal" aria-label="Navegación principal">
+        <ul class="nav-lista">
+          <li><a class="nav-enlace" href="index.html">Inicio</a></li>
+          <li><a class="nav-enlace" href="competencias.html">Competencias</a></li>
+          <li><a class="nav-enlace" href="bitacora.html">Bitácora</a></li>
+          <li><a class="nav-enlace" href="mentor.html">Mentor</a></li>
+        </ul>
+      </nav>
+
+      <div class="cabecera-utilidades">
+        <div class="progreso-cabecera" aria-label="Progreso global en la ruta">
+          <span id="resumen-avance-cabecera" class="progreso-cabecera-texto">0% completado</span>
+          <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
+            <div id="barra-avance-cabecera" class="barra-progreso-relleno" style="width: 0%;"></div>
+          </div>
+          <span id="indicador-sincronizacion" class="indicador-sync sync-local" aria-live="polite">💾 Guardado en este navegador</span>
+        </div>
+        <div id="contenedor-sesion" class="cabecera-sesion"></div>
+        <button type="button" id="boton-tema" class="boton-tema" aria-label="Cambiar entre modo claro y oscuro">
+          <span aria-hidden="true">🌙</span><span>Oscuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="aviso-file-protocolo" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>Para iniciar sesión abre la guía con Live Server o desde GitHub Pages</p>
+    </div>
+  </div>
+
+  <div id="aviso-sesion" class="aviso-sistema aviso-error-sesion" role="alert" hidden>
+    <div class="contenedor">
+      <p></p>
+    </div>
+  </div>
+
+  <div id="aviso-almacenamiento" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>Tu progreso no se podrá guardar en este navegador.</p>
+    </div>
+  </div>
+
+  <!-- Esta página pinta cualquier módulo leyendo el parámetro ?id=m0, ?id=m1, etc. -->
+  <main id="contenido-principal" class="contenedor contenido-principal" tabindex="-1" data-pagina="modulo">
+    <noscript>
+      <section class="tarjeta">
+        <h1>Activa JavaScript para abrir este módulo</h1>
+        <p>Esta plantilla lee el parámetro <code>?id=</code> y dibuja el módulo desde <code>data/ruta.js</code>.</p>
+      </section>
+    </noscript>
+  </main>
+
+  <div id="anuncio-accesible" class="solo-lectores" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="pie-sitio">
+    <div class="contenedor pie-contenido">
+      <p>
+        <strong>Guía 100% estática en HTML, CSS y JavaScript vanilla.</strong>
+        Cada proyecto se entrega como Pull Request a tu mentor en GitHub.
+      </p>
+      <p class="pie-nota">
+        <a class="enlace-pie" href="index.html">Volver al mapa de semanas</a> ·
+        <a class="enlace-pie" href="bitacora.html">Ver plantilla de bitácora</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/sesion.js"></script>
+  <script src="js/acceso.js"></script>
+  <script src="data/ruta.js"></script>
+  <script src="js/progreso.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/render-modulo.js"></script>
+</body>
+</html>

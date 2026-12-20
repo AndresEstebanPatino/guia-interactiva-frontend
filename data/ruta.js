@@ -1,1283 +1,1160 @@
-/**
- * Datos completos de la guía interactiva de desarrollo frontend.
+/*
+ * =====================================================================
+ *  RUTA FRONTEND · De Git a React
+ *  Contenido completo de la guía (data/ruta.js)
+ * =====================================================================
  *
- * ¿Por qué usamos `window.RUTA` en lugar de `fetch()` o `import`?
- * Porque esta guía debe funcionar incluso abriendo `index.html` directo
- * desde el computador (`file://`), donde los navegadores bloquean `fetch`
- * y los módulos ES por seguridad (CORS). Con un `<script>` tradicional
- * garantizamos que cargue siempre, con o sin servidor.
+ *  Este archivo es SOLO CONTENIDO. La interfaz lo lee desde window.RUTA.
+ *  Para editar la guía no hace falta tocar el código: cambia aquí los
+ *  textos, enlaces o ejercicios y recarga la página.
  *
- * Regla de recursos:
- * Cualquier recurso externo sin enlace verificado lleva `url: "PENDIENTE"`.
- * La interfaz lo mostrará automáticamente como "Recurso por confirmar".
+ *  ¿Por qué `window.RUTA = {...}` y no un .json?
+ *  Porque así la guía funciona también abriendo index.html con doble
+ *  clic (file://), sin servidor. Un fetch() a un .json no funcionaría ahí.
+ *
+ *  Convenciones:
+ *  - Los recursos con `verificado: true` se comprobaron en diciembre de 2026.
+ *  - `tipo` de recurso: "video" | "curso" | "documentacion" | "lectura" | "juego"
+ *  - `nivel` de ejercicio: 1 (básico), 2 (intermedio), 3 (reto)
+ *  - `solucionMentor` NUNCA se muestra en la página del estudiante.
+ *  - Los enlaces de YouTube apuntan a la página del curso o al canal,
+ *    no a un video suelto, porque los IDs de los videos a veces cambian.
+ * =====================================================================
  */
 
 window.RUTA = {
-  titulo: "Ruta Frontend de Vacaciones",
-  subtitulo: "De cero a tus primeros proyectos reales en GitHub antes de arrancar 10.º grado",
-  descripcion:
-    "Una guía práctica para aprender Git, GitHub, HTML, CSS, JavaScript, IA como copiloto e introducción a React construyendo proyectos reales y recibiendo revisión de código por Pull Request.",
-  publico: "Estudiante de 10.º grado · Especialidad en Desarrollo de Software",
-  version: "1.0",
+  meta: {
+    titulo: "Ruta Frontend",
+    subtitulo: "De Git a React en 8 semanas",
+    semanas: 8,
+    horasPorDia: "2 a 3 horas, de lunes a viernes",
+    sistemaOperativo: "Windows (las instrucciones de instalación asumen Windows)",
+    idioma: "Todo en español. Los recursos en inglés aparecen marcados como opcionales.",
+    mentor: "Esteban",
+    actualizado: "2026-12-20",
+    nota: "Si te quedan menos semanas de vacaciones, junta m3 en una sola semana y deja m7 (React) como reto opcional."
+  },
 
-  // Explicación corta del ciclo pedagógico que se repite en cada módulo.
-  cicloPedagogico: [
+  reglas: [
+    "Primero intento, después miro: cada módulo empieza con un reto. Equivocarte es parte del proceso.",
+    "Regla de los 20 minutos: si te atascas, intenta 20 minutos por tu cuenta (documentación, Google, probar cosas) antes de pedir ayuda a una persona o a la IA.",
+    "Todo vive en GitHub: cada ejercicio y proyecto se sube a un repositorio. Si no está en GitHub, no existe.",
+    "Commits pequeños y con mensaje claro: mejor 10 commits que expliquen lo que hiciste que 1 commit llamado 'cambios'.",
+    "Entregas por Pull Request: cada proyecto se entrega como PR para que el mentor lo revise línea por línea.",
+    "Bitácora semanal: cada viernes escribes qué aprendiste, qué te costó y qué le preguntaste a la IA.",
+    "Descansa: 50 minutos de trabajo, 10 de pausa. Aprender cansado rinde la mitad."
+  ],
+
+  /* ===================================================================
+   *  COMPETENCIAS (evaluación por competencias, 4 niveles)
+   * =================================================================== */
+  competencias: [
     {
-      id: "reto",
-      nombre: "Reto",
-      resumen: "Empiezas enfrentando un problema real antes de leer teoría."
+      id: "c1",
+      nombre: "Control de versiones y colaboración",
+      descripcion: "Usa Git y GitHub para guardar el historial de su trabajo, trabajar con ramas y colaborar mediante Pull Requests.",
+      niveles: {
+        inicial: "Sube archivos a GitHub desde la web o con ayuda. Los commits son grandes y con mensajes poco claros.",
+        enDesarrollo: "Usa add, commit y push desde la terminal. Crea ramas cuando se le indica.",
+        logrado: "Trabaja en ramas, abre PR con buena descripción, responde a los comentarios de la revisión y hace merge.",
+        destacado: "Resuelve conflictos por su cuenta, mantiene un historial limpio y revisa el código de otras personas con criterio."
+      }
     },
     {
-      id: "explora",
-      nombre: "Explora",
-      resumen: "Revisas las ideas clave y recursos confirmados para resolver el reto."
+      id: "c2",
+      nombre: "Estructura y semántica web",
+      descripcion: "Construye páginas con HTML semántico y accesible.",
+      niveles: {
+        inicial: "Usa sobre todo div y br. La estructura funciona, pero no comunica el significado del contenido.",
+        enDesarrollo: "Usa header, main, footer y encabezados, aunque a veces salta niveles o le faltan atributos alt.",
+        logrado: "Estructura semántica correcta, jerarquía de encabezados lógica, formularios con label e imágenes con alt descriptivo.",
+        destacado: "Piensa en lectores de pantalla y en la navegación con teclado, y valida su HTML sin errores."
+      }
     },
     {
-      id: "practica",
-      nombre: "Practica",
-      resumen: "Haces ejercicios cortos y guiados para soltar la mano con el código."
+      id: "c3",
+      nombre: "Diseño visual y responsive",
+      descripcion: "Da estilo a las páginas con CSS moderno y las adapta a cualquier pantalla.",
+      niveles: {
+        inicial: "Aplica colores y tamaños, pero el diseño se rompe en el celular.",
+        enDesarrollo: "Usa Flexbox para alinear y alguna media query, aunque con valores fijos que dan problemas.",
+        logrado: "Diseño mobile-first con Flexbox y Grid, variables CSS y unidades relativas. Se ve bien a 360, 768 y 1280 px.",
+        destacado: "Diseño coherente y con intención (paleta, tipografía, espaciado), con contraste accesible y CSS ordenado y reutilizable."
+      }
     },
     {
-      id: "construye",
-      nombre: "Construye",
-      resumen: "Creas un proyecto real, lo publicas en GitHub y abres tu Pull Request."
+      id: "c4",
+      nombre: "Lógica y programación",
+      descripcion: "Resuelve problemas con JavaScript: variables, condicionales, bucles, funciones, arrays y objetos.",
+      niveles: {
+        inicial: "Copia y adapta ejemplos, pero le cuesta explicar qué hace cada línea.",
+        enDesarrollo: "Resuelve ejercicios guiados y escribe funciones simples. Le cuesta dividir un problema grande.",
+        logrado: "Divide los problemas en funciones pequeñas con buenos nombres, usa métodos de arrays y explica su código.",
+        destacado: "Considera casos límite, refactoriza para que el código sea legible y busca más de una solución."
+      }
     },
     {
-      id: "reflexiona",
-      nombre: "Reflexiona",
-      resumen: "Anotas qué aprendiste, qué te trabó y cómo lo solucionaste."
+      id: "c5",
+      nombre: "Interactividad y datos en el navegador",
+      descripcion: "Manipula el DOM, responde a eventos, guarda datos y consume APIs.",
+      niveles: {
+        inicial: "Cambia textos del DOM siguiendo un ejemplo.",
+        enDesarrollo: "Crea elementos y maneja eventos de click. Guarda datos en localStorage con ayuda.",
+        logrado: "Construye una app que reacciona al usuario, persiste datos y consume una API con fetch, manejando la carga y los errores.",
+        destacado: "Separa la lógica de la presentación, maneja todos los estados (cargando, vacío, error) y cuida la experiencia de usuario."
+      }
     },
     {
-      id: "evalua",
-      nombre: "Evalúa",
-      resumen: "Revisas tu nivel en la rúbrica según evidencias reales, no exámenes."
+      id: "c6",
+      nombre: "Uso crítico y responsable de la IA",
+      descripcion: "Usa la IA para aprender y producir mejor, verificando lo que responde y siendo honesto sobre su uso.",
+      niveles: {
+        inicial: "Copia respuestas de la IA sin entenderlas ni comprobarlas.",
+        enDesarrollo: "Pide explicaciones a la IA y a veces comprueba lo que dice. Sus prompts son vagos.",
+        logrado: "Escribe prompts con contexto y restricciones, verifica las respuestas (prueba el código, contrasta con MDN) y documenta su uso.",
+        destacado: "Detecta errores y alucinaciones de la IA, sabe cuándo NO usarla y explica con criterio qué aportó y qué no."
+      }
+    },
+    {
+      id: "c7",
+      nombre: "Autonomía y aprendizaje autodirigido",
+      descripcion: "Gestiona su tiempo, busca información por su cuenta y reflexiona sobre su aprendizaje.",
+      niveles: {
+        inicial: "Necesita que le recuerden las tareas. La bitácora está vacía o es muy superficial.",
+        enDesarrollo: "Cumple el ritmo la mayoría de semanas y busca en Google antes de preguntar.",
+        logrado: "Lleva la bitácora al día, aplica la regla de los 20 minutos y sabe explicar qué le cuesta y por qué.",
+        destacado: "Se pone retos extra, encuentra recursos por su cuenta y ajusta su forma de estudiar según lo que le funciona."
+      }
+    },
+    {
+      id: "c8",
+      nombre: "Comunicación técnica",
+      descripcion: "Explica su trabajo por escrito y de forma oral: README, descripción de PR y demo.",
+      niveles: {
+        inicial: "Sin README, o con uno que solo tiene el título. Los PR no tienen descripción.",
+        enDesarrollo: "README básico y PR con una descripción corta.",
+        logrado: "README con descripción, enlace a la demo, tecnologías y aprendizajes. PR que explican qué se hizo y cómo probarlo.",
+        destacado: "Documentación clara para alguien que no conoce el proyecto, con capturas. Presenta su demo con seguridad."
+      }
     }
   ],
 
-  // Niveles oficiales de evaluación por competencias (4 niveles).
-  nivelesRubrica: [
-    { id: "inicial", nombre: "Inicial" },
-    { id: "en_desarrollo", nombre: "En desarrollo" },
-    { id: "logrado", nombre: "Logrado" },
-    { id: "destacado", nombre: "Destacado" }
-  ],
-
-  // Flujo estándar de entrega al mentor en GitHub.
-  flujoPR: {
-    titulo: "Cómo entregas cada proyecto a tu mentor (Pull Request)",
-    introduccion:
-      "En los equipos reales de software nadie manda una carpeta comprimida por chat. Cada módulo lo entregas como un Pull Request (PR) en GitHub para que tu mentor lea tu código, te deje comentarios puntuales y apruebe tus cambios.",
-    pasos: [
-      {
-        titulo: "1. Crea una rama nueva para el módulo",
-        detalle:
-          "Nunca trabajes directo sobre `main` cuando estés construyendo un entregable. Crea una rama con nombre claro, por ejemplo: `git checkout -b modulo-2-html`."
-      },
-      {
-        titulo: "2. Haz commits pequeños y con sentido",
-        detalle:
-          "Guarda avances concretos en lugar de un solo commit gigante al final. Ejemplo: `agrega estructura semantica del catalogo`."
-      },
-      {
-        titulo: "3. Sube tu rama a GitHub",
-        detalle:
-          "Publica tu rama con `git push -u origin nombre-de-tu-rama` y verifica que el repositorio muestre los archivos actualizados."
-      },
-      {
-        titulo: "4. Abre el Pull Request con evidencias",
-        detalle:
-          "En GitHub, abre un Pull Request hacia `main`. Explica qué construiste, pega el enlace desplegado en GitHub Pages (cuando aplique) y agrega tus notas de reflexión."
-      },
-      {
-        titulo: "5. Lee la revisión de tu mentor y ajusta",
-        detalle:
-          "Recibir comentarios no es perder nota: es aprender más rápido. Haz los ajustes en la misma rama, sube nuevos commits y responde a los comentarios antes de hacer merge."
-      }
-    ]
-  },
-
-  // Los 6 módulos de la ruta de vacaciones.
+  /* ===================================================================
+   *  MÓDULOS
+   * =================================================================== */
   modulos: [
-    // =========================================================================
-    // MÓDULO 1: GIT Y GITHUB
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-1-git-github",
-      numero: 1,
+      id: "m0",
+      semana: "0",
+      titulo: "Bienvenida y entorno",
+      emoji: "🧰",
+      objetivo: "Dejar tu computador listo para programar como lo hace un desarrollador profesional y crear tu identidad en GitHub.",
+      duracionHoras: 6,
+      competencias: ["c1", "c7", "c8"],
+      reto: {
+        titulo: "Tu tarjeta de presentación de programador",
+        enunciado: "Los programadores se presentan con su perfil de GitHub. Tu reto: que alguien que entre a github.com/TU-USUARIO sepa quién eres, qué estás aprendiendo y qué te gusta, sin que tú se lo expliques.",
+        pista: "En GitHub existe un repositorio especial: si creas uno con el MISMO nombre que tu usuario, su README.md aparece en tu perfil."
+      },
+      explora: [
+        { tipo: "curso", titulo: "Introduction to GitHub (curso interactivo dentro de GitHub)", autor: "GitHub Skills", url: "https://github.com/skills/introduction-to-github", duracion: "Menos de 1 h", idioma: "inglés", opcional: true, verificado: true },
+        { tipo: "curso", titulo: "Curso de Git y GitHub desde cero (clases de instalación y configuración)", autor: "MoureDev (Brais Moure)", url: "https://mouredev.com/git-github", duracion: "Ver solo las primeras lecciones esta semana", idioma: "español", opcional: false, verificado: true },
+        { tipo: "documentacion", titulo: "Escribir en Markdown: sintaxis básica", autor: "GitHub Docs", url: "https://docs.github.com/es/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax", duracion: "20 min de lectura", idioma: "español", opcional: false, verificado: true }
+      ],
+      descargas: [
+        { nombre: "Visual Studio Code", url: "https://code.visualstudio.com/", para: "El editor donde vas a escribir todo tu código.", nota: "Descarga el instalador para Windows (User Installer). Durante la instalación marca 'Agregar a PATH' y 'Abrir con Code'." },
+        { nombre: "Git para Windows", url: "https://git-scm.com/downloads", para: "El programa que guarda el historial de tu código. Incluye Git Bash, una terminal.", nota: "Deja las opciones por defecto, salvo una: como editor por defecto elige Visual Studio Code." },
+        { nombre: "Node.js (versión LTS)", url: "https://nodejs.org/", para: "Lo vas a necesitar en la semana 8 para React. Instálalo ya y te olvidas.", nota: "Elige siempre la versión LTS (la estable), no la 'Current'." },
+        { nombre: "Google Chrome", url: "https://www.google.com/chrome/", para: "Sus herramientas de desarrollador (F12) serán tu lupa para ver el código de cualquier página.", nota: "Si ya lo tienes, sáltate este paso." },
+        { nombre: "Extensiones de VS Code", url: "https://marketplace.visualstudio.com/vscode", para: "Instálalas desde el propio VS Code (icono de cuadritos de la barra lateral).", nota: "Busca e instala: 'Spanish Language Pack', 'Live Server', 'Prettier - Code formatter' y 'Error Lens'." }
+      ],
+      practica: [
+        {
+          id: "m0-p1", titulo: "Comprueba tus instalaciones", nivel: 1,
+          enunciado: "Abre Git Bash y escribe estos tres comandos, uno por uno: git --version, node --version y code --version. Haz una captura de pantalla con las tres respuestas.",
+          pista: "Si alguno dice 'command not found', cierra Git Bash, ábrelo otra vez y repite. Si sigue fallando, reinstala ese programa.",
+          solucionMentor: "Deben aparecer tres números de versión. Si 'code' falla, en la instalación de VS Code no marcó 'Agregar a PATH'."
+        },
+        {
+          id: "m0-p2", titulo: "Preséntate ante Git", nivel: 1,
+          enunciado: "Configura tu nombre y tu correo en Git. Usa el MISMO correo con el que vas a crear la cuenta de GitHub.",
+          pista: "Los comandos empiezan por git config --global user.name y git config --global user.email. Para comprobarlo: git config --list.",
+          solucionMentor: `git config --global user.name "Nombre Apellido"
+git config --global user.email "correo@ejemplo.com"
+git config --global init.defaultBranch main
+git config --list`
+        },
+        {
+          id: "m0-p3", titulo: "Crea tu cuenta de GitHub", nivel: 1,
+          enunciado: "Crea tu cuenta en github.com con un nombre de usuario profesional (piensa que un día se lo vas a mostrar a una empresa). Activa la verificación en dos pasos y sigue al mentor.",
+          pista: "Evita los números de año y los apodos que no te gustaría ver en una hoja de vida. 'juanperez-dev' está mejor que 'xXjuanchoXx2010'.",
+          solucionMentor: "Revisar que el nombre de usuario sea presentable y que tenga foto o avatar. Recordarle que nunca comparta su contraseña ni sus códigos 2FA."
+        },
+        {
+          id: "m0-p4", titulo: "Markdown en 15 minutos", nivel: 2,
+          enunciado: "Crea en tu computador un archivo prueba.md y practica: un título, un subtítulo, una lista, una palabra en negrita, un enlace y un bloque de código. Usa la vista previa de VS Code (Ctrl+Shift+V) para ver el resultado.",
+          pista: "# para títulos, ## para subtítulos, - para listas, **texto** para negrita, [texto](url) para enlaces y tres comillas invertidas (```) para bloques de código.",
+          solucionMentor: "Comprobar que el archivo se ve bien con la vista previa. Es la base del README de su perfil."
+        },
+        {
+          id: "m0-p5", titulo: "Haz el curso 'Introduction to GitHub'", nivel: 2,
+          enunciado: "Completa el curso interactivo de GitHub Skills. Está en inglés: usa el traductor del navegador si lo necesitas. Al final habrás creado una rama, un commit y tu primer Pull Request.",
+          pista: "El curso funciona con un bot que te deja instrucciones en tu propio repositorio. Espera unos segundos después de cada paso para que aparezca la siguiente instrucción.",
+          solucionMentor: "Verificar en su perfil que existe el repositorio del curso con el PR fusionado."
+        }
+      ],
+      construye: {
+        titulo: "README de perfil de GitHub",
+        descripcion: "Crea el repositorio especial con tu nombre de usuario y escribe un README.md que te presente.",
+        requisitos: [
+          "El repositorio se llama exactamente igual que tu usuario de GitHub y es público.",
+          "El README tiene un título con tu nombre o apodo.",
+          "Una sección 'Sobre mí' con 2 o 3 frases (de dónde eres, qué estudias, qué te gusta).",
+          "Una sección 'Estoy aprendiendo' con una lista: Git, HTML, CSS, JavaScript, React.",
+          "Una sección 'Mi ruta' con un enlace a la guía.",
+          "Usa al menos: un título, una lista, una negrita y un enlace en Markdown."
+        ],
+        extras: [
+          "Añade emojis o una imagen (GIF) que te represente.",
+          "Añade una sección 'Datos curiosos' con algo de Pereira o de tus hobbies."
+        ],
+        nombreRepo: "TU-USUARIO (igual que tu nombre de usuario)",
+        comoEntregar: "Esta semana no hay PR: mándale al mentor el enlace a tu perfil (github.com/TU-USUARIO). A partir de la semana 1 todo se entrega por Pull Request."
+      },
+      reflexiona: [
+        "¿Qué instalación te costó más y cómo lo resolviste?",
+        "¿Qué esperas poder construir al terminar estas 8 semanas?",
+        "Del 1 al 5, ¿qué tan cómodo te sientes usando la terminal? ¿Por qué?"
+      ],
+      rubrica: [
+        { criterio: "Entorno de trabajo", competencia: "c7", niveles: { inicial: "Faltan herramientas por instalar.", enDesarrollo: "Todo instalado, pero sin las extensiones o sin configurar Git.", logrado: "Todo instalado, extensiones puestas y Git configurado con nombre y correo.", destacado: "Además, explica para qué sirve cada herramienta con sus palabras." } },
+        { criterio: "Perfil de GitHub", competencia: "c1", niveles: { inicial: "Cuenta creada, sin foto ni README.", enDesarrollo: "README de perfil creado, pero muy básico.", logrado: "README completo con todas las secciones pedidas.", destacado: "README con personalidad, bien organizado y con extras." } },
+        { criterio: "Markdown", competencia: "c8", niveles: { inicial: "Texto plano, sin formato.", enDesarrollo: "Usa títulos y listas.", logrado: "Usa títulos, listas, negrita y enlaces correctamente.", destacado: "Usa además bloques de código, imágenes o tablas con intención." } }
+      ],
+      mentor: {
+        revisar: [
+          "Que git --version, node --version y code --version funcionen (pídele la captura).",
+          "Que el correo de git config sea el mismo de GitHub (si no, sus commits no se asocian a su perfil).",
+          "Que el README de perfil se vea en github.com/USUARIO.",
+          "Que tenga activada la verificación en dos pasos."
+        ],
+        erroresComunes: [
+          "Crear el repo de perfil con un nombre distinto (mayúsculas o guiones diferentes).",
+          "Dejar el repo como privado.",
+          "Instalar VS Code sin marcar 'Agregar a PATH'.",
+          "Elegir Vim como editor de Git y quedarse atrapado (para salir: Esc, luego :q! y Enter)."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué diferencia hay entre Git y GitHub?",
+          "¿Para qué crees que sirve guardar el historial de un proyecto?",
+          "Muéstrame cómo abres una carpeta en VS Code desde la terminal."
+        ]
+      },
+      usoIA: {
+        permitido: "Pedirle que te explique un error de instalación que no entiendes (copia el mensaje de error, nunca tus contraseñas).",
+        prohibido: "Pedirle que te escriba el README de perfil. Tiene que sonar a ti, no a un robot."
+      }
+    },
+
+    /* --------------------------------------------------------------- */
+    {
+      id: "m1",
+      semana: "1",
       titulo: "Git y GitHub",
-      lema: "Tu historial profesional desde el día uno",
-      duracionEstimada: "3 a 4 días",
-      etiquetaProyecto: "Bitácora técnica + primer PR",
-      resumen:
-        "Aprende a guardar versiones de tu trabajo sin miedo a dañar nada, trabajar con ramas y entregar código mediante Pull Requests en GitHub.",
-
+      emoji: "🌿",
+      objetivo: "Usar la terminal y Git con soltura: commits, ramas, Pull Requests y publicar una página en GitHub Pages.",
+      duracionHoras: 12,
+      competencias: ["c1", "c7", "c8"],
       reto: {
-        titulo: "El desastre de `proyecto_final_v4_definitivo.html`",
-        escenario:
-          "Imagina que estás haciendo la página de una feria de tecnología en tu colegio en Pereira. Son las 9:30 p. m., haces un cambio rápido, dañas todo lo que ya funcionaba y cierras el editor sin darte cuenta. Además, tu compañero quiere revisar exactamente qué líneas cambiaste desde ayer.",
-        preguntaGuia:
-          "Antes de leer una sola línea de teoría, piensa y anota: ¿cómo organizarías tus copias de seguridad para poder volver a una versión buena de ayer y mostrarle a otra persona solo los cambios nuevos sin enviarle un archivo `.zip` por WhatsApp?",
-        pista:
-          "No busques la respuesta perfecta en internet todavía. Escribe tu propia idea: equivocarse al inicio ayuda a entender por qué existe Git."
+        titulo: "La máquina del tiempo",
+        enunciado: "Escribe un archivo cuento.txt con 3 versiones distintas de un cuento corto (cambia el final cada vez). Después, sin usar Ctrl+Z ni copias del archivo, tienes que poder volver a la versión 1, ver la versión 2 y quedarte con la 3. ¿Cómo lo harías?",
+        pista: "Haz un commit después de cada versión. Luego investiga qué hacen git log y git checkout <id-del-commit>."
       },
-
-      explora: {
-        introduccion:
-          "Git es una máquina del tiempo para tus archivos y GitHub es el lugar en la nube donde guardas ese historial y colaboras con otras personas (en este caso, con tu mentor).",
-        conceptos: [
-          {
-            titulo: "Repositorio y commits",
-            explicacion:
-              "Un repositorio es una carpeta vigilada por Git. Cada commit es una foto guardada en el tiempo con un mensaje corto que explica qué cambiaste y por qué."
-          },
-          {
-            titulo: "Área de preparación (`git add`)",
-            explicacion:
-              "Antes de tomar la foto (`git commit`), eliges qué archivos entran en ella con `git add`. Así separas cambios distintos en commits ordenados."
-          },
-          {
-            titulo: "Ramas (`branches`)",
-            explicacion:
-              "Una rama es una línea paralela de trabajo. Mantienes `main` limpia y estable mientras pruebas ideas o construyes un módulo en tu propia rama."
-          },
-          {
-            titulo: "Pull Request (PR)",
-            explicacion:
-              "Es una solicitud en GitHub para unir tu rama con `main`. Permite ver línea por línea qué cambió, conversar sobre el código y mejorar antes de mezclar."
-          }
-        ],
-        codigoEjemplo: {
-          titulo: "Flujo mínimo que usarás en toda la guía",
-          codigo: `# 1. Revisar qué cambió en tu carpeta
-git status
-
-# 2. Crear y pasarte a una rama nueva
-git checkout -b modulo-1-bitacora
-
-# 3. Preparar archivos y guardar un commit claro
-git add README.md
-git commit -m "agrega presentacion inicial y meta de vacaciones"
-
-# 4. Subir tu rama a GitHub para abrir el Pull Request
-git push -u origin modulo-1-bitacora`
+      explora: [
+        { tipo: "curso", titulo: "Curso de Git y GitHub desde cero (5 h, 45 lecciones)", autor: "MoureDev (Brais Moure)", url: "https://mouredev.com/git-github", duracion: "Unas 5 h: reparte las lecciones en la semana", idioma: "español", opcional: false, verificado: true },
+        { tipo: "lectura", titulo: "Repositorio del curso hello-git (índice de lecciones con enlaces a cada video)", autor: "MoureDev", url: "https://github.com/mouredev/hello-git", duracion: "Consulta", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Aprende Git y GitHub: curso desde cero (artículo + curso en video de 5 h)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-git-y-github-curso-desde-cero/", duracion: "Alternativa si prefieres otro profe", idioma: "español", opcional: true, verificado: true },
+        { tipo: "juego", titulo: "Learn Git Branching: aprende las ramas jugando", autor: "Peter Cottle (proyecto de código abierto)", url: "https://learngitbranching.js.org/", duracion: "Haz los niveles de 'Introducción' (cambia el idioma a español en el menú del juego)", idioma: "español", opcional: false, verificado: false },
+        { tipo: "documentacion", titulo: "Crear un sitio con GitHub Pages", autor: "GitHub Docs", url: "https://docs.github.com/es/pages/getting-started-with-github-pages/creating-a-github-pages-site", duracion: "15 min", idioma: "español", opcional: false, verificado: false }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m1-p1", titulo: "Supervivencia en la terminal", nivel: 1,
+          enunciado: "Sin usar el mouse, desde Git Bash: crea una carpeta 'practicas-git', entra en ella, crea un archivo hola.txt, lista el contenido de la carpeta, vuelve a la carpeta anterior y muestra en qué ruta estás.",
+          pista: "Comandos: mkdir, cd, touch, ls, cd .. y pwd.",
+          solucionMentor: `mkdir practicas-git
+cd practicas-git
+touch hola.txt
+ls
+cd ..
+pwd`
         },
-        recursos: [
-          {
-            titulo: "Guía visual de los comandos básicos de Git (init, status, add, commit)",
-            tipo: "Lectura",
-            descripcion: "Recorrido claro por el ciclo de vida de un archivo en Git.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Cómo crear ramas y abrir tu primer Pull Request en GitHub",
-            tipo: "Video",
-            descripcion: "Demostración paso a paso desde la terminal hasta la revisión en GitHub.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Antes del proyecto del módulo, haz estos ejercicios rápidos en una carpeta de pruebas para perderle el miedo a la terminal.",
-        ejercicios: [
-          {
-            id: "m1-p1",
-            titulo: "Configura tu identidad en Git",
-            detalle:
-              "Verifica que Git esté instalado (`git --version`) y configura tu nombre y correo con `git config --global user.name` y `user.email`."
-          },
-          {
-            id: "m1-p2",
-            titulo: "Haz 3 commits pequeños en local",
-            detalle:
-              "Crea una carpeta `practica-git`, inicia con `git init`, crea un archivo `notas.txt` y haz 3 commits separados agregando una línea nueva en cada uno. Revisa tu historial con `git log --oneline`."
-          },
-          {
-            id: "m1-p3",
-            titulo: "Crea una rama y compara cambios",
-            detalle:
-              "Crea la rama `prueba-rama`, edita `notas.txt`, haz commit y vuelve a `main`. Comprueba que en `main` el archivo volvió al estado anterior."
-          }
-        ]
-      },
-
+        {
+          id: "m1-p2", titulo: "Tus primeros 5 commits", nivel: 1,
+          enunciado: "En la carpeta 'practicas-git', inicia un repositorio y haz 5 commits: en cada uno añade una línea a hola.txt. Los mensajes tienen que describir el cambio. Termina mostrando el historial en una línea por commit.",
+          pista: "git init, git add, git commit -m \"...\" y git log --oneline.",
+          solucionMentor: "Comprobar con git log --oneline que hay 5 commits con mensajes descriptivos (no 'cambio', 'asdf' ni 'update')."
+        },
+        {
+          id: "m1-p3", titulo: "Resuelve el reto de la máquina del tiempo", nivel: 2,
+          enunciado: "Resuelve el reto del módulo y anota en tu bitácora los comandos que usaste para viajar entre versiones y para volver al presente.",
+          pista: "Para volver al presente después de un checkout a un commit antiguo: git switch main (o git checkout main).",
+          solucionMentor: "Ideal: git log --oneline, git checkout <hash> para ver la versión antigua y git switch main para volver. Si usa git restore o git revert, también vale: preguntarle la diferencia."
+        },
+        {
+          id: "m1-p4", titulo: "Ramas: universo paralelo", nivel: 2,
+          enunciado: "Crea una rama 'final-alternativo', cambia el final del cuento, haz commit, vuelve a main y comprueba que allí el final original sigue intacto. Después, fusiona la rama en main.",
+          pista: "git switch -c final-alternativo crea la rama y te mueve a ella. Para fusionar: desde main, git merge final-alternativo.",
+          solucionMentor: `git switch -c final-alternativo
+# editar cuento.txt
+git add cuento.txt
+git commit -m "Cambia el final del cuento"
+git switch main
+git merge final-alternativo`
+        },
+        {
+          id: "m1-p5", titulo: "Provoca y resuelve un conflicto", nivel: 3,
+          enunciado: "Crea dos ramas que modifiquen LA MISMA línea de cuento.txt de forma distinta. Fusiona las dos en main y resuelve el conflicto que aparece. Explica en la bitácora qué significan <<<<<<<, ======= y >>>>>>>.",
+          pista: "VS Code te muestra botones para 'Aceptar cambio actual', 'Aceptar cambio entrante' o 'Aceptar ambos'. Después de resolverlo: git add y git commit.",
+          solucionMentor: "Que entienda que el conflicto no es un error grave: Git solo le pregunta qué versión quiere conservar. Revisar que no queden marcadores <<<<<<< en el archivo final."
+        },
+        {
+          id: "m1-p6", titulo: "Learn Git Branching", nivel: 2,
+          enunciado: "Completa los niveles de la sección 'Introducción' del juego Learn Git Branching y haz una captura del mapa de niveles con los que superaste.",
+          pista: "Si no entiendes un nivel, escribe 'hint' en la consola del juego.",
+          solucionMentor: "Captura con los niveles de introducción completados."
+        }
+      ],
       construye: {
-        titulo: "Proyecto 1: Tu Bitácora de Vacaciones en GitHub",
-        descripcion:
-          "Vas a crear el repositorio público que servirá como tu cuaderno de viaje de estas vacaciones. En `main` dejarás la base inicial, y en una rama aparte construirás tu perfil y plan de trabajo para entregarlo como tu primer Pull Request al mentor.",
+        titulo: "Repositorio 'mi-bitacora' y tu primer Pull Request",
+        descripcion: "Crea el repositorio donde vas a llevar tu bitácora toda la ruta y publícalo como página web con GitHub Pages. Tu primera entrega es un Pull Request al mentor.",
         requisitos: [
-          {
-            id: "m1-c1",
-            texto: "Crea un repositorio público en GitHub (por ejemplo, `vacaciones-frontend`) con un `README.md` inicial en `main`."
-          },
-          {
-            id: "m1-c2",
-            texto: "Crea una rama nueva (`modulo-1-bitacora`) y escribe en `README.md` quién eres, por qué te interesa el desarrollo de software y qué quieres lograr antes de entrar a 10.º."
-          },
-          {
-            id: "m1-c3",
-            texto: "Agrega un archivo `bitacora.md` con una primera entrada explicando con tus palabras qué problema resuelve Git."
-          },
-          {
-            id: "m1-c4",
-            texto: "Registra al menos 3 commits pequeños con mensajes claros en español (sin mensajes como `cambios` o `asdf`)."
-          },
-          {
-            id: "m1-c5",
-            texto: "Sube tu rama a GitHub, abre un Pull Request hacia `main` con descripción clara y asigna o comparte el enlace con tu mentor."
-          }
+          "Repositorio público 'mi-bitacora' creado desde GitHub y clonado en tu computador con git clone.",
+          "Un README.md que explique para qué es el repo.",
+          "Una carpeta 'semanas' con el archivo semana-00.md (bitácora de la semana 0).",
+          "El trabajo de esta semana hecho en una rama 'semana-01', con al menos 3 commits.",
+          "Un Pull Request de 'semana-01' hacia 'main' con descripción (usa la plantilla de PR de la guía).",
+          "El mentor añadido como colaborador (Settings → Collaborators) para que pueda revisar.",
+          "GitHub Pages activado: la bitácora se puede ver en USUARIO.github.io/mi-bitacora."
         ],
-        entregable: "Enlace al Pull Request abierto en GitHub con al menos 3 commits claros y archivos Markdown bien formateados."
+        extras: [
+          "Añade la plantilla de PR en .github/pull_request_template.md.",
+          "Añade un archivo index.html muy simple que enlace a cada semana."
+        ],
+        nombreRepo: "mi-bitacora",
+        comoEntregar: "Abre el PR y pega el enlace al mentor. No hagas merge hasta que te apruebe. Si te pide cambios, haz nuevos commits en la misma rama: el PR se actualiza solo."
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m1-r1",
-            texto: "¿Qué diferencia notas entre guardar archivos con nombres distintos (`v1`, `v2`) y usar commits en Git?"
-          },
-          {
-            id: "m1-r2",
-            texto: "¿Qué parte del flujo (terminal, ramas o Pull Request) te resultó más confusa al inicio y cómo la destrabaste?"
-          }
+      reflexiona: [
+        "Explica con tus palabras qué es un commit y qué es una rama, como si se lo contaras a un amigo que no programa.",
+        "¿Qué sentiste cuando apareció el conflicto? ¿Cómo lo resolviste?",
+        "¿Qué comando usaste más esta semana y para qué?",
+        "¿Para qué crees que sirve que otra persona revise tu código antes de hacer merge?"
+      ],
+      rubrica: [
+        { criterio: "Uso de Git en la terminal", competencia: "c1", niveles: { inicial: "Sube los archivos desde la web de GitHub.", enDesarrollo: "Usa add, commit y push, pero con commits grandes.", logrado: "Commits pequeños con mensajes descriptivos, desde la terminal.", destacado: "Además usa status, log y diff para revisar antes de cada commit." } },
+        { criterio: "Ramas y Pull Request", competencia: "c1", niveles: { inicial: "Trabaja directamente en main.", enDesarrollo: "Crea la rama y el PR, pero sin descripción.", logrado: "Rama con nombre claro, PR con plantilla completa y responde a los comentarios.", destacado: "Resuelve conflictos por su cuenta y explica cómo lo hizo." } },
+        { criterio: "Publicación", competencia: "c1", niveles: { inicial: "No activó GitHub Pages.", enDesarrollo: "Pages activado, pero la página no carga bien.", logrado: "La bitácora se ve en USUARIO.github.io/mi-bitacora.", destacado: "Además tiene un índice navegable entre semanas." } },
+        { criterio: "Bitácora", competencia: "c7", niveles: { inicial: "Vacía o con una sola línea.", enDesarrollo: "Responde a las preguntas de forma muy breve.", logrado: "Responde a todas las preguntas con ejemplos concretos.", destacado: "Reflexiona sobre cómo aprende y qué va a cambiar la próxima semana." } }
+      ],
+      mentor: {
+        revisar: [
+          "Historial del repo (pestaña Commits): número y calidad de los mensajes.",
+          "Que el PR venga de una rama, no de main.",
+          "Que la descripción del PR siga la plantilla.",
+          "Que GitHub Pages funcione.",
+          "Haz al menos 2 comentarios en líneas concretas del PR, uno de ellos con 'Request changes', para que practique responder a una revisión."
+        ],
+        erroresComunes: [
+          "Hacer git init dentro de una carpeta que ya es un repositorio (repos anidados).",
+          "Olvidar el git push y decir que 'ya lo subió'.",
+          "Hacer merge del PR él mismo antes de la revisión.",
+          "Confundir git clone (copiar un repo remoto) con git init (crear uno nuevo).",
+          "Que Git pida usuario y contraseña al hacer push: GitHub ya no acepta la contraseña; hay que iniciar sesión con el navegador (Git Credential Manager) cuando lo pida."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué pasa si haces commit pero no haces push?",
+          "Muéstrame en tu historial el commit donde hiciste X. ¿Cómo lo encontraste?",
+          "¿Por qué crees que trabajamos en ramas y no directamente en main?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Revisa tu Pull Request y tu historial real en GitHub. Selecciona el nivel que mejor describe tu evidencia actual en cada criterio.",
-        criterios: [
-          {
-            id: "m1-e1",
-            nombre: "Historial de commits",
-            evidencia: "Salida de `git log` y pestaña Commits del Pull Request.",
-            niveles: {
-              inicial: "Solo hay un commit con todo mezclado o mensajes vagos como 'listo' o 'subida'.",
-              en_desarrollo: "Hay varios commits, pero algunos agrupan cambios sin relación o tienen mensajes poco claros.",
-              logrado: "Hay al menos 3 commits atómicos con mensajes claros que describen qué cambio se hizo.",
-              destacado: "Cada commit es pequeño, coherente y tiene un mensaje tan claro que alguien externo entiende la evolución sin abrir todos los archivos."
-            }
-          },
-          {
-            id: "m1-e2",
-            nombre: "Uso de ramas y Pull Request",
-            evidencia: "Rama creada aparte de `main` y Pull Request abierto en GitHub.",
-            niveles: {
-              inicial: "Todos los cambios se subieron directo a `main` sin abrir Pull Request.",
-              en_desarrollo: "Se creó una rama y un PR, pero sin descripción o con archivos innecesarios mezclados.",
-              logrado: "El trabajo está en una rama con nombre claro y el PR explica qué contiene y qué revisar.",
-              destacado: "Además de una rama limpia y PR bien descrito, respondiste a la revisión del mentor con commits de ajuste ordenados."
-            }
-          },
-          {
-            id: "m1-e3",
-            nombre: "Claridad de la bitácora y documentación",
-            evidencia: "Archivos `README.md` y `bitacora.md` en el repositorio.",
-            niveles: {
-              inicial: "Los archivos están casi vacíos o sin estructura básica de Markdown.",
-              en_desarrollo: "Incluye la presentación y la bitácora, pero faltan detalles o el formato dificulta la lectura.",
-              logrado: "El README y la bitácora usan títulos, listas y explican con tus palabras el propósito de Git y tu meta.",
-              destacado: "La documentación está tan bien organizada que sirve como portada real de tu portafolio de vacaciones."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Preguntarle qué significa un mensaje de error de Git y pedirle que te explique un comando ANTES de ejecutarlo.",
+        prohibido: "Ejecutar comandos que te dé la IA sin entender qué hacen (sobre todo los que llevan --force, reset --hard o rm -rf)."
       }
     },
 
-    // =========================================================================
-    // MÓDULO 2: HTML SEMÁNTICO
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-2-html",
-      numero: 2,
-      titulo: "HTML Semántico",
-      lema: "La estructura que entienden personas y navegadores",
-      duracionEstimada: "4 a 5 días",
-      etiquetaProyecto: "Sitio de negocio de barrio en GitHub Pages",
-      resumen:
-        "Domina la estructura real de una página web con etiquetas semánticas, accesibilidad desde el inicio y publicación en vivo con GitHub Pages.",
-
+      id: "m2",
+      semana: "2",
+      titulo: "HTML semántico",
+      emoji: "🧱",
+      objetivo: "Construir páginas web con HTML que comunique el significado del contenido y que pueda usar cualquier persona.",
+      duracionHoras: 12,
+      competencias: ["c2", "c1", "c8"],
       reto: {
-        titulo: "Una página sin colores todavía debe entenderse",
-        escenario:
-          "Piensa en un negocio real o inventado de tu barrio en Pereira o el Eje Cafetero: una tienda de café especial, una panadería de pandebonos, una barbería o un vivero. Si alguien entra a su página web con una conexión lentísima donde no carga el diseño visual —o usando un lector de pantalla— ¿cómo sabría cuál es el título principal, el menú de productos, los horarios y el formulario de contacto?",
-        preguntaGuia:
-          "Antes de ver etiquetas HTML, haz un esquema rápido en texto de las secciones que tendría la página de ese negocio y ordénalas de lo más importante a lo menos importante.",
-        pista:
-          "Piensa como cliente que entra con afán desde el celular: ¿qué es lo primero que quiere encontrar?"
+        titulo: "Detective de páginas",
+        enunciado: "Abre la página web de tu colegio (o cualquier página que uses mucho), presiona F12 y explora la pestaña 'Elements'. Encuentra: el título principal, el menú de navegación, un formulario o botón y una imagen. ¿Qué etiquetas usaron? ¿Crees que están bien elegidas? Dibuja en papel el 'esqueleto' de la página con cajas.",
+        pista: "Haz clic derecho sobre cualquier parte de la página y elige 'Inspeccionar': el navegador te lleva directo a ese trozo de HTML."
       },
-
-      explora: {
-        introduccion:
-          "HTML no sirve para 'poner bonito' un sitio; sirve para darle significado y estructura al contenido. Elegir la etiqueta correcta mejora la accesibilidad, el posicionamiento y hace tu código mucho más fácil de mantener.",
-        conceptos: [
-          {
-            titulo: "Regiones semánticas de la página",
-            explicacion:
-              "En lugar de llenar todo de `<div>`, usa `<header>` para la cabecera, `<nav>` para la navegación, `<main>` para el contenido principal, `<section>`/`<article>` para bloques con sentido y `<footer>` para el cierre."
-          },
-          {
-            titulo: "Jerarquía de encabezados (`h1` a `h3`)",
-            explicacion:
-              "Usa un solo `<h1>` para el tema principal y baja en orden (`h2`, `h3`) sin saltarte niveles solo por tamaño visual. Eso se ajusta después con CSS."
-          },
-          {
-            titulo: "Imágenes con `alt` que aporte valor",
-            explicacion:
-              "El atributo `alt` describe la imagen cuando no carga o cuando un lector de pantalla la anuncia. Si la imagen es puramente decorativa, se usa `alt=\"\"`."
-          },
-          {
-            titulo: "Formularios accesibles y botones reales",
-            explicacion:
-              "Cada `<input>` debe ir conectado a un `<label for=\"...\">`. Y para acciones usa `<button>`, nunca un `<div>` con clic."
-          }
-        ],
-        codigoEjemplo: {
-          titulo: "Estructura semántica para un negocio local",
-          codigo: `<header>
-  <h1>Café Mirador de Dosquebradas</h1>
-  <nav aria-label="Secciones del sitio">
-    <ul>
-      <li><a href="#menu">Carta de café</a></li>
-      <li><a href="#horarios">Horarios</a></li>
-      <li><a href="#pedidos">Pedidos</a></li>
-    </ul>
-  </nav>
-</header>
-
-<main>
-  <section id="menu">
-    <h2>Nuestra carta</h2>
-    <article>
-      <h3>Tinto campesino en prensa francesa</h3>
-      <p>Café de finca del Eje Cafetero molido al instante.</p>
-    </article>
-  </section>
-</main>`
+      explora: [
+        { tipo: "curso", titulo: "Aprende HTML y CSS: curso desde cero (artículo + curso en video de más de 5 h; esta semana solo la parte de HTML)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-html-y-css-curso-desde-cero/", duracion: "Parte de HTML, unas 2-3 h", idioma: "español", opcional: false, verificado: true },
+        { tipo: "video", titulo: "Canal de midudev: busca su 'Curso de HTML desde cero'", autor: "midudev (Miguel Ángel Durán)", url: "https://www.youtube.com/@midudev", duracion: "Alternativa con más énfasis en semántica", idioma: "español", opcional: true, verificado: false },
+        { tipo: "documentacion", titulo: "Aprende HTML: guía de MDN en español", autor: "MDN Web Docs (Mozilla)", url: "https://developer.mozilla.org/es/learn/html", duracion: "Consulta: tu diccionario de HTML", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Currículo interactivo de freeCodeCamp (diseño web responsivo)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/learn/", duracion: "Haz los primeros proyectos guiados de HTML", idioma: "español", opcional: true, verificado: true },
+        { tipo: "documentacion", titulo: "Validador de HTML del W3C", autor: "W3C", url: "https://validator.w3.org/", duracion: "Úsalo con cada proyecto", idioma: "inglés", opcional: false, verificado: false }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m2-p1", titulo: "El esqueleto mínimo", nivel: 1,
+          enunciado: "Crea index.html con la estructura mínima de un documento HTML5: doctype, html con lang='es', head con meta charset, meta viewport y title, y un body con un h1. Ábrelo con Live Server.",
+          pista: "En VS Code, escribe ! y presiona Tab: genera el esqueleto. Pero primero intenta escribirlo tú a mano una vez para entender cada línea.",
+          solucionMentor: `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi primera página</title>
+</head>
+<body>
+  <h1>Hola, Pereira</h1>
+</body>
+</html>`
         },
-        recursos: [
-          {
-            titulo: "Guía de etiquetas semánticas de HTML5 y cuándo usar cada una",
-            tipo: "Lectura",
-            descripcion: "Comparación práctica entre contenedores genéricos y etiquetas semánticas.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Accesibilidad básica en HTML: encabezados, textos alternativos y formularios",
-            tipo: "Lectura",
-            descripcion: "Lista práctica para que cualquier persona navegue tu sitio con teclado.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Cómo publicar un sitio estático gratis con GitHub Pages",
-            tipo: "Guía",
-            descripcion: "Configuración paso a paso desde la pestaña Settings de tu repositorio.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Antes de armar el sitio completo, entrena el ojo para detectar HTML mal estructurado.",
-        ejercicios: [
-          {
-            id: "m2-p1",
-            titulo: "Limpia una 'sopa de divs'",
-            detalle:
-              "Crea un archivo `practica-semantica.html` con cabecera, menú de 3 enlaces internos, 2 artículos y pie de página usando cero `<div>`."
-          },
-          {
-            id: "m2-p2",
-            titulo: "Prueba navegar solo con el teclado",
-            detalle:
-              "Abre tu archivo en el navegador y recorre todos los enlaces y campos presionando únicamente `Tab` y `Shift + Tab`. Verifica que el orden tenga lógica."
-          },
-          {
-            id: "m2-p3",
-            titulo: "Construye un formulario de pedido accesible",
-            detalle:
-              "Crea un formulario con nombre, producto deseado y cantidad, asegurándote de que al hacer clic sobre cada etiqueta `<label>` se enfoque su campo correspondiente."
-          }
-        ]
-      },
-
+        {
+          id: "m2-p2", titulo: "Texto con significado", nivel: 1,
+          enunciado: "Escribe una receta (por ejemplo, de arepas o de un plato típico del Eje Cafetero) con: título h1, secciones h2 para 'Ingredientes' y 'Preparación', una lista desordenada para los ingredientes, una lista ordenada para los pasos y un consejo final dentro de <strong>.",
+          pista: "ul = lista sin orden (viñetas), ol = lista con orden (números), li = cada elemento.",
+          solucionMentor: "Comprobar que no use <br> para separar líneas, que respete h1 → h2 y que use ol para los pasos."
+        },
+        {
+          id: "m2-p3", titulo: "Enlaces e imágenes", nivel: 1,
+          enunciado: "Añade a la receta: una imagen con un texto alt que describa lo que se ve, un enlace externo que se abra en otra pestaña y un enlace interno que lleve a la sección 'Preparación' de la misma página.",
+          pista: "Para el enlace interno: pon id='preparacion' al h2 y usa href='#preparacion'. Para abrir en otra pestaña: target='_blank' y rel='noopener'.",
+          solucionMentor: "Revisar que el alt describa la imagen ('Arepas doradas en un plato') y no diga 'imagen' ni 'foto1.jpg'."
+        },
+        {
+          id: "m2-p4", titulo: "Una página con estructura semántica", nivel: 2,
+          enunciado: "Maqueta una página con header (logo y nav con 3 enlaces), main (con 2 section y un article) y footer (con © y tu nombre). Sin CSS: solo estructura.",
+          pista: "Pregúntate en cada caja: ¿esto es la cabecera?, ¿es contenido principal?, ¿es una pieza independiente (article)?, ¿es un grupo temático (section)?",
+          solucionMentor: "Un solo main, un solo h1. nav dentro de header. Que cada section tenga su propio encabezado h2."
+        },
+        {
+          id: "m2-p5", titulo: "Formulario de inscripción", nivel: 2,
+          enunciado: "Crea un formulario para inscribirse a un torneo de microfútbol del barrio: nombre, edad (número), correo, posición (select con 4 opciones), si tiene uniforme (radio sí/no), comentarios (textarea) y botón de enviar. Todos los campos con su label.",
+          pista: "El for del label tiene que coincidir con el id del input. Prueba los atributos required, min y max.",
+          solucionMentor: "Cada input con label asociado (for/id), type correctos (email, number), name en cada campo y radios con el mismo name."
+        },
+        {
+          id: "m2-p6", titulo: "Tabla de posiciones", nivel: 2,
+          enunciado: "Haz una tabla con la clasificación de 5 equipos de fútbol colombiano (inventa los datos si quieres): posición, equipo, partidos jugados y puntos. Usa thead, tbody y caption.",
+          pista: "th para los encabezados, td para los datos, caption para el título de la tabla.",
+          solucionMentor: "Que use la tabla solo para datos tabulares (no para maquetar) y que tenga thead/tbody/caption."
+        },
+        {
+          id: "m2-p7", titulo: "Valida tu HTML", nivel: 3,
+          enunciado: "Pasa todas tus prácticas por el validador del W3C y corrige los errores hasta que salga sin ninguno. Anota en la bitácora los 2 errores que más te sorprendieron.",
+          pista: "Usa la opción 'Validate by File Upload' o 'Validate by Direct Input'.",
+          solucionMentor: "Errores típicos: etiquetas sin cerrar, atributos duplicados, ids repetidos, img sin alt."
+        }
+      ],
       construye: {
-        titulo: "Proyecto 2: Sitio informativo de un negocio de tu barrio",
-        descripcion:
-          "Construye la página web completa en HTML puro (todavía sin CSS complejo) de un negocio local de Pereira, el Eje Cafetero o tu barrio. Debe quedar publicada en vivo con GitHub Pages y entregada como Pull Request.",
+        titulo: "Página 'Todo sobre…'",
+        descripcion: "Una página web sobre algo que te apasione (un videojuego, un equipo, un deporte, un anime, música…). Solo HTML: esta semana no se usa CSS. La semana que viene la vas a decorar.",
         requisitos: [
-          {
-            id: "m2-c1",
-            texto: "Usa estructura HTML5 válida con `lang=\"es\"`, `<meta name=\"viewport\">`, `<header>`, `<nav>`, `<main>`, al menos 3 `<section>` y `<footer>`."
-          },
-          {
-            id: "m2-c2",
-            texto: "Incluye un menú de navegación interna con anclas (`#seccion`) que salte a catálogo/productos, historia del negocio, horarios y contacto."
-          },
-          {
-            id: "m2-c3",
-            texto: "Agrega al menos 2 imágenes locales (en una carpeta `img/`) con atributos `alt` claros y descriptivos."
-          },
-          {
-            id: "m2-c4",
-            texto: "Incluye un formulario de contacto o reserva con `<label>` enlazado a cada campo y un `<button type=\"submit\">`."
-          },
-          {
-            id: "m2-c5",
-            texto: "Publica el sitio en GitHub Pages y abre un Pull Request a tu mentor incluyendo el enlace público funcionando."
-          }
+          "Estructura semántica: header con nav, main con al menos 3 section, footer.",
+          "Un único h1 y jerarquía correcta de encabezados (no saltar de h2 a h4).",
+          "Al menos 2 imágenes con alt descriptivo.",
+          "Al menos una lista y una tabla con datos sobre el tema.",
+          "Un formulario de contacto o encuesta con 4 campos, todos con label.",
+          "Enlaces internos del nav a cada sección y al menos 2 enlaces externos.",
+          "Cero errores en el validador del W3C.",
+          "Publicada en GitHub Pages y con README (usa la plantilla)."
         ],
-        entregable: "Pull Request con el código HTML semántico + enlace en vivo de GitHub Pages."
+        extras: [
+          "Usa figure y figcaption para las imágenes.",
+          "Incrusta un video de YouTube relacionado con un iframe con title.",
+          "Añade la meta description para buscadores."
+        ],
+        nombreRepo: "todo-sobre-TU-TEMA",
+        comoEntregar: "Trabaja en la rama 'desarrollo', abre un PR hacia main con la plantilla y pega en la descripción el enlace de GitHub Pages."
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m2-r1",
-            texto: "¿Qué problema descubriste al probar tu página usando solo la tecla Tab?"
-          },
-          {
-            id: "m2-r2",
-            texto: "¿Por qué elegiste usar ciertas etiquetas (`article`, `section`, `nav`) en lugar de resolverlo todo con `div`?"
-          }
+      reflexiona: [
+        "¿Cuál es la diferencia entre usar un div y usar una etiqueta semántica? ¿A quién ayuda la semántica?",
+        "¿Qué error del validador te enseñó algo nuevo?",
+        "¿Qué parte de tu página quieres que se vea mejor la próxima semana con CSS?"
+      ],
+      rubrica: [
+        { criterio: "Estructura semántica", competencia: "c2", niveles: { inicial: "Todo con div.", enDesarrollo: "Usa header/main/footer, pero mal anidados o con saltos de encabezados.", logrado: "Estructura semántica correcta y jerarquía de encabezados lógica.", destacado: "Elige cada etiqueta con criterio y lo justifica (article vs. section, figure, etc.)." } },
+        { criterio: "Accesibilidad básica", competencia: "c2", niveles: { inicial: "Imágenes sin alt y formularios sin label.", enDesarrollo: "Alt presente, pero genérico ('imagen').", logrado: "Alt descriptivos, todos los campos con label, lang='es'.", destacado: "Navega su página solo con el teclado y lo comprueba." } },
+        { criterio: "Calidad del código", competencia: "c2", niveles: { inicial: "Con errores de validación y sin indentación.", enDesarrollo: "Pocos errores; indentación irregular.", logrado: "Sin errores de validación e indentación consistente.", destacado: "Código limpio, con comentarios donde ayudan y nombres de archivo ordenados." } },
+        { criterio: "Entrega", competencia: "c8", niveles: { inicial: "Sin PR ni README.", enDesarrollo: "PR sin plantilla o README mínimo.", logrado: "PR con plantilla, README completo y enlace a GitHub Pages.", destacado: "README con capturas y lo que aprendió." } }
+      ],
+      mentor: {
+        revisar: [
+          "Pasar la página por el validador del W3C tú mismo.",
+          "Recorrer la página con Tab para ver si los enlaces y el formulario son accesibles.",
+          "Revisar los alt de las imágenes.",
+          "Comprobar que las imágenes sean propias, libres de derechos (Unsplash, Pexels) o que se cite la fuente."
+        ],
+        erroresComunes: [
+          "Usar encabezados para hacer texto grande (h3 porque 'se ve más pequeño').",
+          "Usar <br> para separar párrafos.",
+          "Varios h1 por página.",
+          "Rutas de imagen con mayúsculas o espacios que funcionan en Windows pero fallan en GitHub Pages.",
+          "Rutas absolutas del tipo C:/Users/... en src."
+        ],
+        preguntasParaLaRevision: [
+          "¿Por qué elegiste section aquí y article allá?",
+          "¿Cómo usaría tu página una persona ciega?",
+          "Si borro todo el CSS de internet, ¿tu página sigue siendo entendible?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Evalúa tu repositorio y la página publicada en GitHub Pages con base en evidencias concretas.",
-        criterios: [
-          {
-            id: "m2-e1",
-            nombre: "HTML semántico y jerarquía",
-            evidencia: "Archivo `index.html` revisado en el Pull Request.",
-            niveles: {
-              inicial: "La página usa casi solo `<div>` y `<span>`, o tiene varios `<h1>` sin jerarquía.",
-              en_desarrollo: "Usa algunas etiquetas semánticas, pero aún mezcla niveles de títulos o deja secciones sin estructura clara.",
-              logrado: "Usa correctamente `header`, `nav`, `main`, `section`/`article`, `footer` y una jerarquía ordenada de encabezados.",
-              destacado: "Además de HTML semántico limpio, el código está bien indentado, sin etiquetas rotas y con comentarios útiles sobre su estructura."
-            }
-          },
-          {
-            id: "m2-e2",
-            nombre: "Accesibilidad base",
-            evidencia: "Navegación por teclado y atributos en imágenes y formularios.",
-            niveles: {
-              inicial: "Faltan `alt` en imágenes o los campos del formulario no tienen `<label>`.",
-              en_desarrollo: "Tiene algunos `alt` y etiquetas, pero hay textos poco descriptivos ('imagen1') o controles sin conexión clara.",
-              logrado: "Todas las imágenes tienen `alt` con sentido, los formularios usan `<label for>` y los enlaces funcionan con teclado.",
-              destacado: "Incluye `lang=\"es\"`, `aria-label` donde ayuda a diferenciar navegaciones y se recorre por completo con teclado sin bloqueos."
-            }
-          },
-          {
-            id: "m2-e3",
-            nombre: "Despliegue en GitHub Pages y Pull Request",
-            evidencia: "URL pública funcionando y PR abierto en GitHub.",
-            niveles: {
-              inicial: "El código está en el computador o en GitHub pero no se publicó ni se abrió PR.",
-              en_desarrollo: "Está publicado en GitHub Pages, pero hay rutas de imágenes rotas o el PR no explica los cambios.",
-              logrado: "El sitio carga bien en GitHub Pages sin recursos rotos y el PR incluye enlace y commits ordenados.",
-              destacado: "Sitio desplegado impecable, README con instrucciones y enlace en vivo, y PR bien documentado listo para revisión."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Pedirle que te explique para qué sirve una etiqueta o la diferencia entre dos (por ejemplo, section y article), y pedirle que revise tu HTML y te diga qué etiquetas mejorarías SIN reescribirlo.",
+        prohibido: "Pedirle que genere el HTML de tu proyecto. Esta semana todo se escribe a mano: así se aprende."
       }
     },
 
-    // =========================================================================
-    // MÓDULO 3: CSS Y DISEÑO RESPONSIVE
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-3-css",
-      numero: 3,
-      titulo: "CSS y Diseño Responsive",
-      lema: "Del celular a la pantalla grande sin romper el diseño",
-      duracionEstimada: "5 a 6 días",
-      etiquetaProyecto: "Sitio responsive con contraste AA",
-      resumen:
-        "Transforma tu estructura HTML en una interfaz clara, adaptable a celulares y computadores usando Flexbox, CSS Grid, variables y buen contraste.",
-
+      id: "m3",
+      semana: "3-4",
+      titulo: "CSS: diseño y responsive",
+      emoji: "🎨",
+      objetivo: "Dar estilo a las páginas con CSS moderno (modelo de caja, Flexbox, Grid y variables) y hacer que se vean bien en cualquier pantalla.",
+      duracionHoras: 24,
+      competencias: ["c3", "c2", "c1"],
       reto: {
-        titulo: "Abre tu página del Módulo 2 en el celular",
-        escenario:
-          "La mayoría de las personas que vean tus proyectos los van a abrir desde el celular. Abre tu sitio de GitHub Pages del Módulo 2 en un teléfono (o activa la vista de celular en DevTools de tu navegador a 360px de ancho).",
-        preguntaGuia:
-          "Antes de escribir CSS, anota los 3 problemas más molestos que ves al leer tu sitio en pantalla pequeña: ¿el texto queda muy pegado a los bordes? ¿Las imágenes se salen de la pantalla? ¿El menú ocupa media pantalla?",
-        pista:
-          "Diseñar primero para celular (mobile-first) evita tener que 'achicar a la fuerza' un sitio enorme al final."
+        titulo: "Copia un diseño que te guste",
+        enunciado: "Elige una tarjeta de cualquier app o web que uses (un post de Instagram, una tarjeta de producto, un perfil de Spotify…). Hazle una captura e intenta recrearla con HTML y CSS ANTES de ver los videos. Guarda tu intento: al final del módulo lo vas a rehacer y comparar.",
+        pista: "Piensa en cajas: cada cosa que ves es una caja dentro de otra caja. Empieza por la caja de afuera."
       },
-
-      explora: {
-        introduccion:
-          "CSS controla la presentación visual, el espacio y cómo se acomodan los bloques según el tamaño de la pantalla. Con pocas reglas bien pensadas puedes lograr un diseño limpio y profesional.",
-        conceptos: [
-          {
-            titulo: "Modelo de caja (`box-sizing: border-box`)",
-            explicacion:
-              "Todo elemento en CSS es una caja con contenido, `padding` (aire interno), `border` y `margin` (aire externo). Usar `box-sizing: border-box` hace que los anchos sean predecibles."
-          },
-          {
-            titulo: "Variables CSS (`:root`)",
-            explicacion:
-              "Guardar tu paleta de colores y espacios en variables (`--color-primario`) te permite mantener consistencia y cambiar el estilo completo desde un solo lugar."
-          },
-          {
-            titulo: "Flexbox y CSS Grid",
-            explicacion:
-              "Usa Flexbox para alinear elementos en una dirección (una barra de menú o botones en fila) y CSS Grid para cuadrículas en dos dimensiones (tarjetas de productos o calendario de partidos)."
-          },
-          {
-            titulo: "Mobile-first, contraste AA y `:focus-visible`",
-            explicacion:
-              "Escribe primero los estilos para celular y agrega `@media (min-width: 768px)` para pantallas más grandes. Asegura contraste suficiente entre texto y fondo, y nunca borres el contorno de foco al navegar con teclado."
-          }
+      explora: [
+        { tipo: "curso", titulo: "Curso de CSS desde cero: Flexbox, Grid, animaciones (unas 8 h)", autor: "midudev (Miguel Ángel Durán)", url: "https://midu.link/css", duracion: "8 h: reparte entre las 2 semanas", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Aprende HTML y CSS: curso desde cero (parte de CSS)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-html-y-css-curso-desde-cero/", duracion: "Alternativa: parte de CSS, unas 3 h", idioma: "español", opcional: true, verificado: true },
+        { tipo: "documentacion", titulo: "Aprende CSS (curso escrito, por temas)", autor: "web.dev (Google)", url: "https://web.dev/learn/css?hl=es", duracion: "Consulta por temas", idioma: "español", opcional: false, verificado: true },
+        { tipo: "juego", titulo: "Flexbox Froggy: 24 niveles para dominar Flexbox", autor: "Codepip (Thomas Park)", url: "https://flexboxfroggy.com/#es", duracion: "1 h", idioma: "español", opcional: false, verificado: true },
+        { tipo: "juego", titulo: "Grid Garden: 28 niveles para dominar CSS Grid", autor: "Codepip (Thomas Park)", url: "https://cssgridgarden.com/#es", duracion: "1 h", idioma: "español", opcional: false, verificado: true },
+        { tipo: "juego", titulo: "CSS Diner: aprende selectores", autor: "Proyecto de código abierto", url: "https://flukeout.github.io/", duracion: "45 min", idioma: "inglés", opcional: true, verificado: false }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m3-p1", titulo: "Conecta y selecciona", nivel: 1,
+          enunciado: "Conecta un archivo estilos.css a tu receta de la semana pasada. Cambia la tipografía del body, el color del h1, el color de los enlaces al pasar el mouse (:hover) y el fondo solo de la lista de ingredientes (usa una clase).",
+          pista: "<link rel='stylesheet' href='estilos.css'> va dentro del head. Las clases se seleccionan con punto: .ingredientes { }.",
+          solucionMentor: "Que use un archivo externo (no style en línea), clases y no ids para estilos, y :hover."
+        },
+        {
+          id: "m3-p2", titulo: "El modelo de caja", nivel: 1,
+          enunciado: "Crea 3 tarjetas iguales con width de 300px, padding, border y margin. Con F12 → Computed, mira el diagrama de la caja. Después añade box-sizing: border-box a todo (*) y explica en la bitácora qué cambió en el tamaño.",
+          pista: "Sin border-box: ancho real = width + padding + border. Con border-box: el ancho real es el width.",
+          solucionMentor: "Que entienda por qué en casi todos los proyectos se empieza con *, *::before, *::after { box-sizing: border-box; }."
+        },
+        {
+          id: "m3-p3", titulo: "Flexbox Froggy y Grid Garden", nivel: 1,
+          enunciado: "Termina los 24 niveles de Flexbox Froggy y los 28 de Grid Garden. Haz captura del último nivel de cada uno.",
+          pista: "Si te atascas en un nivel, lee bien la explicación de la izquierda: casi siempre está ahí la propiedad que necesitas.",
+          solucionMentor: "Dos capturas de los niveles finales."
+        },
+        {
+          id: "m3-p4", titulo: "Una barra de navegación con Flexbox", nivel: 2,
+          enunciado: "Haz un header con el logo a la izquierda y 4 enlaces a la derecha, todo centrado verticalmente. En pantallas de menos de 600px los enlaces bajan debajo del logo.",
+          pista: "display: flex; justify-content: space-between; align-items: center; y una media query que cambie flex-direction.",
+          solucionMentor: `.header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+@media (max-width: 600px) { .header { flex-direction: column; } }
+/* Si lo hizo mobile-first (min-width), mejor todavía: felicitarlo. */`
+        },
+        {
+          id: "m3-p5", titulo: "Galería con Grid", nivel: 2,
+          enunciado: "Haz una galería de 9 imágenes: 1 columna en el celular, 2 en tablet y 3 en escritorio. Bonus: hazlo SIN media queries.",
+          pista: "Bonus: grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));",
+          solucionMentor: `.galeria { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.galeria img { width: 100%; height: 200px; object-fit: cover; }`
+        },
+        {
+          id: "m3-p6", titulo: "Variables CSS y modo oscuro", nivel: 3,
+          enunciado: "Define tu paleta de colores en variables dentro de :root (fondo, texto, primario, acento) y úsalas en todo el CSS. Después crea un modo oscuro que se active solo según la preferencia del sistema operativo.",
+          pista: "--color-fondo: #fff; y luego background: var(--color-fondo);. Para el modo oscuro: @media (prefers-color-scheme: dark) { :root { ... } }.",
+          solucionMentor: "Que solo cambien las variables dentro de la media query, no cada regla. Ese es el truco que se busca."
+        },
+        {
+          id: "m3-p7", titulo: "Rehaz el reto", nivel: 3,
+          enunciado: "Vuelve a hacer la tarjeta del reto inicial con todo lo aprendido. Pon las dos versiones lado a lado (antes y después) en tu bitácora y explica qué cambió en tu forma de pensar el CSS.",
+          pista: "Fíjate en el espaciado (padding/gap), los tamaños relativos (rem, %) y la alineación con Flexbox.",
+          solucionMentor: "Valorar el progreso más que la perfección. Es un momento ideal para reforzar la autoestima con evidencia concreta."
+        }
+      ],
+      construye: {
+        titulo: "Landing de un negocio real de Pereira",
+        descripcion: "Elige un negocio pequeño de tu barrio o de Pereira (una panadería, un taller de motos, una tienda, una peluquería, un puesto de empanadas…) que no tenga página web, y hazle una landing page. Si puedes, pregúntale al dueño qué le gustaría mostrar: así trabajas como un profesional con un cliente real.",
+        requisitos: [
+          "HTML semántico: header con nav, sección principal (hero), sección de servicios o productos, sección 'Dónde estamos' (horario y dirección) y footer.",
+          "Diseño mobile-first: primero para el celular y después media queries con min-width.",
+          "Flexbox en al menos un componente (por ejemplo, el nav) y Grid en al menos otro (por ejemplo, los productos).",
+          "Paleta de colores en variables CSS en :root.",
+          "Unidades relativas (rem, %, vw): nada de anchos fijos en px para el layout.",
+          "Se ve bien a 360px, 768px y 1280px (compruébalo con F12 → modo dispositivo).",
+          "Contraste de colores suficiente (compruébalo con la herramienta de contraste de Chrome).",
+          "Publicada en GitHub Pages, con README que incluya capturas en celular y escritorio."
         ],
-        codigoEjemplo: {
-          titulo: "Cuadrícula mobile-first que crece en escritorio",
-          codigo: `:root {
-  --color-fondo: #faf8f5;
-  --color-texto: #1c1917;
-  --color-acento: #0f6b4b;
-}
+        extras: [
+          "Botón de WhatsApp que abra un chat (enlace https://wa.me/57NUMERO).",
+          "Mapa de Google Maps incrustado.",
+          "Una animación sutil al pasar el mouse por las tarjetas (transition).",
+          "Modo oscuro con prefers-color-scheme."
+        ],
+        nombreRepo: "landing-NOMBRE-DEL-NEGOCIO",
+        comoEntregar: "Haz un PR al final de la semana 3 con lo que lleves (aunque no esté terminado: así recibes feedback a tiempo) y otro PR final al terminar la semana 4."
+      },
+      reflexiona: [
+        "¿Qué fue más difícil: Flexbox o Grid? ¿Cuándo usarías cada uno?",
+        "¿Qué aprendiste al diseñar para un cliente real (o pensando en uno)?",
+        "Compara tu reto inicial con tu versión final: ¿qué cambió en tu forma de pensar el diseño?",
+        "¿Qué te gustaría que hiciera tu página que todavía no sabes hacer? (Pista: la respuesta probablemente sea JavaScript)."
+      ],
+      rubrica: [
+        { criterio: "Layout con Flexbox y Grid", competencia: "c3", niveles: { inicial: "Posiciona con margin o position y valores fijos.", enDesarrollo: "Usa Flexbox, aunque con propiedades que no entiende del todo.", logrado: "Flexbox y Grid usados donde corresponde, con gap y alineación correctas.", destacado: "Explica por qué eligió Flexbox o Grid en cada caso y usa auto-fit/minmax." } },
+        { criterio: "Responsive", competencia: "c3", niveles: { inicial: "Se rompe en el celular (scroll horizontal, texto diminuto).", enDesarrollo: "Funciona en el celular, pero con algún desajuste.", logrado: "Mobile-first, sin scroll horizontal y bien a 360/768/1280 px.", destacado: "Imágenes optimizadas, tipografía fluida y detalles cuidados en cada tamaño." } },
+        { criterio: "Diseño visual", competencia: "c3", niveles: { inicial: "Colores al azar y sin jerarquía visual.", enDesarrollo: "Paleta definida, pero con espaciado irregular.", logrado: "Paleta en variables, espaciado consistente y buen contraste.", destacado: "Diseño con identidad, coherente con el negocio y accesible." } },
+        { criterio: "Organización del CSS", competencia: "c3", niveles: { inicial: "Estilos en línea o reglas duplicadas.", enDesarrollo: "Archivo externo, pero desordenado.", logrado: "CSS ordenado por secciones, con clases con nombres claros y sin duplicados.", destacado: "Usa comentarios por secciones y reutiliza clases (componentes)." } }
+      ],
+      mentor: {
+        revisar: [
+          "Abrir la página en tu celular real, no solo en el simulador.",
+          "Buscar width en px dentro del CSS: ¿son necesarios?",
+          "Revisar que las variables de :root se usen de verdad.",
+          "Comprobar el contraste con Lighthouse (F12 → Lighthouse → Accesibilidad).",
+          "Revisar el PR intermedio de la semana 3 en serio: es el momento en que más se aprende."
+        ],
+        erroresComunes: [
+          "Abusar de position: absolute para colocar cosas.",
+          "Usar height fijo en contenedores con texto (se desborda en el celular).",
+          "Olvidar la meta viewport (en el celular se ve 'en miniatura').",
+          "Imágenes enormes (5 MB) que hacen la página lenta.",
+          "Copiar CSS de internet sin entenderlo (pregúntale qué hace cada línea)."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué pasa si quito esta línea del CSS? Pruébalo.",
+          "¿Por qué mobile-first y no al revés?",
+          "Si el dueño del negocio te pide cambiar el color principal, ¿cuántas líneas tienes que tocar?"
+        ]
+      },
+      usoIA: {
+        permitido: "Pedirle que te explique una propiedad CSS con un ejemplo mínimo, y preguntarle por qué tu layout se rompe pegando SOLO el fragmento de CSS que falla (después de aplicar la regla de los 20 minutos).",
+        prohibido: "Pedirle que diseñe o escriba el CSS de la landing. Pedirle paletas de colores sí vale, pero decides tú."
+      }
+    },
 
-/* En celular: 1 columna cómoda de leer */
-.lista-productos {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
+    /* --------------------------------------------------------------- */
+    {
+      id: "m4",
+      semana: "5",
+      titulo: "JavaScript: fundamentos",
+      emoji: "🧠",
+      objetivo: "Pensar como programador: resolver problemas paso a paso con variables, condicionales, bucles, funciones, arrays y objetos.",
+      duracionHoras: 13,
+      competencias: ["c4", "c6", "c7"],
+      reto: {
+        titulo: "Programa sin computador",
+        enunciado: "Escribe en papel, en español y paso a paso, las instrucciones para que un robot que solo entiende órdenes muy simples prepare un tinto (o un milo). Después, pídele a alguien de tu casa que siga tus instrucciones AL PIE DE LA LETRA, sin interpretar nada. ¿Qué falló? Eso que acabas de escribir se llama algoritmo.",
+        pista: "Piensa en las decisiones ('si no hay agua, entonces…') y en lo que se repite ('remover hasta que se disuelva'). Eso son los condicionales y los bucles."
+      },
+      explora: [
+        { tipo: "curso", titulo: "Curso de JavaScript desde cero: +120 lecciones, 14 h de video y 220 ejercicios (repositorio con los enlaces a cada clase)", autor: "MoureDev (Brais Moure)", url: "https://github.com/mouredev/hello-javascript", duracion: "Esta semana: fundamentos (variables a objetos)", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Aprende JavaScript: curso completo desde cero (9 h)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-javascript-curso-completo-desde-cero/", duracion: "Alternativa: elige UN curso principal y usa el otro de apoyo", idioma: "español", opcional: true, verificado: true },
+        { tipo: "curso", titulo: "Curso de JavaScript desde cero hasta conceptos avanzados", autor: "Carlos Azaustre (en el canal de freeCodeCamp en Español)", url: "https://www.freecodecamp.org/espanol/news/curso-de-javascript-desde-cero-aprende-javascript/", duracion: "Para profundizar después de la ruta", idioma: "español", opcional: true, verificado: true },
+        { tipo: "video", titulo: "Canal de Jon Mircha: curso de JavaScript por temas (videos cortos)", autor: "Jon Mircha", url: "https://www.youtube.com/@jonmircha", duracion: "Para repasar un tema concreto", idioma: "español", opcional: true, verificado: false },
+        { tipo: "documentacion", titulo: "Guía de JavaScript de MDN", autor: "MDN Web Docs (Mozilla)", url: "https://developer.mozilla.org/es/docs/Web/JavaScript/Guide", duracion: "Consulta", idioma: "español", opcional: false, verificado: false }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m4-p1", titulo: "Variables y tipos", nivel: 1,
+          enunciado: "En la consola del navegador (F12 → Console): crea constantes con tu nombre, tu edad y si te gusta el fútbol (true/false). Muestra con typeof el tipo de cada una. Después escribe un mensaje con template literals: 'Me llamo X, tengo Y años'.",
+          pista: "const nombre = 'Ana'; typeof nombre; y para el mensaje usa comillas invertidas: `Me llamo ${nombre}`.",
+          solucionMentor: "Que use const por defecto y let solo cuando el valor cambia. Que nunca use var."
+        },
+        {
+          id: "m4-p2", titulo: "¿Puedo entrar?", nivel: 1,
+          enunciado: "Escribe una función puedeEntrar(edad, tieneBoleta) que devuelva un texto: 'Bienvenido' si tiene 14 años o más y boleta; 'Necesitas boleta' si tiene la edad pero no la boleta; y 'Lo siento, eres muy joven' en otro caso.",
+          pista: "if / else if / else y el operador &&. Prueba la función con 4 combinaciones distintas.",
+          solucionMentor: `function puedeEntrar(edad, tieneBoleta) {
+  if (edad < 14) return "Lo siento, eres muy joven";
+  if (!tieneBoleta) return "Necesitas boleta";
+  return "Bienvenido";
 }
-
-/* Desde tablet/escritorio: pasa a 3 columnas */
-@media (min-width: 768px) {
-  .lista-productos {
-    grid-template-columns: repeat(3, 1fr);
+// Valorar si usa 'return temprano' (guard clauses): es más legible.`
+        },
+        {
+          id: "m4-p3", titulo: "Tabla de multiplicar", nivel: 1,
+          enunciado: "Escribe una función tablaDe(n) que muestre en consola la tabla de multiplicar de n del 1 al 10 con el formato '7 x 3 = 21'.",
+          pista: "Un bucle for que va de 1 a 10.",
+          solucionMentor: `function tablaDe(n) {
+  for (let i = 1; i <= 10; i++) {
+    console.log(\`\${n} x \${i} = \${n * i}\`);
   }
 }`
         },
-        recursos: [
-          {
-            titulo: "Guía práctica de Flexbox y CSS Grid con ejemplos visuales",
-            tipo: "Lectura",
-            descripcion: "Cuándo elegir Flexbox y cuándo elegir Grid en interfaces reales.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Diseño responsive mobile-first y uso de media queries",
-            tipo: "Video",
-            descripcion: "Cómo probar tu diseño desde 360px hasta monitores de escritorio.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Verificador de contraste de colores WCAG AA",
-            tipo: "Herramienta",
-            descripcion: "Comprueba si tus combinaciones de texto y fondo son legibles para todos.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Practica layouts reales antes de vestir el proyecto completo.",
-        ejercicios: [
-          {
-            id: "m3-p1",
-            titulo: "Tarjeta de partido del fútbol colombiano",
-            detalle:
-              "Diseña una tarjeta con el marcador de un partido (por ejemplo, Deportivo Pereira vs. Once Caldas), estadio, fecha y etiqueta de estado usando Flexbox para alinear los equipos."
-          },
-          {
-            id: "m3-p2",
-            titulo: "Pasa de 1 a 3 columnas sin scroll horizontal",
-            detalle:
-              "Duplica la tarjeta 3 veces y usa CSS Grid para mostrar 1 columna en celular (360px) y 3 columnas en escritorio (1024px). Confirma que nunca aparezca barra de desplazamiento horizontal."
-          },
-          {
-            id: "m3-p3",
-            titulo: "Cuida el foco de teclado",
-            detalle:
-              "Agrega estilos claros con `:focus-visible` a tus enlaces y botones, y pruébalos navegando con `Tab`."
-          }
-        ]
-      },
-
+        {
+          id: "m4-p4", titulo: "FizzBuzz (versión cafetera)", nivel: 2,
+          enunciado: "Muestra los números del 1 al 100. Pero si el número es múltiplo de 3, muestra 'Café'; si es múltiplo de 5, 'Pereira'; y si es múltiplo de los dos, 'Café Pereira'.",
+          pista: "El operador % devuelve el resto de una división: 9 % 3 es 0. Ojo con el orden de los if.",
+          solucionMentor: `for (let i = 1; i <= 100; i++) {
+  if (i % 15 === 0) console.log("Café Pereira");
+  else if (i % 3 === 0) console.log("Café");
+  else if (i % 5 === 0) console.log("Pereira");
+  else console.log(i);
+}
+// Error típico: comprobar % 3 antes que % 15.`
+        },
+        {
+          id: "m4-p5", titulo: "La lista del mercado (arrays)", nivel: 2,
+          enunciado: "Crea un array con 5 productos de la tienda. Añade uno al final, quita el primero, comprueba si incluye 'panela' y muestra cuántos productos hay. Después recórrelo y muestra cada producto en mayúsculas.",
+          pista: "push, shift, includes, length y toUpperCase. Para recorrerlo: for...of o forEach.",
+          solucionMentor: "Que use métodos de array en vez de manipular índices a mano."
+        },
+        {
+          id: "m4-p6", titulo: "Equipos (objetos y arrays de objetos)", nivel: 2,
+          enunciado: "Crea un array con 5 objetos equipo { nombre, ciudad, puntos }. Escribe funciones que: (1) devuelvan solo los equipos con más de 20 puntos, (2) devuelvan un array solo con los nombres y (3) sumen los puntos totales.",
+          pista: "filter, map y reduce. Si reduce te cuesta, hazlo primero con un for y después intenta pasarlo a reduce.",
+          solucionMentor: `const masDe20 = equipos.filter(e => e.puntos > 20);
+const nombres = equipos.map(e => e.nombre);
+const total = equipos.reduce((suma, e) => suma + e.puntos, 0);`
+        },
+        {
+          id: "m4-p7", titulo: "Palíndromos", nivel: 3,
+          enunciado: "Escribe una función esPalindromo(texto) que devuelva true si la frase se lee igual al derecho y al revés, ignorando espacios, mayúsculas y tildes. Prueba con 'Anita lava la tina' y con 'Pereira'.",
+          pista: "Pasa a minúsculas, quita los espacios con replaceAll y compara con el texto invertido (split, reverse, join). Las tildes son el reto extra: investiga normalize('NFD').",
+          solucionMentor: `function esPalindromo(texto) {
+  const limpio = texto.toLowerCase()
+    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .replaceAll(" ", "");
+  return limpio === limpio.split("").reverse().join("");
+}`
+        }
+      ],
       construye: {
-        titulo: "Proyecto 3: Rediseño responsive del sitio de tu negocio",
-        descripcion:
-          "Toma tu sitio HTML del Módulo 2 y dale una identidad visual propia, clara y responsive en una nueva rama (`modulo-3-css`). Debe verse igual de bien en un celular que en un portátil.",
+        titulo: "Katas + juego 'Adivina el número'",
+        descripcion: "Un repositorio con tus ejercicios resueltos, cada uno en su archivo, y un juego en el que el computador piensa un número del 1 al 100 y el jugador lo adivina con pistas de 'más alto' o 'más bajo'.",
         requisitos: [
-          {
-            id: "m3-c1",
-            texto: "Define una paleta en `:root` (fondo, superficie, texto principal, texto secundario y color de acento) verificando contraste WCAG AA."
-          },
-          {
-            id: "m3-c2",
-            texto: "Construye el diseño con enfoque mobile-first: sin scroll horizontal en 360px y con adaptación real en pantallas medianas/grandes mediante `@media`."
-          },
-          {
-            id: "m3-c3",
-            texto: "Usa Flexbox (por ejemplo, en el menú o cabecera) y CSS Grid (por ejemplo, en las tarjetas del catálogo o galería)."
-          },
-          {
-            id: "m3-c4",
-            texto: "Asegura imágenes fluidas (`max-width: 100%; height: auto;`) y foco visible claro (`:focus-visible`) en enlaces, botones y campos."
-          },
-          {
-            id: "m3-c5",
-            texto: "Actualiza GitHub Pages y abre un Pull Request a tu mentor adjuntando capturas en vista móvil y escritorio."
-          }
+          "Repositorio 'katas-js' con una carpeta por ejercicio y un README que los enumere.",
+          "Cada ejercicio de práctica resuelto en su propio archivo .js, con un comentario arriba que explique el enunciado.",
+          "Juego 'Adivina el número' en una página HTML que use prompt() y alert() (o la consola).",
+          "El número secreto se genera al azar con Math.random().",
+          "Pistas de 'más alto' o 'más bajo' y un contador de intentos.",
+          "Validación: si el usuario escribe algo que no es un número del 1 al 100, se le avisa y no cuenta como intento.",
+          "Al acertar: mensaje con el número de intentos y opción de jugar otra vez.",
+          "El código dividido en funciones con nombres claros (generarNumero, pedirIntento, compararIntento…)."
         ],
-        entregable: "Pull Request con el CSS organizado + enlace de GitHub Pages + capturas móvil y escritorio en la descripción del PR."
+        extras: [
+          "Niveles de dificultad (fácil 1-50, difícil 1-1000).",
+          "Límite de intentos según el nivel.",
+          "Guardar el récord de menos intentos (la semana que viene verás localStorage, pero puedes adelantarte)."
+        ],
+        nombreRepo: "katas-js",
+        comoEntregar: "PR con los ejercicios y el juego. En la descripción del PR, indica en qué ejercicio usaste la regla de los 20 minutos y qué hiciste."
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m3-r1",
-            texto: "¿Qué parte del diseño te dio más pelea al pasar de celular a escritorio y cómo la resolviste?"
-          },
-          {
-            id: "m3-r2",
-            texto: "¿Por qué decidiste usar Flexbox en unas zonas y CSS Grid en otras?"
-          }
+      reflexiona: [
+        "¿Cómo se parece el reto del tinto a programar?",
+        "¿Qué ejercicio te hizo pensar más y por qué?",
+        "¿Cuándo le preguntaste a la IA y cuándo resolviste solo? ¿Qué aprendiste más?",
+        "¿Qué método de array te parece más útil y para qué lo usarías?"
+      ],
+      rubrica: [
+        { criterio: "Resolución de problemas", competencia: "c4", niveles: { inicial: "Resuelve solo los ejercicios de nivel 1.", enDesarrollo: "Resuelve los de nivel 1 y 2 con ayuda.", logrado: "Resuelve todos los de nivel 1 y 2 por su cuenta y al menos uno de nivel 3.", destacado: "Resuelve todos y propone soluciones alternativas." } },
+        { criterio: "Funciones y legibilidad", competencia: "c4", niveles: { inicial: "Todo el código en un solo bloque.", enDesarrollo: "Usa funciones, pero con nombres poco claros (a, x, hacerCosa).", logrado: "Funciones pequeñas con nombres descriptivos que hacen una sola cosa.", destacado: "Código que se lee casi como un texto en español." } },
+        { criterio: "Casos límite", competencia: "c4", niveles: { inicial: "El juego se rompe con entradas raras.", enDesarrollo: "Valida algunos casos.", logrado: "Valida textos, vacíos y números fuera de rango.", destacado: "Prueba sistemáticamente los casos límite y los documenta." } },
+        { criterio: "Uso de la IA", competencia: "c6", niveles: { inicial: "No sabe explicar el código que entregó.", enDesarrollo: "Usó la IA, pero no lo documentó.", logrado: "Documenta en el PR qué preguntó y aplicó la regla de los 20 minutos.", destacado: "Detectó algo incorrecto o mejorable en una respuesta de la IA." } }
+      ],
+      mentor: {
+        revisar: [
+          "Pedirle que explique EN VOZ ALTA 2 funciones escogidas por ti (videollamada de 10 min). Es la mejor forma de saber si lo hizo él.",
+          "Probar el juego con entradas raras: letras, vacío, -5, 150, 3.7.",
+          "Revisar los nombres de variables y funciones.",
+          "Ver si hay código repetido que podría ser una función."
+        ],
+        erroresComunes: [
+          "Comparar con == en vez de ===.",
+          "prompt() devuelve un string: olvidar convertirlo con Number().",
+          "Bucles infinitos que cuelgan la pestaña (enséñale a cerrarla y a usar break).",
+          "Usar var.",
+          "Funciones que hacen console.log en vez de devolver un valor con return."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué diferencia hay entre console.log y return?",
+          "¿Qué pasa en tu juego si el usuario escribe 'hola'?",
+          "Si tuvieras que añadir un modo de 2 jugadores, ¿qué funciones cambiarías?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Prueba tu sitio desplegado en dos anchos distintos (360px y 1200px) y evalúa con honestidad según lo que se ve y el código del PR.",
-        criterios: [
-          {
-            id: "m3-e1",
-            nombre: "Diseño responsive mobile-first",
-            evidencia: "Sitio en GitHub Pages probado en móvil (360px) y escritorio.",
-            niveles: {
-              inicial: "En celular el texto se desborda, hay scroll horizontal o los bloques quedan amontonados.",
-              en_desarrollo: "Se puede leer en celular, pero algunos elementos (menú o tarjetas) no se adaptan bien al cambiar de ancho.",
-              logrado: "El sitio funciona sin scroll horizontal en 360px y reorganiza sus bloques limpiamente en pantallas grandes.",
-              destacado: "La experiencia se siente diseñada a medida en celular, tablet y escritorio, con espacios respirables y jerarquía visual clara."
-            }
-          },
-          {
-            id: "m3-e2",
-            nombre: "Contraste y accesibilidad visual",
-            evidencia: "Paleta en `estilos.css`, foco con teclado y legibilidad del sitio.",
-            niveles: {
-              inicial: "Hay texto difícil de leer por bajo contraste o se eliminó el indicador de foco (`outline: none`).",
-              en_desarrollo: "La mayoría del texto se lee bien, pero faltan estilos claros en estados `:hover` o `:focus-visible`.",
-              logrado: "El contraste cumple WCAG AA en textos y botones, y el foco con teclado es claramente visible.",
-              destacado: "Además de cumplir AA y foco visible, contempla preferencias de accesibilidad como tamaños legibles y movimiento reducido."
-            }
-          },
-          {
-            id: "m3-e3",
-            nombre: "Organización del CSS y entrega en PR",
-            evidencia: "Archivo CSS y descripción del Pull Request.",
-            niveles: {
-              inicial: "Estilos mezclados en línea dentro del HTML o repetidos sin orden.",
-              en_desarrollo: "Usa un archivo CSS externo, pero repite colores a mano y tiene reglas difíciles de seguir.",
-              logrado: "Usa variables en `:root`, clases con nombres claros en español y entrega en PR con capturas y enlace.",
-              destacado: "CSS modularizado por secciones, comentado donde importa el porqué, con commits limpios y capturas antes/después en el PR."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Después de 20 minutos atascado: pedirle una PISTA (no la solución), pedirle que te explique un concepto con otro ejemplo o que te diga qué está mal en tu código, sin reescribirlo.",
+        prohibido: "Pegar el enunciado de un ejercicio y copiar la solución. Si lo haces, no estás aprendiendo a programar, estás aprendiendo a copiar."
       }
     },
 
-    // =========================================================================
-    // MÓDULO 4: JAVASCRIPT INTERACTIVO
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-4-javascript",
-      numero: 4,
-      titulo: "JavaScript",
-      lema: "Hacer que la página piense, responda y recuerde",
-      duracionEstimada: "6 a 7 días",
-      etiquetaProyecto: "App interactiva con localStorage",
-      resumen:
-        "Agrega interactividad real a tus páginas: escucha eventos del usuario, manipula el DOM con funciones claras y guarda datos en el navegador.",
-
+      id: "m5",
+      semana: "6",
+      titulo: "JavaScript en el navegador",
+      emoji: "⚡",
+      objetivo: "Hacer páginas que reaccionan al usuario: manipular el DOM, escuchar eventos, guardar datos en el navegador y consumir datos de internet con fetch.",
+      duracionHoras: 13,
+      competencias: ["c5", "c4", "c6"],
       reto: {
-        titulo: "De volante impreso a aplicación interactiva",
-        escenario:
-          "Tu sitio del negocio ya se ve muy bien, pero sigue siendo estático como un folleto impreso. Imagina que un cliente quiere armar un pedido de 2 bolsas de café molido y 3 arepas, ver el total en pesos colombianos al instante y no perder su lista si recarga la página sin querer.",
-        preguntaGuia:
-          "Antes de escribir JavaScript, describe en 5 o 6 pasos en español normal (como una receta) qué debe ocurrir desde que el usuario hace clic en 'Agregar' hasta que ve el total actualizado en pantalla.",
-        pista:
-          "Si puedes explicar la lógica en español paso a paso, traducirla a JavaScript se vuelve mucho más sencillo."
+        titulo: "Hackea la página (sin romper nada)",
+        enunciado: "Entra a una página de noticias, abre la consola (F12) y, solo con JavaScript, cambia el titular principal por 'Pereira campeón' y pon el fondo de la página de color verde. Haz una captura. (No te preocupes: solo cambia en tu pantalla y se arregla al recargar).",
+        pista: "document.querySelector('h1') te da el primer h1. Investiga las propiedades textContent y style."
       },
-
-      explora: {
-        introduccion:
-          "JavaScript es el lenguaje que corre dentro del navegador. Te permite leer lo que hace el usuario, tomar decisiones con datos y actualizar la pantalla sin recargar toda la página.",
-        conceptos: [
-          {
-            titulo: "Datos con `const`, `let`, arreglos y objetos",
-            explicacion:
-              "Usa `const` por defecto y `let` solo cuando el valor cambie. Agrupa listas con arreglos (`[]`) y representa cada producto o partido con un objeto (`{ nombre, precio }`)."
-          },
-          {
-            titulo: "Funciones cortas con una sola tarea",
-            explicacion:
-              "Divide tu lógica en funciones pequeñas con nombres claros en español: `calcularTotal()`, `dibujarPedido()`, `guardarPedido()`. Así encuentras errores en segundos."
-          },
-          {
-            titulo: "DOM y eventos (`addEventListener`)",
-            explicacion:
-              "El DOM es la representación de tu HTML que JavaScript puede leer y cambiar. Con `addEventListener('click', ...)` o `'submit'` reaccionas a las acciones del usuario."
-          },
-          {
-            titulo: "Guardar estado con `localStorage` y `try/catch`",
-            explicacion:
-              "`localStorage` guarda texto en el navegador para que el usuario no pierda su progreso al recargar. Envuelve siempre su uso en `try/catch` por si el navegador bloquea el almacenamiento."
-          }
-        ],
-        codigoEjemplo: {
-          titulo: "Guardar y leer datos de forma segura",
-          codigo: `const CLAVE_PEDIDO = "pedido_cafe_pereira";
-
-function guardarPedido(listaProductos) {
-  // try/catch evita que la app se rompa si localStorage está bloqueado
+      explora: [
+        { tipo: "curso", titulo: "JavaScript para manipulación del DOM: curso con proyectos (5,5 h)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-javascript-para-manipulacion-del-dom-curso-con-proyectos/", duracion: "5,5 h: reparte en la semana", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Curso de JavaScript de MoureDev: lecciones de DOM, eventos y asincronía", autor: "MoureDev (Brais Moure)", url: "https://github.com/mouredev/hello-javascript", duracion: "Sigue donde lo dejaste", idioma: "español", opcional: true, verificado: true },
+        { tipo: "documentacion", titulo: "Introducción al DOM", autor: "MDN Web Docs (Mozilla)", url: "https://developer.mozilla.org/es/docs/Web/API/Document_Object_Model/Introduction", duracion: "Consulta", idioma: "español", opcional: false, verificado: false },
+        { tipo: "documentacion", titulo: "Uso de Fetch", autor: "MDN Web Docs (Mozilla)", url: "https://developer.mozilla.org/es/docs/Web/API/Fetch_API/Using_Fetch", duracion: "Consulta", idioma: "español", opcional: false, verificado: false },
+        { tipo: "documentacion", titulo: "Open-Meteo: API del clima gratis y sin clave", autor: "Open-Meteo", url: "https://open-meteo.com/", duracion: "Para el proyecto", idioma: "inglés", opcional: false, verificado: true },
+        { tipo: "documentacion", titulo: "PokéAPI: datos de Pokémon gratis y sin clave", autor: "PokéAPI", url: "https://pokeapi.co/", duracion: "Para el proyecto (alternativa)", idioma: "inglés", opcional: true, verificado: false }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m5-p1", titulo: "Contador", nivel: 1,
+          enunciado: "Una página con un número y tres botones: +1, −1 y Reiniciar. El número se pone rojo si es negativo y verde si es positivo.",
+          pista: "querySelector, addEventListener('click', ...), textContent y classList.toggle.",
+          solucionMentor: "Que guarde el valor en una variable (el estado) y actualice el DOM a partir de ella, no leyendo el textContent cada vez."
+        },
+        {
+          id: "m5-p2", titulo: "Saludo en vivo", nivel: 1,
+          enunciado: "Un input de texto y un párrafo. Mientras escribes tu nombre, el párrafo dice 'Hola, [nombre]' en tiempo real. Si el input está vacío, dice 'Hola, desconocido'.",
+          pista: "Evento 'input' y la propiedad value.",
+          solucionMentor: "Uso del evento input (no keyup) y trim() para ignorar los espacios."
+        },
+        {
+          id: "m5-p3", titulo: "Lista dinámica", nivel: 2,
+          enunciado: "Un formulario para añadir películas a una lista. Al enviar, se crea un li nuevo con un botón 'Borrar' que elimina solo ese elemento. El formulario no debe recargar la página.",
+          pista: "event.preventDefault() en el submit, document.createElement, append y element.remove().",
+          solucionMentor: "Que use createElement + textContent (y no innerHTML con texto del usuario: es un riesgo de seguridad llamado XSS). Explicárselo si usó innerHTML."
+        },
+        {
+          id: "m5-p4", titulo: "Que no se olvide (localStorage)", nivel: 2,
+          enunciado: "Haz que la lista de películas se guarde en localStorage y siga ahí al recargar la página.",
+          pista: "localStorage solo guarda texto: JSON.stringify para guardar el array y JSON.parse para leerlo.",
+          solucionMentor: `const guardar = (peliculas) => localStorage.setItem("peliculas", JSON.stringify(peliculas));
+const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
+        },
+        {
+          id: "m5-p5", titulo: "Tu primer fetch", nivel: 2,
+          enunciado: "Pide a Open-Meteo la temperatura actual en Pereira (latitud 4.81, longitud -75.69) y muéstrala en la página. Mientras carga, muestra 'Cargando…'; si falla, un mensaje de error amable.",
+          pista: "URL: https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m. Usa async/await con try/catch.",
+          solucionMentor: `async function temperaturaPereira() {
+  salida.textContent = "Cargando…";
   try {
-    const texto = JSON.stringify(listaProductos);
-    localStorage.setItem(CLAVE_PEDIDO, texto);
+    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m");
+    if (!res.ok) throw new Error("Error " + res.status);
+    const datos = await res.json();
+    salida.textContent = datos.current.temperature_2m + " °C";
   } catch (error) {
-    console.warn("No se pudo guardar el pedido:", error);
+    salida.textContent = "No pudimos cargar el clima. Intenta más tarde.";
   }
-}
-
-function calcularTotal(listaProductos) {
-  let total = 0;
-  for (const item of listaProductos) {
-    total += item.precio * item.cantidad;
-  }
-  return total;
 }`
         },
-        recursos: [
-          {
-            titulo: "Fundamentos de JavaScript moderno: variables, funciones, arreglos y objetos",
-            tipo: "Lectura",
-            descripcion: "Base práctica del lenguaje con ejemplos cortos para principiantes.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Manipulación del DOM y eventos en JavaScript vanilla",
-            tipo: "Video",
-            descripcion: "Cómo conectar botones, formularios y listas con el código JavaScript.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Cómo usar las DevTools (Consola y Depurador) para encontrar errores",
-            tipo: "Guía",
-            descripcion: "Aprende a leer mensajes de error reales en lugar de adivinar.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Antes del proyecto principal, construye estos dos mini-ejercicios para afianzar eventos y DOM.",
-        ejercicios: [
-          {
-            id: "m4-p1",
-            titulo: "Marcador en vivo del Deportivo Pereira",
-            detalle:
-              "Crea una mini página con botones `+1 Gol Local`, `+1 Gol Visitante` y `Reiniciar`. Muestra el marcador actualizado en pantalla y avisa quién va ganando."
-          },
-          {
-            id: "m4-p2",
-            titulo: "Que el marcador no se borre al recargar",
-            detalle:
-              "Guarda el marcador del ejercicio anterior en `localStorage` dentro de `try/catch` y recárgalo automáticamente al abrir la página."
-          },
-          {
-            id: "m4-p3",
-            titulo: "Formatea precios en pesos colombianos",
-            detalle:
-              "Escribe una función `formatearPesos(valor)` que convierta `18500` en `$18.500` para mostrar precios claros en tus interfaces."
-          }
-        ]
-      },
-
+        {
+          id: "m5-p6", titulo: "Modo oscuro con memoria", nivel: 3,
+          enunciado: "Un botón que alterna entre modo claro y oscuro (cambiando una clase en el body) y recuerda la elección del usuario al volver a la página.",
+          pista: "document.body.classList.toggle('oscuro') + localStorage. Al cargar la página, lee la preferencia guardada.",
+          solucionMentor: "Valorar si combina las variables CSS del módulo 3 con la clase: solo cambian las variables."
+        }
+      ],
       construye: {
-        titulo: "Proyecto 4: App interactiva con estado persistente",
-        descripcion:
-          "Elige una de estas dos opciones y constrúyela en HTML, CSS y JavaScript vanilla (sin frameworks), publicada en GitHub Pages y entregada como Pull Request:\n• Opción A: Calculadora de pedidos / carrito sencillo para el negocio de tu barrio.\n• Opción B: Simulador de tabla de posiciones de un cuadrangular de fútbol colombiano (ingresar marcadores y calcular puntos y diferencia de gol).",
+        titulo: "App que consume una API",
+        descripcion: "Una aplicación web que pide datos a una API pública y los muestra de forma útil. Elige una: (A) 'El clima en el Eje Cafetero' con Open-Meteo: el clima actual y de los próximos días en Pereira, Manizales, Armenia y otra ciudad que elijas; o (B) 'Pokédex' con PokéAPI: buscador de Pokémon por nombre o número con su imagen, tipos y estadísticas.",
         requisitos: [
-          {
-            id: "m4-c1",
-            texto: "Permite agregar, modificar o quitar datos desde la interfaz sin recargar la página (manejo real del DOM y eventos)."
-          },
-          {
-            id: "m4-c2",
-            texto: "Calcula y actualiza un resumen automático en pantalla (total en pesos colombianos o tabla de puntos ordenada)."
-          },
-          {
-            id: "m4-c3",
-            texto: "Guarda el estado en `localStorage` siempre dentro de `try/catch` e incluye un botón para reiniciar o vaciar."
-          },
-          {
-            id: "m4-c4",
-            texto: "Valida entradas del usuario (por ejemplo, evitar cantidades negativas o campos vacíos) con mensajes claros y accesibles."
-          },
-          {
-            id: "m4-c5",
-            texto: "Código limpio en funciones cortas, publicado en GitHub Pages y entregado como Pull Request a tu mentor."
-          }
+          "HTML semántico y CSS responsive (aplica todo lo de las semanas anteriores).",
+          "Datos obtenidos con fetch y async/await.",
+          "Los 3 estados bien resueltos: cargando, error y datos.",
+          "Interacción del usuario: elegir una ciudad o buscar un Pokémon (con un formulario o botones).",
+          "Uso de localStorage: recordar la última ciudad o búsqueda, o guardar favoritos.",
+          "Los elementos se crean con createElement/textContent (o template literals sin datos del usuario).",
+          "Código JavaScript organizado en funciones: obtenerDatos, pintarDatos, mostrarError…",
+          "Publicada en GitHub Pages con README (incluye qué API usaste y un enlace a su documentación)."
         ],
-        entregable: "Pull Request con el código JS limpio + enlace funcionando en GitHub Pages."
+        extras: [
+          "Iconos según el clima (sol, lluvia, nubes) o colores según el tipo de Pokémon.",
+          "Lista de favoritos guardada.",
+          "Botón 'Pokémon aleatorio' o 'ciudad aleatoria'."
+        ],
+        nombreRepo: "app-clima-cafetero o pokedex",
+        comoEntregar: "PR con la plantilla. Incluye en la descripción un GIF o capturas de los 3 estados (cargando, error y datos). Para forzar el error, desconecta el wifi."
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m4-r1",
-            texto: "¿Cuál fue el error (bug) que más te costó encontrar y qué pista de la consola te ayudó a resolverlo?"
-          },
-          {
-            id: "m4-r2",
-            texto: "Si abres tu archivo JavaScript dentro de un mes, ¿qué función te parece más clara y cuál podrías simplificar todavía más?"
-          }
+      reflexiona: [
+        "Explica con tus palabras qué es el DOM y qué es una API.",
+        "¿Qué fue lo más difícil de trabajar con datos que vienen de internet?",
+        "¿Para qué sirve mostrar 'cargando' y 'error'? ¿Qué pasaría si no lo hicieras?",
+        "¿Qué app de tu celular crees que funciona de forma parecida a la tuya?"
+      ],
+      rubrica: [
+        { criterio: "Manipulación del DOM y eventos", competencia: "c5", niveles: { inicial: "Cambia textos fijos.", enDesarrollo: "Crea elementos y responde a clics.", logrado: "Interfaz que reacciona a formularios y botones, sin recargar la página.", destacado: "Separa el estado de la presentación (una función que pinta todo a partir de los datos)." } },
+        { criterio: "Consumo de API", competencia: "c5", niveles: { inicial: "No logra traer los datos.", enDesarrollo: "Trae datos, pero sin manejar la carga ni los errores.", logrado: "fetch con async/await y los 3 estados bien resueltos.", destacado: "Valida la respuesta (res.ok), maneja el caso 'no encontrado' y avisa con mensajes claros." } },
+        { criterio: "Persistencia", competencia: "c5", niveles: { inicial: "No usa localStorage.", enDesarrollo: "Guarda, pero no recupera bien al recargar.", logrado: "Guarda y recupera correctamente con JSON.", destacado: "Maneja el caso de que no haya nada guardado o de que lo guardado esté corrupto." } },
+        { criterio: "Organización del código", competencia: "c4", niveles: { inicial: "Todo en un solo bloque.", enDesarrollo: "Algunas funciones, con repeticiones.", logrado: "Funciones con una responsabilidad clara.", destacado: "Código fácil de ampliar con una nueva ciudad o función." } }
+      ],
+      mentor: {
+        revisar: [
+          "Desconectar internet y comprobar el estado de error.",
+          "Buscar innerHTML con datos del usuario (riesgo de XSS) y explicarle por qué es peligroso.",
+          "Revisar que no haya claves de API en el código (las elegidas no las necesitan, pero es una buena costumbre).",
+          "Abrir la consola: ¿hay errores en rojo?"
+        ],
+        erroresComunes: [
+          "Olvidar el await y obtener una Promise en vez de los datos.",
+          "No comprobar res.ok (fetch no falla con un 404).",
+          "addEventListener dentro de un bucle o función que se ejecuta muchas veces (eventos duplicados).",
+          "Script cargado en el head sin defer: querySelector devuelve null.",
+          "Guardar objetos en localStorage sin JSON.stringify ('[object Object]')."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué pasa en tu código, paso a paso, desde que el usuario hace clic hasta que ve los datos?",
+          "¿Por qué fetch necesita await?",
+          "¿Dónde está guardado lo que guardas en localStorage? ¿Lo puede ver otra persona desde otro computador?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Prueba tu aplicación haciendo casos raros (recargar, dejar campos vacíos, reiniciar) y ubica tu nivel según las evidencias.",
-        criterios: [
-          {
-            id: "m4-e1",
-            nombre: "Interactividad y manejo del DOM",
-            evidencia: "Aplicación funcionando en GitHub Pages sin errores en consola.",
-            niveles: {
-              inicial: "Los botones no responden como se espera o la consola muestra errores al interactuar.",
-              en_desarrollo: "La acción principal funciona, pero falla en casos límite (campos vacíos, eliminar elementos o recalcular).",
-              logrado: "Todas las interacciones funcionan de forma fluida, valida datos básicos y no genera errores en consola.",
-              destacado: "Además de funcionar sin fallos, da retroalimentación accesible (mensajes claros, estados vacíos bien pensados y soporte de teclado)."
-            }
-          },
-          {
-            id: "m4-e2",
-            nombre: "Persistencia y manejo seguro de errores",
-            evidencia: "Uso de `localStorage` dentro de `try/catch` en el código del PR.",
-            niveles: {
-              inicial: "Al recargar la página se pierden todos los datos.",
-              en_desarrollo: "Guarda en `localStorage`, pero sin `try/catch` o falla cuando todavía no hay datos guardados.",
-              logrado: "Guarda, restaura y reinicia el estado correctamente dentro de `try/catch`.",
-              destacado: "Maneja datos ausentes o corruptos con valores por defecto seguros y funciones dedicadas de almacenamiento."
-            }
-          },
-          {
-            id: "m4-e3",
-            nombre: "Legibilidad del código y entrega",
-            evidencia: "Archivos `.js`, historial de commits y Pull Request.",
-            niveles: {
-              inicial: "Todo el código está en un bloque enorme con nombres genéricos (`x`, `dato1`, `func`).",
-              en_desarrollo: "Hay funciones separadas, pero algunas son muy largas o mezclan cálculos con cambios visuales.",
-              logrado: "Funciones cortas con nombres claros en español, comentarios que explican el porqué y PR completo.",
-              destacado: "Código modular, fácil de leer como ejemplo para otro estudiante, con commits limpios y pruebas manuales descritas en el PR."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Pedirle que te explique la estructura del JSON que devuelve la API, pedirle ayuda para entender un error de la consola y pedirle ideas de funcionalidades extra.",
+        prohibido: "Pedirle la app completa. Si te da código, escríbelo tú (no copies y pegues) y comenta cada línea con lo que hace."
       }
     },
 
-    // =========================================================================
-    // MÓDULO 5: IA COMO COPILOTO
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-5-ia-copiloto",
-      numero: 5,
-      titulo: "IA como Copiloto",
-      lema: "Pensar mejor con IA, nunca copiar a ciegas",
-      duracionEstimada: "3 a 4 días",
-      etiquetaProyecto: "Nueva función + bitácora crítica de IA",
-      resumen:
-        "Aprende a usar herramientas de inteligencia artificial como apoyo técnico real: pedir explicaciones, depurar, detectar fallos de accesibilidad y revisar cada línea antes de hacer commit.",
-
+      id: "m6",
+      semana: "7",
+      titulo: "IA como copiloto",
+      emoji: "🤖",
+      objetivo: "Entender qué es (y qué no es) la inteligencia artificial generativa y aprender a usarla para programar mejor, verificando siempre y sin dejar de aprender.",
+      duracionHoras: 12,
+      competencias: ["c6", "c4", "c8"],
       reto: {
-        titulo: "La trampa del copiar y pegar",
-        escenario:
-          "Imagina que le pides a una IA: 'hazme un buscador para mi tienda' y te responde con 90 líneas de código que ni leíste. Lo pegas, parece funcionar y abres el Pull Request. Tu mentor mira el código y te pregunta: '¿Por qué usaste `innerHTML` sin escapar texto aquí y por qué metiste una librería externa si el proyecto es vanilla?'",
-        preguntaGuia:
-          "Antes de ver estrategias de prompting, escribe 3 señales que delatan cuando alguien pegó código generado por IA sin entenderlo, y qué riesgos trae eso para su aprendizaje.",
-        pista:
-          "Recuerda: en un equipo real (y en el colegio técnico) el responsable del código que entra al repositorio eres tú, no la IA."
+        titulo: "Pilla a la IA en un error",
+        enunciado: "Haz 5 preguntas a un asistente de IA (ChatGPT, Gemini, Claude o Copilot) sobre cosas que TÚ ya sabes muy bien: datos de tu colegio, de tu barrio, de Pereira, de tu equipo o del código que escribiste estas semanas. Tu misión: encontrar al menos una respuesta que suene muy segura pero que sea falsa o inexacta. Anota la pregunta, la respuesta y por qué está mal.",
+        pista: "Las IA suelen fallar con datos muy locales, muy recientes o muy específicos. Prueba también a pedirle algo sobre tu propio código y comprueba si funciona de verdad."
       },
-
-      explora: {
-        introduccion:
-          "La IA es un copiloto increíble si tú mantienes las manos en el volante. Sirve para desbloquearte, comparar enfoques y revisar tu código, pero también puede inventar funciones que no existen o escribir soluciones innecesariamente complicadas.",
-        conceptos: [
-          {
-            titulo: "Regla de oro del Pull Request",
-            explicacion:
-              "Si no puedes explicar con tus palabras qué hace una línea de código y por qué está ahí, esa línea todavía no entra en tu commit."
-          },
-          {
-            titulo: "Prompts con contexto real",
-            explicacion:
-              "Un buen prompt dice qué estás construyendo, qué restricciones tienes (ej. 'solo JS vanilla, sin librerías, accesible'), muestra tu código actual y pide explicación paso a paso en lugar de 'házmelo todo'."
-          },
-          {
-            titulo: "Usos de alto valor para aprender",
-            explicacion:
-              "Úsala para: 1) explicar un mensaje de error de consola, 2) pedirte pistas sin darte la solución completa, 3) proponerte casos borde para probar tu app, y 4) revisar accesibilidad y legibilidad."
-          },
-          {
-            titulo: "Verificación crítica",
-            explicacion:
-              "Revisa siempre si la IA introdujo código muerto, perdió atributos de accesibilidad (`label`, `aria`), complicó algo sencillo o inventó métodos que tu proyecto no necesita."
-          }
-        ],
-        codigoEjemplo: {
-          titulo: "Comparación: prompt flojo vs. prompt de desarrollador",
-          codigo: `// ❌ Prompt flojo (te quita el aprendizaje y suele dar código inflado)
-"Hazme un filtro de productos en JavaScript"
-
-// ✅ Prompt de desarrollador (claro, acotado y enfocado en aprender)
-"Estoy haciendo una calculadora de pedidos de una tienda de café en
-HTML, CSS y JS vanilla (sin librerías, funcionando en file://).
-Aquí está mi función actual dibujarCatalogo().
-Quiero agregar un filtro por categoría ('café', 'panadería', 'todos').
-Propón 2 formas sencillas de hacerlo, explícame ventajas y desventajas
-de cada una, y señala qué cuidados de accesibilidad debo tener."`
+      explora: [
+        { tipo: "lectura", titulo: "¿Qué es un LLM? Cómo funciona, explicado paso a paso", autor: "Platzi (blog)", url: "https://platzi.com/blog/que-es-un-llm/", duracion: "20 min", idioma: "español", opcional: false, verificado: true },
+        { tipo: "video", titulo: "Canal de DotCSV: divulgación sobre inteligencia artificial", autor: "DotCSV (Carlos Santana)", url: "https://www.youtube.com/@DotCSV", duracion: "Busca sus videos que explican cómo funciona ChatGPT", idioma: "español", opcional: false, verificado: false },
+        { tipo: "curso", titulo: "Elements of AI: introducción a la IA (tiene versión en español)", autor: "Universidad de Helsinki y MinnaLearn", url: "https://www.elementsofai.com/", duracion: "Haz los capítulos 1 y 2", idioma: "español", opcional: true, verificado: true },
+        { tipo: "documentacion", titulo: "Ingeniería de prompts: guía de buenas prácticas", autor: "Anthropic (documentación de Claude)", url: "https://platform.claude.com/docs/es/build-with-claude/prompt-engineering/overview", duracion: "30 min (lectura técnica: quédate con las ideas principales)", idioma: "español", opcional: true, verificado: true }
+      ],
+      descargas: [],
+      practica: [
+        {
+          id: "m6-p1", titulo: "¿Cómo 'piensa' una IA?", nivel: 1,
+          enunciado: "Después de la lectura, explica en tu bitácora, con tus palabras y en menos de 10 líneas: qué es un modelo de lenguaje, por qué puede 'alucinar' (inventar cosas que suenan reales) y por qué no 'sabe' cosas como las sabe una persona.",
+          pista: "La idea clave: un modelo de lenguaje predice qué texto es más probable que venga después. No consulta una base de datos de verdades.",
+          solucionMentor: "Buscar que mencione: predicción de la siguiente palabra (token), entrenamiento con muchísimo texto y que lo probable no siempre es lo verdadero."
         },
-        recursos: [
-          {
-            titulo: "Guía de buenas prácticas para programar con asistentes de IA sin perder criterio",
-            tipo: "Lectura",
-            descripcion: "Estrategias para depurar, revisar código y pedir explicaciones útiles.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Checklist para auditar código sugerido por IA antes de hacer commit",
-            tipo: "Guía",
-            descripcion: "Seguridad básica, simplicidad, accesibilidad y pruebas manuales.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Entrena tu criterio técnico usando IA sobre código que ya conoces bien: el tuyo del Módulo 4.",
-        ejercicios: [
-          {
-            id: "m5-p1",
-            titulo: "Pide una revisión de código a la IA",
-            detalle:
-              "Muéstrale una función de tu Módulo 4 y pídele que señale 3 posibles mejoras de legibilidad o accesibilidad. Decide con cuáles estás de acuerdo y descarta al menos una sugerencia innecesaria justificando por qué."
-          },
-          {
-            id: "m5-p2",
-            titulo: "Genera una lista de pruebas manuales",
-            detalle:
-              "Pídele a la IA 5 escenarios raros para intentar 'romper' tu app del Módulo 4 (ej. texto muy largo, doble clic rápido, teclado) y pruébalos tú mismo en el navegador."
-          },
-          {
-            id: "m5-p3",
-            titulo: "Reescribe con tu estilo",
-            detalle:
-              "Cuando la IA te sugiera un fragmento útil, no lo pegues tal cual: renombra variables al español de tu proyecto, simplifica lo que sobre y agrega un comentario explicando el porqué."
-          }
-        ]
-      },
-
+        {
+          id: "m6-p2", titulo: "Mal prompt vs. buen prompt", nivel: 1,
+          enunciado: "Pide a la IA la misma tarea dos veces. Prompt malo: 'haz un botón'. Prompt bueno: con contexto (quién eres y qué proyecto haces), objetivo, restricciones (HTML y CSS sin frameworks, accesible, con los colores de tu landing) y formato de respuesta. Compara los resultados en la bitácora.",
+          pista: "Fórmula: Contexto + Objetivo + Restricciones + Formato + (Ejemplo). Ejemplo de restricción: 'explícame cada línea porque estoy aprendiendo'.",
+          solucionMentor: "Que el segundo prompt tenga los 4 elementos y que note la diferencia en la calidad de la respuesta."
+        },
+        {
+          id: "m6-p3", titulo: "La IA como profe, no como esclava", nivel: 2,
+          enunciado: "Elige un concepto que todavía te cueste (por ejemplo, reduce, async/await o Grid). Pídele a la IA que te lo explique 'como a alguien de 15 años', luego que te ponga un ejercicio SIN darte la solución, resuélvelo tú y pídele que te corrija.",
+          pista: "Prompt de ejemplo: 'Actúa como mi profesor de JavaScript. Explícame X con un ejemplo de fútbol. Luego ponme un ejercicio y NO me des la solución hasta que yo te mande mi intento'.",
+          solucionMentor: "Revisar la conversación (que la copie en la bitácora). Es el uso ideal: la IA como tutor socrático."
+        },
+        {
+          id: "m6-p4", titulo: "Verifica, siempre", nivel: 2,
+          enunciado: "Pide a la IA una función JavaScript que valide si un correo electrónico es válido. Después escribe al menos 6 casos de prueba (3 válidos y 3 inválidos, incluyendo casos raros) y comprueba si la función de la IA los pasa todos. Documenta qué falló.",
+          pista: "Casos raros: 'a@b', 'correo@dominio.co', 'con espacio@gmail.com', '@gmail.com', 'nombre.apellido+etiqueta@gmail.com'.",
+          solucionMentor: "Casi seguro que alguna regex de la IA falla con algún caso. Lo importante: que adquiera el hábito de probar antes de confiar."
+        },
+        {
+          id: "m6-p5", titulo: "Privacidad y honestidad", nivel: 1,
+          enunciado: "Haz una lista de 5 cosas que NUNCA deberías pegar en una IA (pista: contraseñas, datos personales…) y escribe tus propias 3 reglas para usar la IA en las tareas del colegio de forma honesta.",
+          pista: "Piensa: ¿qué pasa con lo que escribes en la IA? ¿Qué diría tu profesor si supiera exactamente cómo la usaste?",
+          solucionMentor: "Contraseñas, claves de API, datos personales propios o de otras personas, fotos de documentos, información privada de la familia. Sobre la honestidad: decir cuándo la usó y para qué."
+        }
+      ],
       construye: {
-        titulo: "Proyecto 5: Mejora guiada + Bitácora crítica de IA",
-        descripcion:
-          "Toma tu app interactiva del Módulo 4 y, en una rama nueva (`modulo-5-ia`), agrega una mejora útil apoyándote en IA como copiloto (por ejemplo: buscador/filtro en tiempo real, selector de tema alto contraste o resumen exportable del pedido). Además, documenta tu proceso real en un archivo `BITACORA-IA.md`.",
+        titulo: "Refactorización asistida y documentada",
+        descripcion: "Elige uno de tus proyectos anteriores (la landing, el juego o la app) y mejóralo con la IA como copiloto. Lo importante no es el resultado sino el proceso: cada cambio tiene que estar entendido, probado y documentado.",
         requisitos: [
-          {
-            id: "m5-c1",
-            texto: "Agrega al menos una funcionalidad nueva y útil a tu proyecto del Módulo 4 manteniendo el código 100% vanilla, legible y accesible."
-          },
-          {
-            id: "m5-c2",
-            texto: "Corrige al menos 1 bug o mejora de accesibilidad encontrada al probar los casos borde."
-          },
-          {
-            id: "m5-c3",
-            texto: "Crea `BITACORA-IA.md` documentando: qué prompts usaste, qué sugerencia aceptaste y adaptaste, y al menos una sugerencia de la IA que corregiste o rechazaste explicando por qué."
-          },
-          {
-            id: "m5-c4",
-            texto: "En la descripción del Pull Request, explica con tus propias palabras cómo funciona el código nuevo (sin copiar la explicación de la IA)."
-          }
+          "Trabajo en una rama 'refactor-con-ia' del proyecto elegido.",
+          "Al menos 4 mejoras concretas (por ejemplo: accesibilidad, legibilidad del código, rendimiento, una funcionalidad nueva pequeña).",
+          "Un archivo USO-IA.md con una tabla: prompt usado | qué respondió la IA (resumen) | qué aceptaste, qué cambiaste y qué rechazaste | cómo lo verificaste.",
+          "Al menos una sugerencia de la IA RECHAZADA, explicando por qué.",
+          "Commits separados por mejora, con mensajes claros.",
+          "Un PR que explique el antes y el después."
         ],
-        entregable: "Pull Request con la nueva funcionalidad, despliegue actualizado en GitHub Pages y `BITACORA-IA.md`."
+        extras: [
+          "Pasa Lighthouse antes y después y compara las puntuaciones.",
+          "Pide a la IA que revise tu PR como si fuera un desarrollador senior y comenta qué sugerencias tienen sentido."
+        ],
+        nombreRepo: "El mismo repo del proyecto elegido (rama 'refactor-con-ia')",
+        comoEntregar: "PR de 'refactor-con-ia' hacia main. El USO-IA.md es tan importante como el código."
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m5-r1",
-            texto: "¿En qué tarea concreta la IA te ayudó a avanzar más rápido sin dejar de entender el código?"
-          },
-          {
-            id: "m5-r2",
-            texto: "¿Detectaste algún error, exceso de complejidad o detalle de accesibilidad que la IA pasó por alto?"
-          }
+      reflexiona: [
+        "¿En qué te ayudó de verdad la IA esta semana? ¿En qué te hizo perder tiempo?",
+        "¿Encontraste a la IA en un error en el reto? ¿Cómo te diste cuenta?",
+        "Si un día la IA escribe la mayoría del código, ¿qué crees que tendrá que saber hacer un buen programador?",
+        "¿Cuáles son tus 3 reglas personales para usar la IA?"
+      ],
+      rubrica: [
+        { criterio: "Comprensión de la IA", competencia: "c6", niveles: { inicial: "Cree que la IA 'sabe' y siempre tiene razón.", enDesarrollo: "Sabe que puede equivocarse, pero no explica por qué.", logrado: "Explica qué es un LLM y por qué alucina, con un ejemplo propio.", destacado: "Explica cuándo conviene usarla y cuándo no, con argumentos." } },
+        { criterio: "Calidad de los prompts", competencia: "c6", niveles: { inicial: "Prompts de una línea, sin contexto.", enDesarrollo: "Añade algo de contexto.", logrado: "Prompts con contexto, objetivo, restricciones y formato.", destacado: "Itera los prompts y usa la IA como tutor (pide pistas, no soluciones)." } },
+        { criterio: "Verificación", competencia: "c6", niveles: { inicial: "Copia y pega sin probar.", enDesarrollo: "Prueba que 'funcione', pero sin casos límite.", logrado: "Prueba con casos concretos y contrasta con MDN.", destacado: "Encuentra y corrige errores de la IA y lo documenta." } },
+        { criterio: "Documentación y honestidad", competencia: "c8", niveles: { inicial: "No documenta el uso de la IA.", enDesarrollo: "USO-IA.md incompleto.", logrado: "USO-IA.md completo, con al menos una sugerencia rechazada y justificada.", destacado: "Reflexión crítica sobre lo que la IA aportó y lo que no." } }
+      ],
+      mentor: {
+        revisar: [
+          "Leer el USO-IA.md antes que el código.",
+          "Elegir 2 cambios hechos con la IA y pedirle que te los explique sin mirar.",
+          "Revisar que no haya pegado datos personales en los prompts que documenta.",
+          "Comprobar que el proyecto siga funcionando después del refactor (¡a veces la IA rompe cosas!)."
+        ],
+        erroresComunes: [
+          "Aceptar refactors enormes que no entiende.",
+          "Que la IA introduzca librerías o frameworks innecesarios.",
+          "Que la IA cambie el diseño o el texto sin que se lo pidiera.",
+          "Documentar el uso de la IA después de hacerlo, de memoria (pídele que documente sobre la marcha)."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué sugerencia rechazaste y por qué?",
+          "¿Cómo comprobaste que este cambio no rompió nada?",
+          "¿Le harías a un amigo la misma pregunta que le hiciste a la IA? ¿En qué cambia?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Aquí no se evalúa qué tan larga fue la respuesta de la IA, sino tu criterio como desarrollador al integrarla.",
-        criterios: [
-          {
-            id: "m5-e1",
-            nombre: "Criterio técnico frente a la IA",
-            evidencia: "Archivo `BITACORA-IA.md` y explicación en el Pull Request.",
-            niveles: {
-              inicial: "No hay bitácora o el código refleja copia directa sin adaptación ni explicación.",
-              en_desarrollo: "Documenta qué preguntó a la IA, pero aceptó las respuestas sin cuestionar ni probar casos límite.",
-              logrado: "Muestra prompts con contexto, qué adaptó a su proyecto y qué corrigió o descartó con argumentos claros.",
-              destacado: "Demuestra criterio sólido: usa la IA para explorar alternativas y pruebas, rechaza soluciones infladas y defiende cada decisión técnica en el PR."
-            }
-          },
-          {
-            id: "m5-e2",
-            nombre: "Calidad e integración de la mejora",
-            evidencia: "Diff del Pull Request y app actualizada en GitHub Pages.",
-            niveles: {
-              inicial: "La nueva función rompe partes anteriores o introduce código muerto y estilos inconsistentes.",
-              en_desarrollo: "La función nueva sirve en el caso feliz, pero tiene detalles de accesibilidad o código poco coherente con el resto.",
-              logrado: "La mejora funciona sin romper lo anterior, mantiene el estilo en español y respeta la accesibilidad.",
-              destacado: "La integración es limpia, minimalista, probada en casos borde y eleva notablemente la utilidad de la app."
-            }
-          },
-          {
-            id: "m5-e3",
-            nombre: "Dominio y capacidad de explicación",
-            evidencia: "Descripción del PR y respuestas a preguntas del mentor.",
-            niveles: {
-              inicial: "No logra explicar qué hacen las funciones agregadas.",
-              en_desarrollo: "Explica la idea general, pero tiene vacíos al describir líneas clave.",
-              logrado: "Explica claramente cómo fluyen los datos y eventos en su nueva funcionalidad.",
-              destacado: "Explica tanto el cómo como el porqué de las decisiones y propone mejoras futuras razonables."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Esta semana la IA es protagonista: úsala como tutor, como revisor de código y como ayuda para mejorar tus proyectos, siempre documentando y verificando. Usa los asistentes con la cuenta y los permisos que te autorice un adulto responsable.",
+        prohibido: "Pegar contraseñas, datos personales o código que no es tuyo. Entregar algo que no sabes explicar."
       }
     },
 
-    // =========================================================================
-    // MÓDULO 6: INTRODUCCIÓN A REACT
-    // =========================================================================
+    /* --------------------------------------------------------------- */
     {
-      id: "modulo-6-react",
-      numero: 6,
-      titulo: "Introducción a React",
-      lema: "Pensar en componentes y estado para proyectos más grandes",
-      duracionEstimada: "6 a 7 días",
-      etiquetaProyecto: "Mini app en React con componentes",
-      resumen:
-        "Da el salto desde JavaScript vanilla hacia React entendiendo el porqué: divide interfaces en componentes reutilizables, pasa datos con props y maneja estado con useState.",
-
+      id: "m7",
+      semana: "8",
+      titulo: "Introducción a React y proyecto final",
+      emoji: "⚛️",
+      objetivo: "Dar el salto a React: crear un proyecto con Vite, pensar en componentes, pasar datos con props y manejar el estado con useState. Cerrar la ruta con un proyecto desplegado y una demo.",
+      duracionHoras: 15,
+      competencias: ["c4", "c5", "c8", "c1"],
       reto: {
-        titulo: "¿Cuándo empieza a doler actualizar el DOM a mano?",
-        escenario:
-          "Vuelve a mirar tu app del Módulo 4 y 5. Ahora imagina que esa misma app crece y tiene 20 productos, un buscador, un filtro por categoría, un contador en la cabecera, un carrito lateral y etiquetas de 'agotado' que deben actualizarse al mismo tiempo cada vez que cambia un solo número.",
-        preguntaGuia:
-          "Antes de ver sintaxis de React, toma una hoja o tus notas y divide la pantalla de esa app en 'piezas repetibles' (bloques que tienen la misma estructura y solo cambian sus datos). ¿Cuáles piezas ves y qué dato cambiaría cada una?",
-        pista:
-          "Acabas de practicar la habilidad más importante de React: pensar en componentes antes de escribir código."
+        titulo: "Piensa en piezas de Lego",
+        enunciado: "Abre una app que uses mucho (YouTube, Instagram, Spotify) y haz una captura. Imprímela o ábrela en Paint y encierra en recuadros cada 'pieza' que se repite o que podría reutilizarse (una tarjeta de video, un botón, la barra de búsqueda…). Ponle un nombre a cada pieza. Acabas de pensar como un desarrollador de React.",
+        pista: "Si una pieza aparece muchas veces con distintos datos (por ejemplo, cada video con su título y miniatura), es un componente que recibe props."
       },
-
-      explora: {
-        introduccion:
-          "React no reemplaza a HTML, CSS ni JavaScript: se apoya en todo lo que ya aprendiste. Su idea central es simple: tú describes cómo debe verse la interfaz según el estado actual, y React se encarga de actualizar el DOM por ti.",
-        conceptos: [
-          {
-            titulo: "Componentes y JSX",
-            explicacion:
-              "Un componente es una función de JavaScript que devuelve una pieza de interfaz usando JSX (una sintaxis parecida a HTML dentro de JS). Por convención, los nombres de componentes empiezan en Mayúscula."
-          },
-          {
-            titulo: "Props (datos de entrada)",
-            explicacion:
-              "Las `props` son como los parámetros de una función: permiten reutilizar la misma `TarjetaProducto` con distintos nombres, precios o fotos."
-          },
-          {
-            titulo: "Estado con `useState`",
-            explicacion:
-              "Cuando un dato cambia por interacción del usuario (un contador, un filtro, una lista de tareas), lo guardas en estado con `useState`. Al actualizarlo, React vuelve a dibujar solo lo necesario."
-          },
-          {
-            titulo: "Listas con `key` y cuándo NO usar React",
-            explicacion:
-              "Al renderizar arreglos con `.map()`, cada elemento necesita una `key` estable (como un `id`). Y recuerda: para una página informativa sencilla, HTML/CSS/JS vanilla suele ser más rápido y liviano que React."
-          }
-        ],
-        codigoEjemplo: {
-          titulo: "Un componente reutilizable con props y estado",
-          codigo: `function TarjetaCafe({ nombre, precio, alAgregar }) {
+      explora: [
+        { tipo: "curso", titulo: "Curso de React desde cero (curso completo, gratis)", autor: "midudev (Miguel Ángel Durán)", url: "https://cursoreact.dev/", duracion: "Esta semana: solo las primeras clases (componentes, props y estado)", idioma: "español", opcional: false, verificado: true },
+        { tipo: "curso", titulo: "Aprende React desde cero: curso de React con proyectos (8 h)", autor: "freeCodeCamp en Español", url: "https://www.freecodecamp.org/espanol/news/aprende-react-desde-cero-curso-de-react-con-proyectos/", duracion: "Alternativa", idioma: "español", opcional: true, verificado: true },
+        { tipo: "documentacion", titulo: "Inicio rápido: documentación oficial de React en español", autor: "React (Meta)", url: "https://es.react.dev/learn", duracion: "1 h: léela entera, es muy buena", idioma: "español", opcional: false, verificado: false },
+        { tipo: "documentacion", titulo: "Pensar en React", autor: "React (Meta)", url: "https://es.react.dev/learn/thinking-in-react", duracion: "30 min", idioma: "español", opcional: false, verificado: true },
+        { tipo: "documentacion", titulo: "Empezar con Vite", autor: "Vite", url: "https://vite.dev/guide/", duracion: "15 min", idioma: "inglés", opcional: true, verificado: false }
+      ],
+      descargas: [
+        { nombre: "React Developer Tools (extensión de Chrome)", url: "https://chromewebstore.google.com/", para: "Ver tus componentes, sus props y su estado desde el navegador.", nota: "Búscala en la Chrome Web Store como 'React Developer Tools' (editor: Meta)." }
+      ],
+      practica: [
+        {
+          id: "m7-p1", titulo: "Tu primer proyecto con Vite", nivel: 1,
+          enunciado: "Crea un proyecto de React con Vite, arráncalo y cambia el texto de App.jsx por 'Hola desde Pereira'. Mira cómo se actualiza solo en el navegador.",
+          pista: "En la terminal: npm create vite@latest mi-primer-react -- --template react, luego cd mi-primer-react, npm install y npm run dev.",
+          solucionMentor: "Revisar que entienda qué es node_modules y por qué está en .gitignore (no se sube a GitHub)."
+        },
+        {
+          id: "m7-p2", titulo: "Componentes y props", nivel: 1,
+          enunciado: "Crea un componente TarjetaJugador que reciba por props nombre, posición y número, y úsalo 3 veces en App con jugadores distintos.",
+          pista: "function TarjetaJugador({ nombre, posicion, numero }) { return (...) } y en App: <TarjetaJugador nombre='...' />.",
+          solucionMentor: `function TarjetaJugador({ nombre, posicion, numero }) {
   return (
-    <article className="tarjeta-cafe">
-      <h3>{nombre}</h3>
-      <p>Precio: \${precio.toLocaleString("es-CO")}</p>
-      <button type="button" onClick={() => alAgregar(nombre)}>
-        Agregar al pedido
-      </button>
+    <article className="tarjeta">
+      <h2>{numero}. {nombre}</h2>
+      <p>{posicion}</p>
     </article>
   );
-}
-
-function CatalogoCafetero({ productos }) {
-  const [seleccionados, setSeleccionados] = React.useState([]);
-
-  function agregarProducto(nombre) {
-    setSeleccionados([...seleccionados, nombre]);
-  }
-
-  return (
-    <section>
-      <h2>Productos elegidos: {seleccionados.length}</h2>
-      {productos.map((item) => (
-        <TarjetaCafe
-          key={item.id}
-          nombre={item.nombre}
-          precio={item.precio}
-          alAgregar={agregarProducto}
-        />
-      ))}
-    </section>
-  );
 }`
         },
-        recursos: [
-          {
-            titulo: "Documentación oficial: Pensando en React (componentes, props y estado)",
-            tipo: "Lectura",
-            descripcion: "El mapa mental oficial para pasar de un diseño a componentes en React.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Introducción práctica a `useState` y manejo de eventos en React",
-            tipo: "Video",
-            descripcion: "Cómo actualizar listas y contadores sin mutar el estado directamente.",
-            url: "PENDIENTE"
-          },
-          {
-            titulo: "Cómo iniciar y publicar un proyecto sencillo de React en GitHub",
-            tipo: "Guía",
-            descripcion: "Pasos confirmados por tu mentor para el entorno local de React.",
-            url: "PENDIENTE"
-          }
-        ]
-      },
-
-      practica: {
-        introduccion:
-          "Antes de construir tu mini app, practica el cambio de mentalidad de DOM manual a componentes y estado.",
-        ejercicios: [
-          {
-            id: "m6-p1",
-            titulo: "Mapa de componentes en papel",
-            detalle:
-              "Dibuja la interfaz de tu proyecto final (catálogo cafetero o agenda de partidos de la liga colombiana) y encierra en cajas qué será cada componente, qué `props` recibe y dónde vive el estado."
-          },
-          {
-            id: "m6-p2",
-            titulo: "Tu primer componente con `props`",
-            detalle:
-              "Crea un componente `TarjetaItem` y úsalo 3 veces con datos distintos desde un arreglo usando `.map()` y una `key` única."
-          },
-          {
-            id: "m6-p3",
-            titulo: "Agrega estado interactivo con `useState`",
-            detalle:
-              "Conecta un botón de favorito o filtro que actualice un estado con `useState` y cambie lo que se muestra en pantalla sin usar `document.querySelector`."
-          }
-        ]
-      },
-
+        {
+          id: "m7-p3", titulo: "Listas con map", nivel: 2,
+          enunciado: "Crea un array de 5 jugadores en App y pinta las tarjetas con .map() en vez de escribirlas a mano. Usa una key adecuada.",
+          pista: "{jugadores.map(j => <TarjetaJugador key={j.numero} {...j} />)}. La key debe ser única y estable (no uses el índice si los elementos pueden cambiar).",
+          solucionMentor: "Que use una key estable (id o número), no Math.random() ni el índice."
+        },
+        {
+          id: "m7-p4", titulo: "Estado con useState", nivel: 2,
+          enunciado: "Rehaz el contador del módulo 5 en React con useState. Compara en tu bitácora: ¿cuántas líneas necesitaste en vanilla JS y cuántas en React? ¿Qué cambió en tu forma de pensar?",
+          pista: "const [cuenta, setCuenta] = useState(0); y onClick={() => setCuenta(cuenta + 1)}.",
+          solucionMentor: "La reflexión clave: en React no tocas el DOM; cambias el estado y React pinta. Es la idea que preparó con 'pintar a partir del estado' en el módulo 5."
+        },
+        {
+          id: "m7-p5", titulo: "Formulario controlado", nivel: 3,
+          enunciado: "Rehaz la lista de películas del módulo 5 en React: un input controlado, añadir y borrar películas y un contador de cuántas hay.",
+          pista: "value={texto} y onChange={e => setTexto(e.target.value)}. Para añadir: setPeliculas([...peliculas, nueva]). Nunca modifiques el array directamente con push.",
+          solucionMentor: "Revisar la inmutabilidad: que use spread o filter, no push ni splice sobre el estado."
+        }
+      ],
       construye: {
-        titulo: "Proyecto 6: Mini aplicación en React por componentes",
-        descripcion:
-          "Construye una mini aplicación enfocada en React —por ejemplo, una versión por componentes de tu catálogo de negocio de barrio en Pereira o un tablero de seguimiento de equipos y partidos del fútbol colombiano— y entrégala como tu Pull Request final de vacaciones.",
+        titulo: "Proyecto final: tu app del módulo 5, ahora en React",
+        descripcion: "Rehaz tu app del clima o tu Pokédex en React con Vite, despliégala y presenta una demo al mentor. Es el cierre de la ruta: demuestra todo lo que aprendiste en 8 semanas.",
         requisitos: [
-          {
-            id: "m6-c1",
-            texto: "Divide la interfaz en al menos 3 componentes reutilizables con responsabilidades claras (por ejemplo: `Encabezado`, `Filtro`, `Tarjeta`)."
-          },
-          {
-            id: "m6-c2",
-            texto: "Pasa datos entre componentes mediante `props` y renderiza al menos una lista usando `.map()` con `key` única (evitando usar el índice si hay un `id`)."
-          },
-          {
-            id: "m6-c3",
-            texto: "Usa `useState` para manejar al menos dos interacciones reales (por ejemplo: filtrar/buscar y marcar favoritos o sumar a un pedido)."
-          },
-          {
-            id: "m6-c4",
-            texto: "Mantén HTML semántico, accesibilidad (botones reales, `label`, foco visible) y diseño responsive."
-          },
-          {
-            id: "m6-c5",
-            texto: "Incluye un `README.md` claro (cómo correrlo o enlace desplegado) y abre tu Pull Request final a tu mentor."
-          }
+          "Proyecto creado con Vite y React, en un repositorio nuevo.",
+          "Al menos 4 componentes con responsabilidades claras (por ejemplo: Buscador, Tarjeta, Lista, MensajeEstado).",
+          "Datos pasados por props y estado manejado con useState.",
+          "fetch de la API con los 3 estados (cargando, error y datos). Puedes usar useEffect para la carga inicial (siguiendo la documentación oficial).",
+          "Estilos con CSS responsive (reutiliza tu paleta en variables).",
+          "Desplegada y accesible por URL (GitHub Pages con Vite, o Vercel/Netlify con la cuenta de GitHub).",
+          "README completo: descripción, enlace a la demo, capturas, tecnologías y '¿Qué aprendí en esta ruta?'.",
+          "Demo en vivo de 5 minutos al mentor (por videollamada): qué hace, cómo está hecha y qué fue lo más difícil."
         ],
-        entregable: "Pull Request final con la app en React, `README.md` claro y enlace desplegado o capturas/demo verificable."
+        extras: [
+          "Favoritos guardados en localStorage (con useEffect).",
+          "Componente de carga animado.",
+          "Añade el proyecto, con captura y enlace, al README de tu perfil de GitHub del módulo 0."
+        ],
+        nombreRepo: "app-clima-react o pokedex-react",
+        comoEntregar: "PR final + enlace a la demo desplegada + videollamada de demo. Tras la demo, actualiza tu README de perfil: ¡ya tienes portafolio!"
       },
-
-      reflexiona: {
-        preguntas: [
-          {
-            id: "m6-r1",
-            texto: "Comparando el Módulo 4 (JS vanilla) con el Módulo 6 (React), ¿qué te pareció más fácil en React y qué te pareció más sencillo en JS vanilla?"
-          },
-          {
-            id: "m6-r2",
-            texto: "Mirando todo lo que construiste en estas vacaciones, ¿de cuál proyecto te sientes más orgulloso y qué quieres profundizar al entrar a 10.º?"
-          }
+      reflexiona: [
+        "¿Qué ventajas notaste al pasar de JavaScript vanilla a React? ¿Y qué desventajas?",
+        "Mira tu README de perfil del módulo 0. ¿Qué le cambiarías ahora?",
+        "¿Qué competencia crees que más creció en estas 8 semanas? Da una evidencia concreta.",
+        "¿Qué quieres aprender después de esta ruta?"
+      ],
+      rubrica: [
+        { criterio: "Componentes y props", competencia: "c4", niveles: { inicial: "Todo dentro de App.", enDesarrollo: "Algunos componentes, pero muy grandes o con responsabilidades mezcladas.", logrado: "4 o más componentes con responsabilidad clara y props bien nombradas.", destacado: "Componentes reutilizables y una estructura de carpetas ordenada." } },
+        { criterio: "Estado y datos", competencia: "c5", niveles: { inicial: "No logra conectar el estado con la interfaz.", enDesarrollo: "useState funciona, con algún error (mutar el estado).", logrado: "Estado inmutable, fetch con los 3 estados y formulario controlado.", destacado: "Estado bien ubicado (en el componente que lo necesita) y useEffect usado correctamente." } },
+        { criterio: "Despliegue", competencia: "c1", niveles: { inicial: "Solo funciona en local.", enDesarrollo: "Desplegada, pero con rutas o recursos rotos.", logrado: "Desplegada y funcionando, con la URL en el README.", destacado: "Despliegue automático al hacer push (Vercel/Netlify o GitHub Actions)." } },
+        { criterio: "Demo y comunicación", competencia: "c8", niveles: { inicial: "No presenta la demo o la lee.", enDesarrollo: "Muestra la app, pero no explica cómo está hecha.", logrado: "Demo clara: qué hace, cómo está hecha y qué fue lo difícil.", destacado: "Responde a preguntas técnicas con seguridad y reconoce lo que mejoraría." } }
+      ],
+      mentor: {
+        revisar: [
+          "Abrir la URL desplegada en el celular.",
+          "Ver con React DevTools que el estado y las props tengan sentido.",
+          "Revisar que node_modules NO esté en el repo.",
+          "Preparar 3 preguntas técnicas para la demo y celebrar el cierre de la ruta: ha sido mucho trabajo."
+        ],
+        erroresComunes: [
+          "Mutar el estado con push o asignación directa.",
+          "useEffect sin array de dependencias (bucle infinito de fetch).",
+          "Usar class en vez de className.",
+          "Desplegar en GitHub Pages sin configurar la opción base de Vite (la página sale en blanco).",
+          "Subir node_modules por no tener .gitignore."
+        ],
+        preguntasParaLaRevision: [
+          "¿Qué es el estado y por qué no se puede modificar directamente?",
+          "¿Qué componente es el 'dueño' de los datos y por qué?",
+          "Si tuvieras 2 semanas más, ¿qué le añadirías?"
         ]
       },
-
-      evalua: {
-        introduccion:
-          "Revisa tu proyecto final en React y evalúa tu cierre de vacaciones con evidencias concretas.",
-        criterios: [
-          {
-            id: "m6-e1",
-            nombre: "Descomposición en componentes y props",
-            evidencia: "Archivos de componentes revisados en el Pull Request.",
-            niveles: {
-              inicial: "Toda la aplicación está metida en un solo componente gigante sin reutilización.",
-              en_desarrollo: "Crea componentes separados, pero algunos reciben demasiadas responsabilidades o no reutilizan datos vía `props`.",
-              logrado: "Usa al menos 3 componentes bien separados, con `props` claras y listas renderizadas con `.map()` y `key` estable.",
-              destacado: "La arquitectura de componentes es limpia, fácil de leer y cada componente tiene un propósito único y reutilizable."
-            }
-          },
-          {
-            id: "m6-e2",
-            nombre: "Manejo de estado con `useState`",
-            evidencia: "Interacciones funcionando en la app y código sin mutación directa.",
-            niveles: {
-              inicial: "Intenta modificar el DOM manualmente con `querySelector` o muta el estado directamente sin que actualice bien.",
-              en_desarrollo: "Usa `useState` para una interacción, pero duplica estado innecesario o presenta fallos al actualizar listas.",
-              logrado: "Maneja correctamente el estado con `useState` sin mutarlo directamente y la interfaz responde con precisión.",
-              destacado: "Separa bien estado mínimo vs. valores derivados (como totales o filtros) y cubre estados vacíos con claridad."
-            }
-          },
-          {
-            id: "m6-e3",
-            nombre: "Accesibilidad, documentación y PR final",
-            evidencia: "Interfaz ejecutable, `README.md` y Pull Request en GitHub.",
-            niveles: {
-              inicial: "El proyecto no indica cómo abrirse o se entregó sin Pull Request.",
-              en_desarrollo: "El proyecto funciona, pero descuida semántica/responsive o el README es incompleto.",
-              logrado: "Mantiene semántica, diseño responsive, README con instrucciones/enlace y Pull Request completo para el mentor.",
-              destacado: "Cierre de portafolio sobresaliente: despliegue o demo impecable, reflexión madura en el PR y código listo para mostrar en 10.º."
-            }
-          }
-        ]
+      usoIA: {
+        permitido: "Usarla como copiloto con las reglas del módulo 6: explicar errores de React, revisar tus componentes y ayudarte con la configuración del despliegue. Documenta su uso en el PR.",
+        prohibido: "Generar la app completa. En la demo vas a tener que explicar cada componente."
       }
     }
   ]

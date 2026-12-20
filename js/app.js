@@ -1,38 +1,124 @@
 /**
- * Lógica principal de la Ruta Frontend de Vacaciones.
+ * Arranque común, utilidades compartidas y vistas de portada, competencias,
+ * panel del mentor y bitácora.
  *
- * Decisiones clave para que este código sirva de ejemplo a un principiante:
- * 1. Sin frameworks ni build: todo es JavaScript vanilla legible.
- * 2. Navegación con hash (#inicio, #modulo-1-git-github) para que funcione
- *    tanto en GitHub Pages como abriendo index.html directo (file://).
- * 3. Funciones cortas y nombres en español con una responsabilidad clara.
+ * ¿Por qué no usamos módulos ES (`import` / `export`)?
+ * Para mantener compatibilidad total al abrir los archivos HTML directo
+ * desde el disco (`file://`) y en GitHub Pages sin compilación.
  */
 
 (function () {
   const RUTA = window.RUTA;
-  const ALMACENAMIENTO = window.ALMACENAMIENTO;
+  const PROGRESO = window.PROGRESO;
+  const ACCESO = window.ACCESO;
 
-  // Referencias a zonas fijas del HTML.
+  const CICLO_FASES = [
+    {
+      id: "reto",
+      nombre: "Reto",
+      icono: "🧭",
+      resumen: "Empiezas enfrentando un problema real antes de ver teoría."
+    },
+    {
+      id: "explora",
+      nombre: "Explora",
+      icono: "🗺️",
+      resumen: "Revisas recursos confirmados, descargas y reglas de uso de IA."
+    },
+    {
+      id: "practica",
+      nombre: "Practica",
+      icono: "⚙️",
+      resumen: "Resuelves ejercicios guiados por nivel para soltar la mano."
+    },
+    {
+      id: "construye",
+      nombre: "Construye",
+      icono: "🏗️",
+      resumen: "Armas un proyecto real en GitHub y lo entregas por Pull Request."
+    },
+    {
+      id: "reflexiona",
+      nombre: "Reflexiona",
+      icono: "📓",
+      resumen: "Escribes en tu bitácora qué aprendiste y qué te destrabó."
+    },
+    {
+      id: "evalua",
+      nombre: "Evalúa",
+      icono: "🏁",
+      resumen: "Ubicas tu nivel en la rúbrica según evidencias concretas."
+    }
+  ];
+
+  const NIVELES_RUBRICA = [
+    { clave: "inicial", nombre: "Inicial" },
+    { clave: "enDesarrollo", nombre: "En desarrollo" },
+    { clave: "logrado", nombre: "Logrado" },
+    { clave: "destacado", nombre: "Destacado" }
+  ];
+
+  const ESTADOS_ENTREGA = {
+    enviada: { texto: "📤 Enviada", clase: "etiqueta-neutra" },
+    cambios: { texto: "🔧 Cambios pedidos", clase: "etiqueta-pendiente" },
+    aprobada: { texto: "✅ Aprobada", clase: "etiqueta-primaria" }
+  };
+
+  let entregasUsuarioMapa = {};
+
+  // Plantilla semanal lista para copiar desde bitacora.html (coincide con plantillas/bitacora-semana.md).
+  const PLANTILLA_BITACORA_TEXTO = `# Bitácora — Semana [N]: [Nombre del módulo]
+
+- **Fecha:** YYYY-MM-DD
+- **Módulo:** [m0 / m1 / m2 / ...]
+- **Horas dedicadas:** [ej. 6 horas en total]
+- **Pull Request de la semana:** [pega aquí el enlace a tu PR en GitHub]
+
+## Objetivos de la semana
+- [ ] Objetivo 1
+- [ ] Objetivo 2
+- [ ] Entregar el proyecto por Pull Request al mentor
+
+## Qué aprendí
+Explica con tus propias palabras los 2 o 3 conceptos o habilidades más importantes que te quedaron claros esta semana.
+
+-
+-
+
+## Qué me costó
+Anota el error, concepto o bloqueo que más tiempo te tomó y cómo lograste resolverlo (qué viste en la consola, en la terminal o en la documentación).
+
+- **Bloqueo:**
+- **Cómo lo resolví:**
+
+## Prompts que usé con la IA y si la respuesta era correcta
+Registra de forma honesta cómo usaste la IA como copiloto esta semana:
+
+1. **Prompt que escribí:**
+   - **¿La respuesta era correcta? (Sí / Parcialmente / No):**
+   - **Qué cambié, verifiqué o descarté por mi cuenta:**
+
+2. **Prompt que escribí:**
+   - **¿La respuesta era correcta? (Sí / Parcialmente / No):**
+   - **Qué cambié, verifiqué o descarté por mi cuenta:**
+
+## Reflexión y pregunta para mi mentor
+- **Lo que mejor me salió esta semana:**
+- **Una duda concreta para la revisión del PR:**
+`;
+
+  let datosProgreso = PROGRESO.cargar();
+
   const contenedorPrincipal = document.getElementById("contenido-principal");
   const resumenAvanceCabecera = document.getElementById("resumen-avance-cabecera");
   const barraAvanceCabecera = document.getElementById("barra-avance-cabecera");
   const avisoAlmacenamiento = document.getElementById("aviso-almacenamiento");
   const anuncioAccesible = document.getElementById("anuncio-accesible");
 
-  // Estado actual de la aplicación en memoria.
-  let progreso = ALMACENAMIENTO.cargarProgreso();
-  let faseActivaPorModulo = {};
-  let verTodoEnModulo = false;
-
   // ===========================================================================
-  // Utilidades de texto seguro y accesibilidad
+  // Utilidades compartidas (expuestas en window.APP para render-modulo.js)
   // ===========================================================================
 
-  /**
-   * Escapa caracteres especiales de HTML antes de insertar texto en plantillas.
-   * ¿Por qué? Para evitar que caracteres como < o > rompan la página o
-   * permitan inyección de código si el estudiante escribe etiquetas en sus notas.
-   */
   function escaparHtml(texto) {
     return String(texto)
       .replace(/&/g, "&amp;")
@@ -43,13 +129,14 @@
   }
 
   /**
-   * Convierte texto plano con marcas suaves (`codigo` y saltos de línea)
-   * en HTML seguro ya escapado.
+   * Escapa HTML primero (evita XSS) y luego convierte marcas simples de
+   * `codigo` (evitando romper secuencias literales de triple comilla invertida)
+   * y saltos de línea para que las explicaciones sean más legibles.
    */
   function formatearTextoSeguro(texto) {
-    const seguro = escaparHtml(texto);
-    return seguro
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
+    return escaparHtml(texto)
+      .replace(/```/g, "&#96;&#96;&#96;")
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
       .replace(/\n/g, "<br>");
   }
 
@@ -57,1026 +144,51 @@
     if (typeof url !== "string") {
       return false;
     }
-    const limpia = url.trim();
-    return /^https?:\/\/.+/i.test(limpia);
+    return /^https?:\/\/.+/i.test(url.trim());
   }
 
   function anunciar(mensaje) {
     if (!anuncioAccesible) {
       return;
     }
-    // Limpiar y reescribir fuerza al lector de pantalla a anunciar mensajes repetidos.
     anuncioAccesible.textContent = "";
     window.setTimeout(function () {
       anuncioAccesible.textContent = mensaje;
     }, 30);
   }
 
-  // ===========================================================================
-  // Cálculo de avance por fase, por módulo y global
-  // ===========================================================================
-
-  function obtenerEstadoFases(modulo) {
-    const datos = ALMACENAMIENTO.obtenerDatosModulo(progreso, modulo.id);
-
-    const practicaLista = modulo.practica.ejercicios.every(function (ej) {
-      return Boolean(datos.practica[ej.id]);
+  function obtenerNombreCompetencia(idCompetencia) {
+    if (!RUTA || !Array.isArray(RUTA.competencias)) {
+      return idCompetencia;
+    }
+    const comp = RUTA.competencias.find(function (item) {
+      return item.id === idCompetencia;
     });
+    return comp ? comp.id.toUpperCase() + " · " + comp.nombre : idCompetencia;
+  }
 
-    const construyeListo = modulo.construye.requisitos.every(function (req) {
-      return Boolean(datos.construye[req.id]);
+  function obtenerNombreNivel(claveNivel) {
+    const nivel = NIVELES_RUBRICA.find(function (item) {
+      return item.clave === claveNivel;
     });
-
-    const reflexionaLista = modulo.reflexiona.preguntas.every(function (preg) {
-      const respuesta = datos.reflexiones[preg.id] || "";
-      return respuesta.trim().length > 0;
-    });
-
-    const evaluaLista = modulo.evalua.criterios.every(function (crit) {
-      return Boolean(datos.rubrica[crit.id]);
-    });
-
-    return {
-      reto: Boolean(datos.retoListo),
-      explora: Boolean(datos.exploraListo),
-      practica: practicaLista,
-      construye: construyeListo,
-      reflexiona: reflexionaLista,
-      evalua: evaluaLista
-    };
+    return nivel ? nivel.nombre : "Sin evaluar";
   }
 
-  function calcularAvanceModulo(modulo) {
-    const estadoFases = obtenerEstadoFases(modulo);
-    const idsFases = Object.keys(estadoFases);
-    const completadas = idsFases.filter(function (id) {
-      return estadoFases[id];
-    }).length;
-
-    const porcentaje = Math.round((completadas / idsFases.length) * 100);
-
-    return {
-      estadoFases: estadoFases,
-      completadas: completadas,
-      total: idsFases.length,
-      porcentaje: porcentaje,
-      terminado: completadas === idsFases.length
-    };
-  }
-
-  function calcularAvanceGlobal() {
-    let fasesCompletadas = 0;
-    let fasesTotales = 0;
-    let modulosCompletados = 0;
-
-    RUTA.modulos.forEach(function (modulo) {
-      const avance = calcularAvanceModulo(modulo);
-      fasesCompletadas += avance.completadas;
-      fasesTotales += avance.total;
-      if (avance.terminado) {
-        modulosCompletados += 1;
-      }
-    });
-
-    const porcentaje = fasesTotales > 0 ? Math.round((fasesCompletadas / fasesTotales) * 100) : 0;
-
-    return {
-      fasesCompletadas: fasesCompletadas,
-      fasesTotales: fasesTotales,
-      modulosCompletados: modulosCompletados,
-      totalModulos: RUTA.modulos.length,
-      porcentaje: porcentaje
-    };
-  }
-
-  function actualizarBarraCabecera() {
-    const global = calcularAvanceGlobal();
-    resumenAvanceCabecera.textContent = global.porcentaje + "% completado";
-    barraAvanceCabecera.style.width = global.porcentaje + "%";
-  }
-
-  function obtenerNombreNivel(nivelId) {
-    const encontrado = RUTA.nivelesRubrica.find(function (nivel) {
-      return nivel.id === nivelId;
-    });
-    return encontrado ? encontrado.nombre : "Sin evaluar";
-  }
-
-  // ===========================================================================
-  // Enrutamiento con hash (#inicio, #flujo-pr, #progreso, #modulo-...)
-  // ===========================================================================
-
-  function leerRutaActual() {
-    const hash = window.location.hash.replace(/^#/, "").trim();
-    if (!hash || hash === "inicio") {
-      return { vista: "inicio" };
+  function actualizarCabeceraProgreso() {
+    if (!RUTA || !Array.isArray(RUTA.modulos)) {
+      return;
     }
-    if (hash === "flujo-pr") {
-      return { vista: "flujo-pr" };
+    const global = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosProgreso);
+    if (resumenAvanceCabecera) {
+      resumenAvanceCabecera.textContent = global.porcentaje + "% completado";
     }
-    if (hash === "progreso") {
-      return { vista: "progreso" };
-    }
-
-    const modulo = RUTA.modulos.find(function (item) {
-      return item.id === hash;
-    });
-    if (modulo) {
-      return { vista: "modulo", modulo: modulo };
-    }
-
-    return { vista: "inicio" };
-  }
-
-  function actualizarNavegacionActiva(vistaActual) {
-    const enlaces = document.querySelectorAll(".nav-enlace");
-    enlaces.forEach(function (enlace) {
-      const destino = enlace.getAttribute("data-nav");
-      if (destino === vistaActual) {
-        enlace.setAttribute("aria-current", "page");
-      } else {
-        enlace.removeAttribute("aria-current");
-      }
-    });
-  }
-
-  function renderizarRutaActual(moverFoco) {
-    const ruta = leerRutaActual();
-    actualizarBarraCabecera();
-    actualizarNavegacionActiva(ruta.vista === "modulo" ? "inicio" : ruta.vista);
-
-    if (ruta.vista === "flujo-pr") {
-      dibujarVistaFlujoPR();
-    } else if (ruta.vista === "progreso") {
-      dibujarVistaProgreso();
-    } else if (ruta.vista === "modulo") {
-      dibujarVistaModulo(ruta.modulo);
-    } else {
-      dibujarVistaInicio();
-    }
-
-    if (moverFoco) {
-      window.scrollTo(0, 0);
-      contenedorPrincipal.focus();
+    if (barraAvanceCabecera) {
+      barraAvanceCabecera.style.width = global.porcentaje + "%";
     }
   }
 
-  // ===========================================================================
-  // Vista 1: Portada / Mapa de ruta
-  // ===========================================================================
-
-  function dibujarVistaInicio() {
-    const global = calcularAvanceGlobal();
-    const siguienteModulo = encontrarSiguienteModuloPendiente();
-
-    const tarjetasModulosHtml = RUTA.modulos
-      .map(function (modulo) {
-        const avance = calcularAvanceModulo(modulo);
-        const claseCompletado = avance.terminado ? " tarjeta-modulo-completado" : "";
-        const textoBoton = avance.completadas === 0
-          ? "Empezar por el Reto"
-          : avance.terminado
-            ? "Revisar módulo"
-            : "Continuar módulo";
-
-        return `
-          <article class="tarjeta-modulo${claseCompletado}">
-            <div>
-              <div class="modulo-meta">
-                <span class="modulo-numero">Módulo ${modulo.numero}</span>
-                <span class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
-                  ${avance.terminado ? "Completado" : escaparHtml(modulo.duracionEstimada)}
-                </span>
-              </div>
-              <h3>${escaparHtml(modulo.titulo)}</h3>
-              <p class="modulo-lema">${escaparHtml(modulo.lema)}</p>
-              <p class="modulo-resumen">${escaparHtml(modulo.resumen)}</p>
-              <p class="modulo-proyecto-linea">
-                <strong>Proyecto en GitHub:</strong> ${escaparHtml(modulo.etiquetaProyecto)}
-              </p>
-            </div>
-
-            <div class="modulo-pie">
-              <div>
-                <div class="modulo-progreso-fila">
-                  <span>Avance del ciclo</span>
-                  <span>${avance.completadas} de ${avance.total} fases (${avance.porcentaje}%)</span>
-                </div>
-                <div class="barra-progreso" aria-hidden="true">
-                  <div class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
-                </div>
-              </div>
-              <a class="boton ${avance.terminado ? "boton-secundario" : "boton-primario"}" href="#${modulo.id}">
-                ${textoBoton}
-              </a>
-            </div>
-          </article>
-        `;
-      })
-      .join("");
-
-    const cicloHtml = RUTA.cicloPedagogico
-      .map(function (fase, indice) {
-        return `
-          <li class="item-ciclo-portada">
-            <strong>${indice + 1}. ${escaparHtml(fase.nombre)}</strong>
-            <p>${escaparHtml(fase.resumen)}</p>
-          </li>
-        `;
-      })
-      .join("");
-
-    contenedorPrincipal.innerHTML = `
-      <section class="hero" aria-labelledby="titulo-hero">
-        <span class="etiqueta etiqueta-primaria">${escaparHtml(RUTA.publico)}</span>
-        <h1 id="titulo-hero">${escaparHtml(RUTA.titulo)}</h1>
-        <p class="hero-subtitulo">${escaparHtml(RUTA.subtitulo)}</p>
-        <p class="hero-descripcion">${escaparHtml(RUTA.descripcion)}</p>
-
-        <div class="grupo-acciones">
-          <a class="boton boton-primario" href="#${siguienteModulo.id}">
-            ${global.fasesCompletadas === 0 ? "Arrancar Módulo 1 (Reto)" : "Seguir en Módulo " + siguienteModulo.numero}
-          </a>
-          <a class="boton boton-secundario" href="#flujo-pr">
-            Ver cómo entregar por Pull Request
-          </a>
-        </div>
-      </section>
-
-      <section class="seccion-inicio" aria-labelledby="titulo-ciclo">
-        <div class="seccion-cabecera">
-          <h2 id="titulo-ciclo">Cómo funciona cada módulo</h2>
-          <p>Aquí no arrancas leyendo teoría infinita: primero enfrentas un reto real y cierras publicando tu proyecto en GitHub.</p>
-        </div>
-        <ol class="lista-ciclo-portada">
-          ${cicloHtml}
-        </ol>
-      </section>
-
-      <section class="seccion-inicio" aria-labelledby="titulo-modulos">
-        <div class="seccion-cabecera">
-          <h2 id="titulo-modulos">Los 6 módulos de tus vacaciones</h2>
-          <p>Llevas ${global.modulosCompletados} de ${global.totalModulos} módulos completados (${global.fasesCompletadas} de ${global.fasesTotales} fases).</p>
-        </div>
-        <div class="cuadricula-modulos">
-          ${tarjetasModulosHtml}
-        </div>
-      </section>
-    `;
-  }
-
-  function encontrarSiguienteModuloPendiente() {
-    const pendiente = RUTA.modulos.find(function (modulo) {
-      return !calcularAvanceModulo(modulo).terminado;
-    });
-    return pendiente || RUTA.modulos[0];
-  }
-
-  // ===========================================================================
-  // Vista 2: Detalle de un Módulo (ciclo activo de 6 fases)
-  // ===========================================================================
-
-  function dibujarVistaModulo(modulo) {
-    // Cada módulo arranca por defecto en la fase "reto" (pedagogía activa).
-    if (!faseActivaPorModulo[modulo.id]) {
-      faseActivaPorModulo[modulo.id] = "reto";
-    }
-
-    const faseActiva = faseActivaPorModulo[modulo.id];
-    const avance = calcularAvanceModulo(modulo);
-    const datos = ALMACENAMIENTO.obtenerDatosModulo(progreso, modulo.id);
-
-    const botonesFasesHtml = RUTA.cicloPedagogico
-      .map(function (fase, indice) {
-        const esActiva = !verTodoEnModulo && fase.id === faseActiva;
-        const estaCompleta = avance.estadoFases[fase.id];
-        const clases = [
-          "boton-fase",
-          esActiva ? "boton-fase-activa" : "",
-          estaCompleta ? "boton-fase-completa" : ""
-        ]
-          .filter(Boolean)
-          .join(" ");
-
-        return `
-          <button
-            type="button"
-            class="${clases}"
-            data-fase="${fase.id}"
-            aria-current="${esActiva ? "step" : "false"}"
-          >
-            <span>${indice + 1}. ${escaparHtml(fase.nombre)}</span>
-            <span class="fase-estado-icono" aria-hidden="true">${estaCompleta ? "✓" : ""}</span>
-            <span class="solo-lectores">${estaCompleta ? "(completada)" : "(pendiente)"}</span>
-          </button>
-        `;
-      })
-      .join("");
-
-    const contenidoFasesHtml = verTodoEnModulo
-      ? RUTA.cicloPedagogico
-          .map(function (fase) {
-            return construirPanelFase(modulo, fase.id, datos, avance.estadoFases[fase.id]);
-          })
-          .join("")
-      : construirPanelFase(modulo, faseActiva, datos, avance.estadoFases[faseActiva]);
-
-    contenedorPrincipal.innerHTML = `
-      <div class="miga-pan">
-        <a class="enlace-volver" href="#inicio">← Volver al mapa de la ruta</a>
-        <span class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
-          ${avance.completadas} de ${avance.total} fases completadas (${avance.porcentaje}%)
-        </span>
-      </div>
-
-      <section class="encabezado-modulo" aria-labelledby="titulo-modulo">
-        <div class="encabezado-modulo-top">
-          <span class="modulo-numero">Módulo ${modulo.numero} de ${RUTA.modulos.length}</span>
-          <span class="etiqueta etiqueta-neutra">${escaparHtml(modulo.duracionEstimada)}</span>
-          <span class="etiqueta etiqueta-primaria">${escaparHtml(modulo.etiquetaProyecto)}</span>
-        </div>
-        <h1 id="titulo-modulo">${escaparHtml(modulo.titulo)}</h1>
-        <p class="modulo-lema">${escaparHtml(modulo.lema)}</p>
-        <div class="barra-progreso" aria-hidden="true">
-          <div class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
-        </div>
-      </section>
-
-      <nav class="ciclo-nav" aria-label="Etapas del módulo ${modulo.numero}">
-        <div class="ciclo-botones">
-          ${botonesFasesHtml}
-        </div>
-      </nav>
-
-      <div class="barra-modo-vista">
-        <span>Empieza por <strong>Reto</strong> antes de leer teoría. Tu avance se guarda automáticamente.</span>
-        <button type="button" class="boton boton-sutil" id="boton-alternar-vista">
-          ${verTodoEnModulo ? "Ver una fase a la vez" : "Ver las 6 fases juntas"}
-        </button>
-      </div>
-
-      <div id="zona-panel-fase">
-        ${contenidoFasesHtml}
-      </div>
-    `;
-
-    conectarEventosModulo(modulo);
-  }
-
-  function construirPanelFase(modulo, faseId, datos, estaCompleta) {
-    if (faseId === "reto") {
-      return construirFaseReto(modulo, datos, estaCompleta);
-    }
-    if (faseId === "explora") {
-      return construirFaseExplora(modulo, datos, estaCompleta);
-    }
-    if (faseId === "practica") {
-      return construirFasePractica(modulo, datos, estaCompleta);
-    }
-    if (faseId === "construye") {
-      return construirFaseConstruye(modulo, datos, estaCompleta);
-    }
-    if (faseId === "reflexiona") {
-      return construirFaseReflexiona(modulo, datos, estaCompleta);
-    }
-    return construirFaseEvalua(modulo, datos, estaCompleta);
-  }
-
-  function construirPieNavegacionFase(modulo, faseId) {
-    if (verTodoEnModulo) {
-      return "";
-    }
-
-    const indice = RUTA.cicloPedagogico.findIndex(function (f) {
-      return f.id === faseId;
-    });
-
-    const anterior = indice > 0 ? RUTA.cicloPedagogico[indice - 1] : null;
-    const siguiente = indice < RUTA.cicloPedagogico.length - 1 ? RUTA.cicloPedagogico[indice + 1] : null;
-    const moduloSiguiente = RUTA.modulos.find(function (m) {
-      return m.numero === modulo.numero + 1;
-    });
-
-    const botonAnterior = anterior
-      ? `<button type="button" class="boton boton-sutil" data-ir-fase="${anterior.id}">← Volver a ${escaparHtml(anterior.nombre)}</button>`
-      : `<a class="boton boton-sutil" href="#inicio">← Volver a la ruta</a>`;
-
-    const botonSiguiente = siguiente
-      ? `<button type="button" class="boton boton-primario" data-ir-fase="${siguiente.id}">Seguir a ${escaparHtml(siguiente.nombre)} →</button>`
-      : moduloSiguiente
-        ? `<a class="boton boton-primario" href="#${moduloSiguiente.id}">Ir al Módulo ${moduloSiguiente.numero}: ${escaparHtml(moduloSiguiente.titulo)} →</a>`
-        : `<a class="boton boton-primario" href="#progreso">Ver resumen final de tu ruta →</a>`;
-
-    return `
-      <div class="navegacion-fases">
-        ${botonAnterior}
-        ${botonSiguiente}
-      </div>
-    `;
-  }
-
-  function construirFaseReto(modulo, datos, estaCompleta) {
-    const reto = modulo.reto;
-    return `
-      <section class="panel-fase panel-fase-reto" aria-labelledby="titulo-fase-reto-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-reto">Fase 1 · Reto antes de la teoría</span>
-            <h2 id="titulo-fase-reto-${modulo.numero}">${formatearTextoSeguro(reto.titulo)}</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Fase completada" : "Pendiente"}
-          </span>
-        </div>
-
-        <div class="caja-reto-escenario">
-          <h3>El problema que vas a resolver</h3>
-          <p>${formatearTextoSeguro(reto.escenario)}</p>
-          <p><strong>Tu reto ahora:</strong> ${formatearTextoSeguro(reto.preguntaGuia)}</p>
-        </div>
-
-        <div class="caja-pista">
-          <strong>Pista:</strong> ${formatearTextoSeguro(reto.pista)}
-        </div>
-
-        <div class="campo-grupo">
-          <label class="campo-etiqueta" for="nota-reto-${modulo.id}">
-            Tus ideas iniciales antes de ver la teoría
-          </label>
-          <span class="campo-ayuda">
-            Se guarda en tu navegador automáticamente. Luego podrás comparar esto con lo que aprendas.
-          </span>
-          <textarea
-            id="nota-reto-${modulo.id}"
-            class="campo-area"
-            data-campo-reto="true"
-            placeholder="Escribe aquí cómo lo resolverías hoy con lo que sabes..."
-          >${escaparHtml(datos.notaReto)}</textarea>
-          <div class="estado-guardado" id="guardado-reto-${modulo.id}" aria-live="polite"></div>
-        </div>
-
-        <div class="item-checklist${datos.retoListo ? " item-checklist-marcado" : ""}">
-          <label class="etiqueta-checkbox">
-            <input type="checkbox" data-check-reto="true" ${datos.retoListo ? "checked" : ""}>
-            <span class="texto-checklist">
-              <strong>Ya pensé y anoté mi primer enfoque para el reto</strong>
-              <span>Cuando marques esta casilla, pasa a la fase Explora para contrastar tu idea.</span>
-            </span>
-          </label>
-        </div>
-
-        ${construirPieNavegacionFase(modulo, "reto")}
-      </section>
-    `;
-  }
-
-  function construirFaseExplora(modulo, datos, estaCompleta) {
-    const explora = modulo.explora;
-
-    const conceptosHtml = explora.conceptos
-      .map(function (concepto) {
-        return `
-          <article class="tarjeta-concepto">
-            <h3>${formatearTextoSeguro(concepto.titulo)}</h3>
-            <p>${formatearTextoSeguro(concepto.explicacion)}</p>
-          </article>
-        `;
-      })
-      .join("");
-
-    const recursosHtml = explora.recursos
-      .map(function (recurso) {
-        const esConfirmado = esUrlWebValida(recurso.url);
-
-        if (!esConfirmado) {
-          return `
-            <li class="tarjeta-recurso tarjeta-recurso-pendiente">
-              <div class="recurso-cabecera">
-                <strong>${formatearTextoSeguro(recurso.titulo)}</strong>
-                <span class="etiqueta etiqueta-pendiente">Recurso por confirmar</span>
-              </div>
-              <p>${formatearTextoSeguro(recurso.descripcion)}</p>
-              <p class="recurso-nota-pendiente">
-                Tipo: ${escaparHtml(recurso.tipo)} · Enlace pendiente de confirmar por tu mentor en <code>data/ruta.js</code>.
-              </p>
-            </li>
-          `;
-        }
-
-        return `
-          <li class="tarjeta-recurso">
-            <div class="recurso-cabecera">
-              <strong>${formatearTextoSeguro(recurso.titulo)}</strong>
-              <span class="etiqueta etiqueta-primaria">${escaparHtml(recurso.tipo)}</span>
-            </div>
-            <p>${formatearTextoSeguro(recurso.descripcion)}</p>
-            <a class="recurso-enlace" href="${escaparHtml(recurso.url)}" target="_blank" rel="noopener noreferrer">
-              Abrir recurso <span class="solo-lectores">(abre en una pestaña nueva)</span>
-            </a>
-          </li>
-        `;
-      })
-      .join("");
-
-    return `
-      <section class="panel-fase" aria-labelledby="titulo-fase-explora-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-neutra">Fase 2 · Explora</span>
-            <h2 id="titulo-fase-explora-${modulo.numero}">Ideas clave para resolver el reto</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Fase completada" : "Pendiente"}
-          </span>
-        </div>
-
-        <p>${formatearTextoSeguro(explora.introduccion)}</p>
-
-        <div class="lista-conceptos">
-          ${conceptosHtml}
-        </div>
-
-        <div class="bloque-codigo">
-          <div class="bloque-codigo-titulo">${escaparHtml(explora.codigoEjemplo.titulo)}</div>
-          <pre><code>${escaparHtml(explora.codigoEjemplo.codigo)}</code></pre>
-        </div>
-
-        <h3>Recursos recomendados</h3>
-        <ul class="lista-recursos">
-          ${recursosHtml}
-        </ul>
-
-        <div class="item-checklist${datos.exploraListo ? " item-checklist-marcado" : ""}" style="margin-top: 1.25rem;">
-          <label class="etiqueta-checkbox">
-            <input type="checkbox" data-check-explora="true" ${datos.exploraListo ? "checked" : ""}>
-            <span class="texto-checklist">
-              <strong>Ya revisé los conceptos clave y el ejemplo de código</strong>
-              <span>Ahora sí, pasa a ensuciarte las manos en Practica.</span>
-            </span>
-          </label>
-        </div>
-
-        ${construirPieNavegacionFase(modulo, "explora")}
-      </section>
-    `;
-  }
-
-  function construirFasePractica(modulo, datos, estaCompleta) {
-    const ejerciciosHtml = modulo.practica.ejercicios
-      .map(function (ej, indice) {
-        const marcado = Boolean(datos.practica[ej.id]);
-        return `
-          <li class="item-checklist${marcado ? " item-checklist-marcado" : ""}">
-            <label class="etiqueta-checkbox">
-              <input type="checkbox" data-check-practica="${ej.id}" ${marcado ? "checked" : ""}>
-              <span class="texto-checklist">
-                <strong>Ejercicio ${indice + 1}: ${formatearTextoSeguro(ej.titulo)}</strong>
-                <span>${formatearTextoSeguro(ej.detalle)}</span>
-              </span>
-            </label>
-          </li>
-        `;
-      })
-      .join("");
-
-    return `
-      <section class="panel-fase" aria-labelledby="titulo-fase-practica-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-neutra">Fase 3 · Practica</span>
-            <h2 id="titulo-fase-practica-${modulo.numero}">Ejercicios cortos antes del proyecto</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Fase completada" : "Pendiente"}
-          </span>
-        </div>
-
-        <p>${formatearTextoSeguro(modulo.practica.introduccion)}</p>
-
-        <ul class="lista-checklist">
-          ${ejerciciosHtml}
-        </ul>
-
-        ${construirPieNavegacionFase(modulo, "practica")}
-      </section>
-    `;
-  }
-
-  function construirFaseConstruye(modulo, datos, estaCompleta) {
-    const proyecto = modulo.construye;
-
-    const requisitosHtml = proyecto.requisitos
-      .map(function (req) {
-        const marcado = Boolean(datos.construye[req.id]);
-        return `
-          <li class="item-checklist${marcado ? " item-checklist-marcado" : ""}">
-            <label class="etiqueta-checkbox">
-              <input type="checkbox" data-check-construye="${req.id}" ${marcado ? "checked" : ""}>
-              <span class="texto-checklist">
-                <span>${formatearTextoSeguro(req.texto)}</span>
-              </span>
-            </label>
-          </li>
-        `;
-      })
-      .join("");
-
-    const pasosPrResumen = RUTA.flujoPR.pasos
-      .map(function (paso) {
-        return `<li><strong>${escaparHtml(paso.titulo)}:</strong> ${formatearTextoSeguro(paso.detalle)}</li>`;
-      })
-      .join("");
-
-    const enlacePrSeguro = esUrlWebValida(datos.enlacePR)
-      ? `<p style="margin-top: 0.5rem; margin-bottom: 0;"><a class="recurso-enlace" href="${escaparHtml(datos.enlacePR.trim())}" target="_blank" rel="noopener noreferrer">Abrir tu Pull Request guardado <span class="solo-lectores">(abre en una pestaña nueva)</span></a></p>`
-      : "";
-
-    return `
-      <section class="panel-fase" aria-labelledby="titulo-fase-construye-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-primaria">Fase 4 · Construye</span>
-            <h2 id="titulo-fase-construye-${modulo.numero}">${escaparHtml(proyecto.titulo)}</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Requisitos listos" : "En progreso"}
-          </span>
-        </div>
-
-        <p>${formatearTextoSeguro(proyecto.descripcion)}</p>
-
-        <div class="caja-entregable">
-          <h3>Qué entregas a tu mentor</h3>
-          <p style="margin-bottom: 0;">${formatearTextoSeguro(proyecto.entregable)}</p>
-        </div>
-
-        <h3>Lista de verificación antes de abrir el Pull Request</h3>
-        <ul class="lista-checklist">
-          ${requisitosHtml}
-        </ul>
-
-        <div class="campo-grupo">
-          <label class="campo-etiqueta" for="enlace-pr-${modulo.id}">
-            Enlace a tu Pull Request en GitHub (opcional para tu registro)
-          </label>
-          <span class="campo-ayuda">
-            Cuando abras tu PR en GitHub, pega aquí la URL para tener todas tus entregas a la mano.
-          </span>
-          <input
-            id="enlace-pr-${modulo.id}"
-            type="url"
-            class="campo-texto"
-            data-campo-pr="true"
-            value="${escaparHtml(datos.enlacePR)}"
-            placeholder="https://github.com/tu-usuario/tu-repositorio/pull/1"
-          >
-          <div class="estado-guardado" id="guardado-pr-${modulo.id}" aria-live="polite"></div>
-          ${enlacePrSeguro}
-        </div>
-
-        <details class="detalles-pr">
-          <summary>Recordatorio rápido: cómo entregar este proyecto por Pull Request</summary>
-          <ol style="margin-top: 0.75rem; padding-left: 1.25rem;">
-            ${pasosPrResumen}
-          </ol>
-        </details>
-
-        ${construirPieNavegacionFase(modulo, "construye")}
-      </section>
-    `;
-  }
-
-  function construirFaseReflexiona(modulo, datos, estaCompleta) {
-    const preguntasHtml = modulo.reflexiona.preguntas
-      .map(function (preg, indice) {
-        const valor = datos.reflexiones[preg.id] || "";
-        return `
-          <div class="campo-grupo">
-            <label class="campo-etiqueta" for="reflexion-${preg.id}">
-              ${indice + 1}. ${formatearTextoSeguro(preg.texto)}
-            </label>
-            <textarea
-              id="reflexion-${preg.id}"
-              class="campo-area"
-              data-campo-reflexion="${preg.id}"
-              placeholder="Escribe tu reflexión con tus propias palabras..."
-            >${escaparHtml(valor)}</textarea>
-            <div class="estado-guardado" id="guardado-reflexion-${preg.id}" aria-live="polite"></div>
-          </div>
-        `;
-      })
-      .join("");
-
-    return `
-      <section class="panel-fase" aria-labelledby="titulo-fase-reflexiona-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-neutra">Fase 5 · Reflexiona</span>
-            <h2 id="titulo-fase-reflexiona-${modulo.numero}">Consolida lo que aprendiste</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Fase completada" : "Pendiente"}
-          </span>
-        </div>
-
-        <p>
-          Escribir lo que te costó y cómo lo resolviste te ayuda a fijar el aprendizaje y te sirve para
-          redactar una excelente descripción en tu Pull Request.
-        </p>
-
-        ${preguntasHtml}
-
-        ${construirPieNavegacionFase(modulo, "reflexiona")}
-      </section>
-    `;
-  }
-
-  function construirFaseEvalua(modulo, datos, estaCompleta) {
-    const criteriosHtml = modulo.evalua.criterios
-      .map(function (criterio) {
-        const seleccionado = datos.rubrica[criterio.id] || "";
-
-        const opcionesHtml = RUTA.nivelesRubrica
-          .map(function (nivel) {
-            const activo = seleccionado === nivel.id;
-            const descripcion = criterio.niveles[nivel.id];
-            return `
-              <label class="opcion-nivel${activo ? " opcion-nivel-seleccionada" : ""}">
-                <input
-                  type="radio"
-                  name="rubrica-${criterio.id}"
-                  value="${nivel.id}"
-                  data-rubrica-criterio="${criterio.id}"
-                  ${activo ? "checked" : ""}
-                >
-                <span>
-                  <span class="opcion-nivel-titulo">${escaparHtml(nivel.nombre)}</span>
-                  <span class="opcion-nivel-desc">${formatearTextoSeguro(descripcion)}</span>
-                </span>
-              </label>
-            `;
-          })
-          .join("");
-
-        return `
-          <fieldset class="criterio-rubrica">
-            <legend>${escaparHtml(criterio.nombre)}</legend>
-            <p class="criterio-evidencia">
-              <strong>Evidencia a revisar:</strong> ${formatearTextoSeguro(criterio.evidencia)}
-            </p>
-            <div class="niveles-grid">
-              ${opcionesHtml}
-            </div>
-          </fieldset>
-        `;
-      })
-      .join("");
-
-    const resumenSeleccion = modulo.evalua.criterios
-      .map(function (criterio) {
-        const nivel = obtenerNombreNivel(datos.rubrica[criterio.id]);
-        return `<li><strong>${escaparHtml(criterio.nombre)}:</strong> ${escaparHtml(nivel)}</li>`;
-      })
-      .join("");
-
-    return `
-      <section class="panel-fase" aria-labelledby="titulo-fase-evalua-${modulo.numero}">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-primaria">Fase 6 · Evalúa</span>
-            <h2 id="titulo-fase-evalua-${modulo.numero}">Rúbrica por competencias (basada en evidencias)</h2>
-          </div>
-          <span class="etiqueta ${estaCompleta ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${estaCompleta ? "Rúbrica completa" : "Faltan criterios"}
-          </span>
-        </div>
-
-        <p>${formatearTextoSeguro(modulo.evalua.introduccion)}</p>
-
-        ${criteriosHtml}
-
-        <div class="resumen-rubrica">
-          <h3>Resumen listo para pegar en tu Pull Request</h3>
-          <ul style="margin-top: 0.5rem; margin-bottom: 1rem;">
-            ${resumenSeleccion}
-          </ul>
-          <div class="grupo-acciones">
-            <button type="button" class="boton boton-secundario" id="boton-copiar-pr-${modulo.id}" data-copiar-resumen="true">
-              Copiar resumen en Markdown para mi PR
-            </button>
-            <span class="estado-guardado" id="estado-copiado-${modulo.id}" aria-live="polite"></span>
-          </div>
-        </div>
-
-        ${construirPieNavegacionFase(modulo, "evalua")}
-      </section>
-    `;
-  }
-
-  // ===========================================================================
-  // Eventos interactivos dentro de un módulo
-  // ===========================================================================
-
-  function conectarEventosModulo(modulo) {
-    const datos = ALMACENAMIENTO.obtenerDatosModulo(progreso, modulo.id);
-
-    // 1. Cambio de fase desde la barra superior o botones Anterior/Siguiente.
-    contenedorPrincipal.querySelectorAll("[data-fase], [data-ir-fase]").forEach(function (boton) {
-      boton.addEventListener("click", function () {
-        const desdeBarra = boton.hasAttribute("data-fase");
-        const nuevaFase = boton.getAttribute("data-fase") || boton.getAttribute("data-ir-fase");
-        verTodoEnModulo = false;
-        faseActivaPorModulo[modulo.id] = nuevaFase;
-        dibujarVistaModulo(modulo);
-
-        const faseInfo = RUTA.cicloPedagogico.find(function (f) {
-          return f.id === nuevaFase;
-        });
-        anunciar("Cambiaste a la fase " + (faseInfo ? faseInfo.nombre : nuevaFase));
-
-        if (desdeBarra) {
-          restaurarFoco('[data-fase="' + nuevaFase + '"]');
-        } else {
-          const zonaPanel = document.getElementById("zona-panel-fase");
-          if (zonaPanel) {
-            zonaPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-          restaurarFoco('[data-fase="' + nuevaFase + '"]');
-        }
-      });
-    });
-
-    // 2. Alternar entre una fase a la vez y las 6 fases juntas.
-    const botonAlternar = document.getElementById("boton-alternar-vista");
-    if (botonAlternar) {
-      botonAlternar.addEventListener("click", function () {
-        verTodoEnModulo = !verTodoEnModulo;
-        dibujarVistaModulo(modulo);
-        restaurarFoco("#boton-alternar-vista");
-        anunciar(verTodoEnModulo ? "Mostrando las 6 fases juntas" : "Mostrando una fase a la vez");
-      });
-    }
-
-    // 3. Notas y checkbox del Reto.
-    const campoReto = contenedorPrincipal.querySelector("[data-campo-reto]");
-    if (campoReto) {
-      campoReto.addEventListener("input", function () {
-        datos.notaReto = campoReto.value;
-        guardarYMostrarEstado("guardado-reto-" + modulo.id);
-      });
-    }
-
-    const checkReto = contenedorPrincipal.querySelector("[data-check-reto]");
-    if (checkReto) {
-      checkReto.addEventListener("change", function () {
-        datos.retoListo = checkReto.checked;
-        ALMACENAMIENTO.guardarProgreso(progreso);
-        actualizarBarraCabecera();
-        dibujarVistaModulo(modulo);
-        restaurarFoco("[data-check-reto]");
-      });
-    }
-
-    // 4. Checkbox de Explora.
-    const checkExplora = contenedorPrincipal.querySelector("[data-check-explora]");
-    if (checkExplora) {
-      checkExplora.addEventListener("change", function () {
-        datos.exploraListo = checkExplora.checked;
-        ALMACENAMIENTO.guardarProgreso(progreso);
-        actualizarBarraCabecera();
-        dibujarVistaModulo(modulo);
-        restaurarFoco("[data-check-explora]");
-      });
-    }
-
-    // 5. Checkboxes de Practica.
-    contenedorPrincipal.querySelectorAll("[data-check-practica]").forEach(function (input) {
-      input.addEventListener("change", function () {
-        const id = input.getAttribute("data-check-practica");
-        datos.practica[id] = input.checked;
-        ALMACENAMIENTO.guardarProgreso(progreso);
-        actualizarBarraCabecera();
-        dibujarVistaModulo(modulo);
-        restaurarFoco('[data-check-practica="' + id + '"]');
-      });
-    });
-
-    // 6. Checkboxes de Construye + campo de URL del Pull Request.
-    contenedorPrincipal.querySelectorAll("[data-check-construye]").forEach(function (input) {
-      input.addEventListener("change", function () {
-        const id = input.getAttribute("data-check-construye");
-        datos.construye[id] = input.checked;
-        ALMACENAMIENTO.guardarProgreso(progreso);
-        actualizarBarraCabecera();
-        dibujarVistaModulo(modulo);
-        restaurarFoco('[data-check-construye="' + id + '"]');
-      });
-    });
-
-    const campoPR = contenedorPrincipal.querySelector("[data-campo-pr]");
-    if (campoPR) {
-      campoPR.addEventListener("input", function () {
-        datos.enlacePR = campoPR.value;
-        guardarYMostrarEstado("guardado-pr-" + modulo.id);
-      });
-    }
-
-    // 7. Textareas de Reflexiona.
-    contenedorPrincipal.querySelectorAll("[data-campo-reflexion]").forEach(function (area) {
-      area.addEventListener("input", function () {
-        const id = area.getAttribute("data-campo-reflexion");
-        datos.reflexiones[id] = area.value;
-        guardarYMostrarEstado("guardado-reflexion-" + id);
-        actualizarBarraCabecera();
-      });
-    });
-
-    // 8. Radio buttons de la Rúbrica de 4 niveles.
-    contenedorPrincipal.querySelectorAll("[data-rubrica-criterio]").forEach(function (radio) {
-      radio.addEventListener("change", function () {
-        const criterioId = radio.getAttribute("data-rubrica-criterio");
-        const valorNivel = radio.value;
-        datos.rubrica[criterioId] = valorNivel;
-        ALMACENAMIENTO.guardarProgreso(progreso);
-        actualizarBarraCabecera();
-        dibujarVistaModulo(modulo);
-        restaurarFoco('[data-rubrica-criterio="' + criterioId + '"][value="' + valorNivel + '"]');
-      });
-    });
-
-    // 9. Botón para copiar el resumen en Markdown para pegar en el PR de GitHub.
-    const botonCopiar = contenedorPrincipal.querySelector("[data-copiar-resumen]");
-    if (botonCopiar) {
-      botonCopiar.addEventListener("click", function () {
-        const resumenMd = generarResumenMarkdownPR(modulo, datos);
-        copiarTextoAlPortapapeles(resumenMd, "estado-copiado-" + modulo.id);
-      });
-    }
-  }
-
-  /**
-   * Devuelve el foco de teclado al control que activó un redibujado del DOM.
-   * ¿Por qué? Para que quien navega con teclado no pierda su lugar en la página.
-   */
-  function restaurarFoco(selector) {
-    const elemento = contenedorPrincipal.querySelector(selector);
-    if (elemento && typeof elemento.focus === "function") {
-      elemento.focus();
-    }
-  }
-
-  function guardarYMostrarEstado(idElementoEstado) {
-    const guardado = ALMACENAMIENTO.guardarProgreso(progreso);
-    const elemento = document.getElementById(idElementoEstado);
-    if (elemento) {
-      elemento.textContent = guardado ? "Guardado en tu navegador" : "Guardado solo durante esta sesión";
-    }
-  }
-
-  function generarResumenMarkdownPR(modulo, datos) {
-    const lineas = [];
-    lineas.push("## Entrega: Módulo " + modulo.numero + " — " + modulo.titulo);
-    lineas.push("");
-    lineas.push("**Proyecto:** " + modulo.construye.titulo);
-    lineas.push("");
-    lineas.push("### Requisitos verificados");
-
-    modulo.construye.requisitos.forEach(function (req) {
-      const marca = datos.construye[req.id] ? "x" : " ";
-      lineas.push("- [" + marca + "] " + req.texto);
-    });
-
-    lineas.push("");
-    lineas.push("### Mi reflexión");
-    modulo.reflexiona.preguntas.forEach(function (preg) {
-      const resp = (datos.reflexiones[preg.id] || "").trim() || "(Por completar)";
-      lineas.push("- **" + preg.texto + "** " + resp);
-    });
-
-    lineas.push("");
-    lineas.push("### Autoevaluación según rúbrica");
-    modulo.evalua.criterios.forEach(function (crit) {
-      lineas.push("- **" + crit.nombre + ":** " + obtenerNombreNivel(datos.rubrica[crit.id]));
-    });
-
-    return lineas.join("\n");
-  }
-
-  /**
-   * Copia texto intentando primero la API moderna y, si falla (común en file://),
-   * usa un textarea temporal como respaldo para que nunca deje de funcionar.
-   */
-  function copiarTextoAlPortapapeles(texto, idEstado) {
-    const elementoEstado = document.getElementById(idEstado);
-
-    function avisarExito() {
-      if (elementoEstado) {
-        elementoEstado.textContent = "Resumen copiado. Pégalo directo en tu Pull Request de GitHub.";
-      }
-      anunciar("Resumen copiado al portapapeles");
-    }
-
-    function copiarConRespaldo() {
+  function copiarAlPortapapeles(texto, alExito, alError) {
+    function respaldo() {
       try {
         const temporal = document.createElement("textarea");
         temporal.value = texto;
@@ -1087,102 +199,658 @@
         temporal.select();
         document.execCommand("copy");
         document.body.removeChild(temporal);
-        avisarExito();
+        if (typeof alExito === "function") {
+          alExito();
+        }
       } catch (error) {
-        if (elementoEstado) {
-          elementoEstado.textContent = "No se pudo copiar automáticamente en este navegador.";
+        if (typeof alError === "function") {
+          alError();
         }
       }
     }
 
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(texto).then(avisarExito).catch(copiarConRespaldo);
+      navigator.clipboard.writeText(texto).then(
+        function () {
+          if (typeof alExito === "function") {
+            alExito();
+          }
+        },
+        respaldo
+      );
     } else {
-      copiarConRespaldo();
+      respaldo();
     }
   }
 
+  function obtenerEstadoEntregaInfo(estado) {
+    return ESTADOS_ENTREGA[estado] || ESTADOS_ENTREGA.enviada;
+  }
+
+  async function cargarEntregasUsuario() {
+    if (!window.SESION || !window.SESION.obtenerCliente()) {
+      entregasUsuarioMapa = {};
+      return { data: entregasUsuarioMapa, error: null };
+    }
+    const estadoSesion = window.SESION.obtenerEstado();
+    if (!estadoSesion || !estadoSesion.sesion || !estadoSesion.perfil) {
+      entregasUsuarioMapa = {};
+      return { data: entregasUsuarioMapa, error: null };
+    }
+    const rol = estadoSesion.perfil.rol;
+    if (rol !== "estudiante" && rol !== "mentor") {
+      entregasUsuarioMapa = {};
+      return { data: entregasUsuarioMapa, error: null };
+    }
+
+    const cliente = window.SESION.obtenerCliente();
+    const res = await cliente
+      .from("entregas")
+      .select("modulo_id, url_pr, url_demo, estado, comentario_mentor, actualizado_en")
+      .eq("estudiante_id", estadoSesion.sesion.user.id);
+
+    if (res.error) {
+      return { data: entregasUsuarioMapa, error: res.error };
+    }
+
+    const nuevoMapa = {};
+    (res.data || []).forEach(function (fila) {
+      nuevoMapa[fila.modulo_id] = fila;
+    });
+    entregasUsuarioMapa = nuevoMapa;
+    return { data: entregasUsuarioMapa, error: null };
+  }
+
+  async function guardarEntregaModulo(moduloId, urlPr, urlDemo) {
+    if (!window.SESION || !window.SESION.obtenerCliente()) {
+      return { data: null, error: { message: "Debes iniciar sesión con GitHub para enviar tu entrega." } };
+    }
+    const estadoSesion = window.SESION.obtenerEstado();
+    if (!estadoSesion || !estadoSesion.sesion || !estadoSesion.user && !estadoSesion.sesion.user) {
+      return { data: null, error: { message: "Tu sesión no está activa. Vuelve a entrar con GitHub." } };
+    }
+
+    const cliente = window.SESION.obtenerCliente();
+    const uid = estadoSesion.sesion.user.id;
+
+    // Nunca enviamos estado ni comentario_mentor: los controla el trigger proteger_entrega().
+    const payload = {
+      estudiante_id: uid,
+      modulo_id: moduloId,
+      url_pr: urlPr,
+      url_demo: urlDemo || null
+    };
+
+    const res = await cliente
+      .from("entregas")
+      .upsert(payload, { onConflict: "estudiante_id,modulo_id" })
+      .select("modulo_id, url_pr, url_demo, estado, comentario_mentor, actualizado_en")
+      .single();
+
+    if (!res.error && res.data) {
+      entregasUsuarioMapa[moduloId] = res.data;
+    }
+
+    return res;
+  }
+
+  async function cargarEvaluacionesMentorModulo(moduloId) {
+    if (!window.SESION || !window.SESION.obtenerCliente()) {
+      return { data: {}, error: null };
+    }
+    const estadoSesion = window.SESION.obtenerEstado();
+    if (!estadoSesion || !estadoSesion.sesion) {
+      return { data: {}, error: null };
+    }
+
+    const cliente = window.SESION.obtenerCliente();
+    const res = await cliente
+      .from("evaluaciones_mentor")
+      .select("criterio, nivel, comentario, actualizado_en")
+      .eq("estudiante_id", estadoSesion.sesion.user.id)
+      .eq("modulo_id", moduloId);
+
+    if (res.error) {
+      return { data: {}, error: res.error };
+    }
+
+    const mapa = {};
+    (res.data || []).forEach(function (fila) {
+      mapa[String(fila.criterio)] = fila;
+    });
+    return { data: mapa, error: null };
+  }
+
+  function obtenerEstadoProgreso() {
+    return datosProgreso;
+  }
+
+  function guardarEstadoProgreso() {
+    const ok = PROGRESO.guardar(datosProgreso);
+    actualizarCabeceraProgreso();
+    return ok;
+  }
+
   // ===========================================================================
-  // Vista 3: Guía de entregas por Pull Request
+  // Selector interactivo de modo claro / modo oscuro
   // ===========================================================================
 
-  function dibujarVistaFlujoPR() {
-    const pasosHtml = RUTA.flujoPR.pasos
-      .map(function (paso) {
+  function detectarTemaActivo() {
+    const atributo = document.documentElement.getAttribute("data-tema");
+    if (atributo === "claro" || atributo === "oscuro") {
+      return atributo;
+    }
+    const guardado = PROGRESO.obtenerTema();
+    if (guardado === "claro" || guardado === "oscuro") {
+      return guardado;
+    }
+    const sistemaOscuro =
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return sistemaOscuro ? "oscuro" : "claro";
+  }
+
+  function aplicarTema(tema) {
+    document.documentElement.setAttribute("data-tema", tema);
+    actualizarBotonTema(tema);
+  }
+
+  function actualizarBotonTema(tema) {
+    const botonTema = document.getElementById("boton-tema");
+    if (!botonTema) {
+      return;
+    }
+    const esOscuro = tema === "oscuro";
+    botonTema.setAttribute("aria-pressed", esOscuro ? "true" : "false");
+    botonTema.setAttribute(
+      "aria-label",
+      esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
+    );
+    botonTema.innerHTML = esOscuro
+      ? '<span aria-hidden="true">☀️</span><span>Claro</span>'
+      : '<span aria-hidden="true">🌙</span><span>Oscuro</span>';
+  }
+
+  function iniciarSelectorTema() {
+    const temaInicial = detectarTemaActivo();
+    aplicarTema(temaInicial);
+
+    const botonTema = document.getElementById("boton-tema");
+    if (!botonTema) {
+      return;
+    }
+
+    botonTema.addEventListener("click", function () {
+      const actual = detectarTemaActivo();
+      const siguiente = actual === "oscuro" ? "claro" : "oscuro";
+      aplicarTema(siguiente);
+      PROGRESO.guardarTema(siguiente);
+      anunciar(siguiente === "oscuro" ? "Modo oscuro activado." : "Modo claro activado.");
+    });
+  }
+
+  // ===========================================================================
+  // Página 1: Portada (index.html)
+  // ===========================================================================
+
+  function construirAnilloProgreso(porcentaje, etiquetaAccesible) {
+    const radio = 22;
+    const circunferencia = 2 * Math.PI * radio;
+    const progresoSeguro = Math.max(0, Math.min(100, porcentaje));
+    const desplazamiento = circunferencia - (progresoSeguro / 100) * circunferencia;
+
+    return `
+      <div class="anillo-progreso" role="img" aria-label="${escaparHtml(etiquetaAccesible)}">
+        <svg class="anillo-svg" viewBox="0 0 56 56" aria-hidden="true">
+          <circle class="anillo-pista" cx="28" cy="28" r="${radio}"></circle>
+          <circle
+            class="anillo-relleno"
+            cx="28"
+            cy="28"
+            r="${radio}"
+            stroke-dasharray="${circunferencia.toFixed(2)}"
+            stroke-dashoffset="${desplazamiento.toFixed(2)}"
+          ></circle>
+        </svg>
+        <span class="anillo-porcentaje" aria-hidden="true">${progresoSeguro}%</span>
+      </div>
+    `;
+  }
+
+  function pintarPortada() {
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const rolActual = ACCESO ? ACCESO.obtenerRol(estadoSesion) : "estudiante";
+    const global = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosProgreso);
+    const recomendada = encontrarModuloRecomendado(estadoSesion);
+
+    const bloquePendienteHtml =
+      ACCESO && rolActual === "pendiente" && estadoSesion && estadoSesion.perfil
+        ? ACCESO.construirPantallaPendiente(estadoSesion.perfil)
+        : "";
+
+    const cicloHtml = CICLO_FASES.map(function (fase, indice) {
+      return `
+        <li class="item-ciclo-portada" data-fase-tema="${fase.id}">
+          <div class="ciclo-portada-cabecera">
+            <span class="ciclo-icono-insignia" aria-hidden="true">${fase.icono}</span>
+            <strong>${indice + 1}. ${escaparHtml(fase.nombre)}</strong>
+          </div>
+          <p>${escaparHtml(fase.resumen)}</p>
+        </li>
+      `;
+    }).join("");
+
+    const reglasHtml = RUTA.reglas
+      .map(function (regla) {
+        return `<li>${formatearTextoSeguro(regla)}</li>`;
+      })
+      .join("");
+
+    const etapasMapaHtml = RUTA.modulos
+      .map(function (modulo) {
+        const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
+        const esActivo = avance.listoParaCursar;
+        const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
+        const esRecomendada = desbloqueado && recomendada && recomendada.id === modulo.id;
+
+        const clasesItem = [
+          "etapa-mapa",
+          !desbloqueado ? "etapa-mapa-bloqueada" : "",
+          esRecomendada ? "etapa-mapa-recomendada" : "",
+          desbloqueado && avance.terminado ? "etapa-mapa-completada" : "",
+          desbloqueado && !esActivo ? "etapa-mapa-borrador" : ""
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        let badgeEstado = "";
+        if (!desbloqueado) {
+          badgeEstado = `<span class="etiqueta etiqueta-pendiente">🔒 Bloqueado</span>`;
+        } else if (esRecomendada) {
+          badgeEstado = `<span class="etiqueta etiqueta-acento">Recomendada ahora</span>`;
+        } else if (avance.terminado) {
+          badgeEstado = `<span class="etiqueta etiqueta-primaria">Completada</span>`;
+        } else if (!esActivo) {
+          badgeEstado = `<span class="etiqueta etiqueta-pendiente">En preparación</span>`;
+        } else {
+          badgeEstado = `<span class="etiqueta etiqueta-neutra">${modulo.duracionHoras} h aprox.</span>`;
+        }
+
+        const textoAccion = !desbloqueado
+          ? `<span class="etapa-nota-bloqueo"><span aria-hidden="true">🔒</span> Se desbloquea al completar el reto de GitHub</span>`
+          : `<span class="etapa-accion">${
+              !esActivo
+                ? "Abrir vista previa →"
+                : avance.completadas === 0
+                  ? "Empezar por el Reto →"
+                  : avance.terminado
+                    ? "Repasar etapa →"
+                    : "Continuar etapa →"
+            }</span>`;
+
+        const anilloHtml = construirAnilloProgreso(
+          avance.porcentaje,
+          "Progreso de " + modulo.titulo + ": " + avance.porcentaje + " por ciento"
+        );
+
+        const hitoIcono = desbloqueado ? escaparHtml(modulo.emoji) : "🔒";
+
+        const entregaModulo = entregasUsuarioMapa[modulo.id];
+        const badgeEntregaMapa =
+          desbloqueado && entregaModulo
+            ? `<span class="etiqueta ${obtenerEstadoEntregaInfo(entregaModulo.estado).clase} mini-estado-entrega">${escaparHtml(obtenerEstadoEntregaInfo(entregaModulo.estado).texto)}</span>`
+            : "";
+
         return `
-          <li class="paso-pr">
-            <h2>${escaparHtml(paso.titulo)}</h2>
-            <p>${formatearTextoSeguro(paso.detalle)}</p>
+          <li class="${clasesItem}">
+            <div class="etapa-hito" aria-hidden="true">${hitoIcono}</div>
+            <a class="tarjeta-etapa" href="modulo.html?id=${encodeURIComponent(modulo.id)}">
+              <div class="etapa-cuerpo">
+                <div class="etapa-info">
+                  <div class="etapa-etiquetas">
+                    <span class="modulo-semana">Semana ${escaparHtml(modulo.semana)}</span>
+                    ${badgeEstado}
+                    ${badgeEntregaMapa}
+                  </div>
+                  <h3 class="etapa-titulo">
+                    <span aria-hidden="true">${escaparHtml(modulo.emoji)}</span>
+                    <span>${escaparHtml(modulo.titulo)}</span>
+                  </h3>
+                  <p class="etapa-objetivo">${escaparHtml(modulo.objetivo)}</p>
+                  ${textoAccion}
+                </div>
+                ${anilloHtml}
+              </div>
+            </a>
           </li>
         `;
       })
       .join("");
 
     contenedorPrincipal.innerHTML = `
-      <div class="miga-pan">
-        <a class="enlace-volver" href="#inicio">← Volver al mapa de la ruta</a>
-      </div>
+      ${bloquePendienteHtml}
+      <section class="hero" aria-labelledby="titulo-portada">
+        <div class="hero-meta-fila">
+          <span class="etiqueta etiqueta-primaria">${RUTA.meta.semanas} semanas + Semana 0</span>
+          <span class="etiqueta etiqueta-acento">${escaparHtml(RUTA.meta.horasPorDia)}</span>
+          <span class="etiqueta etiqueta-neutra">Actualizado: ${escaparHtml(RUTA.meta.actualizado)}</span>
+        </div>
+        <h1 id="titulo-portada">${escaparHtml(RUTA.meta.titulo)}</h1>
+        <p class="hero-subtitulo">${escaparHtml(RUTA.meta.subtitulo)}</p>
+        <p>
+          Piensa en esta guía como tu <strong>cuaderno de ruta</strong> de vacaciones: avanzas etapa por etapa,
+          arrancas cada módulo con un reto real y entregas tu proyecto en GitHub mediante un
+          <strong>Pull Request</strong> para ${escaparHtml(RUTA.meta.mentor)}.
+        </p>
+        ${
+          RUTA.meta.sistemaOperativo || RUTA.meta.idioma || RUTA.meta.nota
+            ? `<p style="font-size: 0.9rem; color: var(--color-texto-secundario);">
+                 ${RUTA.meta.sistemaOperativo ? "<strong>Entorno:</strong> " + escaparHtml(RUTA.meta.sistemaOperativo) + ". " : ""}
+                 ${RUTA.meta.idioma ? escaparHtml(RUTA.meta.idioma) + " " : ""}
+                 ${RUTA.meta.nota ? "<br><strong>Nota de ritmo:</strong> " + escaparHtml(RUTA.meta.nota) : ""}
+               </p>`
+            : ""
+        }
 
-      <section class="tarjeta" aria-labelledby="titulo-pr">
-        <span class="etiqueta etiqueta-primaria">Flujo profesional de trabajo</span>
-        <h1 id="titulo-pr" style="margin-top: 0.6rem;">${escaparHtml(RUTA.flujoPR.titulo)}</h1>
-        <p>${formatearTextoSeguro(RUTA.flujoPR.introduccion)}</p>
+        <div class="grupo-acciones">
+          <a class="boton boton-primario" href="modulo.html?id=${encodeURIComponent(recomendada.id)}">
+            ${global.fasesCompletadas === 0 ? "Arrancar etapa recomendada (Semana " + escaparHtml(recomendada.semana) + ")" : "Seguir en Semana " + escaparHtml(recomendada.semana)}
+          </a>
+          <a class="boton boton-secundario" href="bitacora.html">
+            Abrir bitácora
+          </a>
+          <a class="boton boton-sutil" href="competencias.html">
+            Ver competencias
+          </a>
+        </div>
+      </section>
 
-        <ol class="lista-pasos-pr">
-          ${pasosHtml}
+      <section class="seccion-bloque" aria-labelledby="titulo-progreso-global">
+        <div class="seccion-cabecera">
+          <h2 id="titulo-progreso-global">Tu progreso en el viaje</h2>
+          <p>Se calcula según las casillas completadas en los módulos habilitados (${global.modulosActivos} de ${global.totalModulos}).</p>
+        </div>
+
+        <div class="tarjeta" style="margin-bottom: 1rem;">
+          <div class="modulo-progreso-fila" style="margin-bottom: 0.5rem;">
+            <strong>Avance global de la ruta</strong>
+            <span><strong>${global.porcentaje}%</strong> (${global.casillasMarcadas} de ${global.casillasTotales} casillas)</span>
+          </div>
+          <div
+            class="barra-progreso barra-progreso-grande"
+            role="progressbar"
+            aria-label="Progreso global de la ruta"
+            aria-valuenow="${global.porcentaje}"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <div class="barra-progreso-relleno" style="width: ${global.porcentaje}%;"></div>
+          </div>
+        </div>
+
+        <div class="resumen-metricas">
+          <div class="metrica">
+            <span class="metrica-valor">${global.porcentaje}%</span>
+            <span class="metrica-etiqueta">Progreso global</span>
+          </div>
+          <div class="metrica">
+            <span class="metrica-valor">${global.casillasMarcadas} / ${global.casillasTotales}</span>
+            <span class="metrica-etiqueta">Casillas completadas</span>
+          </div>
+          <div class="metrica">
+            <span class="metrica-valor">${global.modulosCompletados} / ${global.modulosActivos}</span>
+            <span class="metrica-etiqueta">Módulos al 100 %</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="seccion-bloque" aria-labelledby="titulo-mapa">
+        <div class="seccion-cabecera">
+          <h2 id="titulo-mapa">Mapa de la ruta (8 etapas)</h2>
+          <p>Todas las etapas están abiertas para explorar, pero destacamos tu siguiente etapa recomendada.</p>
+        </div>
+        <ol class="mapa-ruta">
+          ${etapasMapaHtml}
         </ol>
+      </section>
 
-        <div class="bloque-codigo" style="margin-top: 1.5rem;">
-          <div class="bloque-codigo-titulo">Plantilla sugerida para describir tu Pull Request</div>
-          <pre><code>## ¿Qué construí en este módulo?
-Describe en 2 o 3 líneas el proyecto y qué problema resuelve.
+      <section class="seccion-bloque" aria-labelledby="titulo-ciclo">
+        <div class="seccion-cabecera">
+          <h2 id="titulo-ciclo">El ciclo de cada etapa</h2>
+          <p>Cada fase tiene su propio color e ícono en toda la guía para que sepas de un vistazo en qué momento estás.</p>
+        </div>
+        <ol class="lista-ciclo-portada">
+          ${cicloHtml}
+        </ol>
+      </section>
 
-## Enlace en vivo (GitHub Pages)
-Pega aquí el enlace publicado (si aplica en este módulo).
+      <section class="seccion-bloque tarjeta" aria-labelledby="titulo-reglas">
+        <h2 id="titulo-reglas">Reglas del cuaderno de ruta</h2>
+        <ul class="lista-reglas">
+          ${reglasHtml}
+        </ul>
+      </section>
 
-## ¿Qué aprendí o qué me costó más?
-Puedes usar el botón "Copiar resumen en Markdown" en la fase Evalúa de cada módulo.
+      <section class="seccion-bloque tarjeta" aria-labelledby="titulo-gestion-progreso">
+        <h2 id="titulo-gestion-progreso">Guardar, mover o reiniciar tu progreso</h2>
+        <p>
+          Tu avance se guarda en este navegador. Si vas a cambiar de computador o quieres enviarle tu avance
+          al mentor, expórtalo como archivo <code>.json</code> e impórtalo cuando lo necesites.
+        </p>
 
-## Dudas para mi mentor
-¿Hay alguna parte del código que quieras que revise con más detalle?</code></pre>
+        <div class="grupo-acciones">
+          <button type="button" class="boton boton-secundario" id="boton-exportar-progreso">
+            Exportar mi progreso
+          </button>
+          <button type="button" class="boton boton-sutil" id="boton-importar-progreso">
+            Importar progreso
+          </button>
+          <input
+            type="file"
+            id="input-importar-progreso"
+            accept=".json,application/json"
+            class="solo-lectores"
+            aria-label="Seleccionar archivo JSON de progreso para importar"
+          >
+          <button type="button" class="boton boton-peligro" id="boton-pedir-reinicio">
+            Reiniciar progreso
+          </button>
+        </div>
+
+        <div id="estado-gestion-progreso" class="estado-guardado" aria-live="polite"></div>
+
+        <div id="caja-confirmar-reinicio" class="confirmacion-reinicio" hidden>
+          <p><strong>¿Seguro que quieres borrar todo tu progreso guardado?</strong> Se eliminarán las casillas, notas y autoevaluaciones de este navegador (no afecta nada en GitHub).</p>
+          <div class="grupo-acciones">
+            <button type="button" class="boton boton-peligro" id="boton-confirmar-reinicio">Sí, reiniciar todo</button>
+            <button type="button" class="boton boton-sutil" id="boton-cancelar-reinicio">Cancelar</button>
+          </div>
         </div>
       </section>
     `;
+
+    conectarGestionProgreso();
+    if (ACCESO) {
+      ACCESO.conectarAccionesAcceso(contenedorPrincipal);
+    }
+  }
+
+  function encontrarModuloRecomendado(estadoSesion) {
+    // La primera etapa desbloqueada que aún no está terminada es la recomendada.
+    const primeraSinTerminar = RUTA.modulos.find(function (modulo) {
+      const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
+      if (!desbloqueado) {
+        return false;
+      }
+      const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
+      return !avance.terminado;
+    });
+    return primeraSinTerminar || RUTA.modulos[0];
+  }
+
+  function conectarGestionProgreso() {
+    const botonExportar = document.getElementById("boton-exportar-progreso");
+    const botonImportar = document.getElementById("boton-importar-progreso");
+    const inputImportar = document.getElementById("input-importar-progreso");
+    const estadoGestion = document.getElementById("estado-gestion-progreso");
+    const botonPedir = document.getElementById("boton-pedir-reinicio");
+    const caja = document.getElementById("caja-confirmar-reinicio");
+    const botonConfirmar = document.getElementById("boton-confirmar-reinicio");
+    const botonCancelar = document.getElementById("boton-cancelar-reinicio");
+
+    if (botonExportar) {
+      botonExportar.addEventListener("click", function () {
+        const res = PROGRESO.exportarArchivo(datosProgreso);
+        if (estadoGestion) {
+          estadoGestion.textContent = res.ok
+            ? "Archivo descargado: " + res.nombreArchivo
+            : res.mensaje;
+        }
+        if (res.ok) {
+          anunciar("Progreso exportado como archivo JSON.");
+        }
+      });
+    }
+
+    if (botonImportar && inputImportar) {
+      botonImportar.addEventListener("click", function () {
+        inputImportar.value = "";
+        inputImportar.click();
+      });
+
+      inputImportar.addEventListener("change", function () {
+        const archivo = inputImportar.files && inputImportar.files[0];
+        if (!archivo) {
+          return;
+        }
+        PROGRESO.importarDesdeArchivo(archivo, function (res) {
+          if (res.ok) {
+            datosProgreso = res.datos;
+            actualizarCabeceraProgreso();
+            pintarPortada();
+            const nuevoEstado = document.getElementById("estado-gestion-progreso");
+            if (nuevoEstado) {
+              nuevoEstado.textContent = "Progreso importado correctamente desde " + archivo.name + ".";
+            }
+            anunciar("Progreso importado correctamente.");
+          } else if (estadoGestion) {
+            estadoGestion.textContent = res.mensaje;
+          }
+        });
+      });
+    }
+
+    if (!botonPedir || !caja || !botonConfirmar || !botonCancelar) {
+      return;
+    }
+
+    botonPedir.addEventListener("click", function () {
+      caja.hidden = false;
+      botonCancelar.focus();
+    });
+
+    botonCancelar.addEventListener("click", function () {
+      caja.hidden = true;
+      botonPedir.focus();
+    });
+
+    botonConfirmar.addEventListener("click", function () {
+      datosProgreso = PROGRESO.reiniciar();
+      actualizarCabeceraProgreso();
+      pintarPortada();
+      anunciar("Tu progreso local fue reiniciado.");
+    });
   }
 
   // ===========================================================================
-  // Vista 4: Mi progreso global y reinicio seguro
+  // Página 2: Competencias y sus 4 niveles (competencias.html)
   // ===========================================================================
 
-  function dibujarVistaProgreso() {
-    const global = calcularAvanceGlobal();
+  function pintarCompetencias() {
+    const resumenBarras = PROGRESO.calcularResumenCompetencias(RUTA, datosProgreso);
+    const hayEvaluaciones = resumenBarras.some(function (item) {
+      return item.evaluaciones > 0;
+    });
 
-    const filasModulosHtml = RUTA.modulos
-      .map(function (modulo) {
-        const avance = calcularAvanceModulo(modulo);
-        const datos = ALMACENAMIENTO.obtenerDatosModulo(progreso, modulo.id);
-        const nivelesResumen = modulo.evalua.criterios
-          .map(function (crit) {
-            return crit.nombre + ": " + obtenerNombreNivel(datos.rubrica[crit.id]);
-          })
-          .join(" · ");
-
-        const prHtml = esUrlWebValida(datos.enlacePR)
-          ? `<a class="recurso-enlace" href="${escaparHtml(datos.enlacePR.trim())}" target="_blank" rel="noopener noreferrer">Ver PR guardado</a>`
-          : `<span>Sin enlace de PR guardado aún</span>`;
+    const barrasHtml = resumenBarras
+      .map(function (item) {
+        const textoNivel =
+          item.evaluaciones > 0
+            ? item.nivelNombre + " (" + item.promedio.toFixed(1) + " / 4)"
+            : "Sin evaluar aún";
 
         return `
-          <article class="fila-progreso-modulo">
-            <div>
-              <h3>Módulo ${modulo.numero}: ${escaparHtml(modulo.titulo)}</h3>
-              <p style="margin-bottom: 0.35rem; font-size: 0.9rem; color: var(--color-texto-secundario);">
-                ${avance.completadas} de ${avance.total} fases (${avance.porcentaje}%) · ${prHtml}
-              </p>
-              <p style="margin-bottom: 0; font-size: 0.85rem; color: var(--color-texto-secundario);">
-                ${escaparHtml(nivelesResumen)}
-              </p>
+          <li class="barra-competencia-item">
+            <div class="barra-competencia-cabecera">
+              <a class="barra-competencia-enlace" href="#${escaparHtml(item.id)}">
+                <strong>${escaparHtml(item.id.toUpperCase())}</strong> · ${escaparHtml(item.nombre)}
+              </a>
+              <span class="etiqueta ${item.evaluaciones > 0 ? "etiqueta-primaria" : "etiqueta-neutra"}">
+                ${escaparHtml(textoNivel)}
+              </span>
             </div>
-            <a class="boton boton-secundario" href="#${modulo.id}">Abrir módulo</a>
+            <div
+              class="barra-competencia-pista"
+              role="progressbar"
+              aria-label="Nivel promedio en ${escaparHtml(item.nombre)}: ${escaparHtml(textoNivel)}"
+              aria-valuenow="${item.promedio}"
+              aria-valuemin="0"
+              aria-valuemax="4"
+            >
+              <div class="barra-competencia-relleno" style="width: ${item.porcentaje}%;"></div>
+            </div>
+          </li>
+        `;
+      })
+      .join("");
+
+    const tarjetasHtml = RUTA.competencias
+      .map(function (comp) {
+        const resumenComp = resumenBarras.find(function (r) {
+          return r.id === comp.id;
+        });
+
+        const modulosRelacionados = RUTA.modulos.filter(function (modulo) {
+          return Array.isArray(modulo.competencias) && modulo.competencias.indexOf(comp.id) !== -1;
+        });
+
+        const enlacesModulos =
+          modulosRelacionados.length > 0
+            ? modulosRelacionados
+                .map(function (m) {
+                  return `<a class="etiqueta etiqueta-primaria" style="text-decoration:none;" href="modulo.html?id=${encodeURIComponent(m.id)}">Semana ${escaparHtml(m.semana)} · ${escaparHtml(m.titulo)}</a>`;
+                })
+                .join("")
+            : `<span class="etiqueta etiqueta-neutra">Se trabajará en próximas semanas</span>`;
+
+        const nivelesHtml = NIVELES_RUBRICA.map(function (nivel) {
+          return `
+            <div class="tarjeta-nivel-estatico">
+              <strong>${escaparHtml(nivel.nombre)}</strong>
+              <p>${formatearTextoSeguro(comp.niveles[nivel.clave] || "")}</p>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <article class="tarjeta-competencia" id="${escaparHtml(comp.id)}">
+            <div class="encabezado-modulo-top">
+              <span class="etiqueta etiqueta-primaria">${escaparHtml(comp.id.toUpperCase())}</span>
+              <h2 style="margin-bottom: 0;">${escaparHtml(comp.nombre)}</h2>
+              ${
+                resumenComp && resumenComp.evaluaciones > 0
+                  ? `<span class="etiqueta etiqueta-acento">Tu promedio: ${escaparHtml(resumenComp.nivelNombre)} (${resumenComp.promedio.toFixed(1)}/4)</span>`
+                  : ""
+              }
+            </div>
+            <p>${formatearTextoSeguro(comp.descripcion)}</p>
+
+            <div class="lista-chips-competencias" aria-label="Módulos donde se trabaja esta competencia">
+              ${enlacesModulos}
+            </div>
+
+            <div class="niveles-grid">
+              ${nivelesHtml}
+            </div>
           </article>
         `;
       })
@@ -1190,115 +858,253 @@ Puedes usar el botón "Copiar resumen en Markdown" en la fase Evalúa de cada m�
 
     contenedorPrincipal.innerHTML = `
       <div class="miga-pan">
-        <a class="enlace-volver" href="#inicio">← Volver al mapa de la ruta</a>
+        <a class="enlace-volver" href="index.html">← Volver al inicio</a>
       </div>
 
-      <section aria-labelledby="titulo-progreso">
-        <h1 id="titulo-progreso">Mi progreso en la ruta</h1>
+      <section class="seccion-bloque" aria-labelledby="titulo-competencias">
+        <h1 id="titulo-competencias">Competencias y niveles de desempeño</h1>
         <p>
-          Todo tu avance se guarda localmente en este navegador. Aquí ves tu panorama completo antes de
-          conversar con tu mentor.
+          En esta ruta no presentas exámenes de memoria. Cada competencia se evalúa con 4 niveles
+          (<strong>Inicial</strong>, <strong>En desarrollo</strong>, <strong>Logrado</strong> y
+          <strong>Destacado</strong>) a partir de evidencias reales en tus commits, código, despliegue y bitácora.
         </p>
 
-        <div class="resumen-metricas">
-          <div class="metrica">
-            <span class="metrica-valor">${global.porcentaje}%</span>
-            <span class="metrica-etiqueta">Avance total de la guía</span>
-          </div>
-          <div class="metrica">
-            <span class="metrica-valor">${global.modulosCompletados} / ${global.totalModulos}</span>
-            <span class="metrica-etiqueta">Módulos completados</span>
-          </div>
-          <div class="metrica">
-            <span class="metrica-valor">${global.fasesCompletadas} / ${global.fasesTotales}</span>
-            <span class="metrica-etiqueta">Fases completadas</span>
-          </div>
-        </div>
-
-        <div class="tabla-progreso-lista">
-          ${filasModulosHtml}
-        </div>
-
-        <section class="tarjeta" aria-labelledby="titulo-zona-reinicio">
-          <h2 id="titulo-zona-reinicio">Reiniciar avance en este navegador</h2>
-          <p>
-            Si quieres empezar la ruta desde cero en este computador o celular, puedes borrar las casillas,
-            notas y autoevaluaciones guardadas localmente (esto no borra nada de tu cuenta de GitHub).
+        <section class="tarjeta" style="margin-bottom: 1.5rem;" aria-labelledby="titulo-resumen-competencias">
+          <h2 id="titulo-resumen-competencias">Tu balance según tus autoevaluaciones</h2>
+          <p style="color: var(--color-texto-secundario);">
+            ${
+              hayEvaluaciones
+                ? "Promedio calculado automáticamente con los niveles que marcaste en las rúbricas de tus módulos (escala de 1 = Inicial a 4 = Destacado)."
+                : "Todavía no has marcado criterios en la rúbrica de ningún módulo. Cuando te autoevalúes en la fase Evalúa, verás tus barras crecer aquí."
+            }
           </p>
-          <button type="button" class="boton boton-peligro" id="boton-pedir-reinicio">
-            Borrar mi progreso guardado
-          </button>
+          <ul class="lista-barras-competencias">
+            ${barrasHtml}
+          </ul>
+          <div class="escala-barras-leyenda" aria-hidden="true">
+            <span>1 · Inicial</span>
+            <span>2 · En desarrollo</span>
+            <span>3 · Logrado</span>
+            <span>4 · Destacado</span>
+          </div>
+        </section>
 
-          <div id="caja-confirmar-reinicio" class="confirmacion-reinicio" hidden>
-            <p><strong>¿Seguro que quieres borrar todo tu progreso guardado?</strong> Esta acción no se puede deshacer.</p>
-            <div class="grupo-acciones">
-              <button type="button" class="boton boton-peligro" id="boton-confirmar-reinicio">
-                Sí, borrar todo
-              </button>
-              <button type="button" class="boton boton-sutil" id="boton-cancelar-reinicio">
-                Cancelar
-              </button>
-            </div>
+        ${tarjetasHtml}
+      </section>
+    `;
+  }
+
+  // ===========================================================================
+  // Página 3: Guía y plantilla de Bitácora (bitacora.html)
+  // (El panel del mentor conectado a Supabase vive en js/mentor.js)
+  // ===========================================================================
+
+  function pintarBitacora() {
+    contenedorPrincipal.innerHTML = `
+      <div class="miga-pan">
+        <a class="enlace-volver" href="index.html">← Volver al inicio</a>
+      </div>
+
+      <section class="seccion-bloque" aria-labelledby="titulo-bitacora">
+        <h1 id="titulo-bitacora">Bitácora de aprendizaje y plantillas</h1>
+        <p>
+          En programación no aprende más quien escribe más rápido, sino quien entiende qué hizo, qué falló y cómo
+          lo resolvió. Tu bitácora es un cuaderno corto en Markdown dentro de GitHub que te acompaña las 8 semanas.
+        </p>
+
+        <section class="tarjeta" style="margin-bottom: 1.4rem;" aria-labelledby="titulo-por-que-bitacora">
+          <h2 id="titulo-por-que-bitacora">¿Por qué llevar una bitácora?</h2>
+          <ul class="lista-reglas">
+            <li><strong>Fija lo que aprendes:</strong> explicar un concepto con tus propias palabras revela de inmediato qué entendiste bien y qué te falta repasar.</li>
+            <li><strong>Construye tu biblioteca personal de soluciones:</strong> cuando en 10.º grado te salga el mismo error en Git, CSS o JavaScript, lo resuelves en 30 segundos mirando tu bitácora.</li>
+            <li><strong>Registra tu criterio frente a la IA:</strong> anotar qué preguntaste y si la respuesta era correcta te entrena para programar con criterio propio.</li>
+            <li><strong>Es evidencia real:</strong> demuestra tu proceso semana a semana, no solo el archivo final.</li>
+          </ul>
+        </section>
+
+        <section class="tarjeta" style="margin-bottom: 1.4rem;" aria-labelledby="titulo-crear-repo-bitacora">
+          <h2 id="titulo-crear-repo-bitacora">Cómo crear tu repositorio <code>mi-bitacora</code></h2>
+          <ol class="lista-reglas">
+            <li>Entra a tu cuenta de GitHub y crea un repositorio nuevo llamado exactamente <code>mi-bitacora</code> (público, marcando la casilla <em>Add a README file</em>).</li>
+            <li>Clónalo en tu carpeta de vacaciones desde la terminal de VS Code: <code>git clone [URL-de-tu-repo]</code>.</li>
+            <li>Cada semana, crea un archivo nuevo usando la plantilla semanal: <code>semana-0.md</code>, <code>semana-1.md</code>, <code>semana-2.md</code>, etc.</li>
+            <li>Al terminar tu entrada, guarda el avance con <code>git add .</code>, <code>git commit -m "agrega bitacora semana 0"</code> y <code>git push</code>.</li>
+          </ol>
+        </section>
+
+        <section class="tarjeta" style="margin-bottom: 1.4rem;" aria-labelledby="titulo-github-template">
+          <h2 id="titulo-github-template">Cómo poner <code>pull_request_template.md</code> en <code>.github/</code> de cada repo</h2>
+          <p>
+            Si guardas la plantilla de Pull Request dentro de una carpeta oculta llamada <code>.github</code> en la raíz de
+            cada repositorio de tus proyectos, <strong>GitHub rellenará automáticamente la descripción</strong> cada vez que abras un Pull Request.
+          </p>
+          <ol class="lista-reglas" style="margin-bottom: 1rem;">
+            <li>Descarga <a class="enlace-accion" href="plantillas/pull_request_template.md" download>pull_request_template.md</a>.</li>
+            <li>En la raíz del repositorio de tu proyecto (en VS Code), crea una carpeta llamada <code>.github</code> (con el punto al inicio).</li>
+            <li>Copia dentro el archivo respetando exactamente el nombre: <code>.github/pull_request_template.md</code>.</li>
+            <li>Haz commit y push de ese archivo a <code>main</code>. Desde ese momento, cada PR nuevo abrirá ya con la plantilla lista.</li>
+          </ol>
+          <div class="bloque-codigo" style="margin-bottom: 0;">
+            <div class="bloque-codigo-titulo">Estructura esperada en cada repositorio de proyecto</div>
+            <pre><code>mi-proyecto/
+├── .github/
+│   └── pull_request_template.md   ← GitHub la detecta automáticamente
+├── index.html
+├── css/
+└── README.md</code></pre>
+          </div>
+        </section>
+
+        <section class="tarjeta" style="margin-bottom: 1.5rem;" aria-labelledby="titulo-plantilla-copiar">
+          <h2 id="titulo-plantilla-copiar">Plantilla semanal lista para copiar</h2>
+          <p>Usa esta estructura para crear <code>semana-0.md</code>, <code>semana-1.md</code>, etc. dentro de <code>mi-bitacora</code>.</p>
+
+          <div class="grupo-acciones" style="margin-bottom: 0.75rem;">
+            <button type="button" class="boton boton-primario" id="boton-copiar-bitacora">
+              Copiar plantilla semanal
+            </button>
+            <a class="boton boton-secundario" href="plantillas/bitacora-semana.md" download>
+              Descargar bitacora-semana.md
+            </a>
+          </div>
+          <div id="estado-copiado-bitacora" class="estado-guardado" aria-live="polite"></div>
+
+          <div class="bloque-codigo">
+            <div class="bloque-codigo-titulo">plantillas/bitacora-semana.md</div>
+            <pre><code>${escaparHtml(PLANTILLA_BITACORA_TEXTO)}</code></pre>
+          </div>
+        </section>
+
+        <section aria-labelledby="titulo-otras-plantillas">
+          <h2 id="titulo-otras-plantillas">Plantillas descargables (<code>/plantillas/</code>)</h2>
+          <div class="cuadricula-plantillas">
+            <article class="tarjeta">
+              <h3><code>pull_request_template.md</code></h3>
+              <p>Qué hice, cómo probarlo, capturas, autoevaluación y dudas para el mentor. Guárdala en <code>.github/</code>.</p>
+              <a class="boton boton-secundario" href="plantillas/pull_request_template.md" download>Descargar plantilla de PR</a>
+            </article>
+            <article class="tarjeta">
+              <h3><code>bitacora-semana.md</code></h3>
+              <p>Objetivos, qué aprendí, qué me costó, prompts usados con la IA (y si acertó) y horas dedicadas.</p>
+              <a class="boton boton-secundario" href="plantillas/bitacora-semana.md" download>Descargar plantilla semanal</a>
+            </article>
+            <article class="tarjeta">
+              <h3><code>README-proyecto.md</code></h3>
+              <p>Modelo de README para cada proyecto de vacaciones: descripción, demo, tecnologías y qué aprendí.</p>
+              <a class="boton boton-secundario" href="plantillas/README-proyecto.md" download>Descargar README base</a>
+            </article>
           </div>
         </section>
       </section>
     `;
 
-    conectarEventosProgreso();
-  }
+    const botonCopiar = document.getElementById("boton-copiar-bitacora");
+    const estadoCopiado = document.getElementById("estado-copiado-bitacora");
 
-  function conectarEventosProgreso() {
-    const botonPedir = document.getElementById("boton-pedir-reinicio");
-    const cajaConfirmar = document.getElementById("caja-confirmar-reinicio");
-    const botonConfirmar = document.getElementById("boton-confirmar-reinicio");
-    const botonCancelar = document.getElementById("boton-cancelar-reinicio");
-
-    if (botonPedir && cajaConfirmar) {
-      botonPedir.addEventListener("click", function () {
-        cajaConfirmar.hidden = false;
-        botonCancelar.focus();
-      });
-    }
-
-    if (botonCancelar && cajaConfirmar && botonPedir) {
-      botonCancelar.addEventListener("click", function () {
-        cajaConfirmar.hidden = true;
-        botonPedir.focus();
-      });
-    }
-
-    if (botonConfirmar) {
-      botonConfirmar.addEventListener("click", function () {
-        progreso = ALMACENAMIENTO.reiniciarProgreso();
-        faseActivaPorModulo = {};
-        actualizarBarraCabecera();
-        dibujarVistaProgreso();
-        anunciar("Tu progreso guardado fue reiniciado.");
+    if (botonCopiar) {
+      botonCopiar.addEventListener("click", function () {
+        copiarAlPortapapeles(
+          PLANTILLA_BITACORA_TEXTO,
+          function () {
+            if (estadoCopiado) {
+              estadoCopiado.textContent = "Plantilla copiada. Pégala en semana-X.md dentro de tu repo mi-bitacora.";
+            }
+            anunciar("Plantilla semanal de bitácora copiada al portapapeles.");
+          },
+          function () {
+            if (estadoCopiado) {
+              estadoCopiado.textContent = "No se pudo copiar automáticamente; puedes seleccionarla del bloque o descargar el archivo.";
+            }
+          }
+        );
       });
     }
   }
 
   // ===========================================================================
-  // Arranque de la aplicación
+  // Arranque según la página abierta
   // ===========================================================================
 
-  function iniciarAplicacion() {
+  function iniciar() {
+    iniciarSelectorTema();
+
     if (!RUTA || !Array.isArray(RUTA.modulos)) {
-      contenedorPrincipal.innerHTML =
-        "<section class='tarjeta'><h1>No se pudo cargar la ruta</h1><p>Verifica que el archivo <code>data/ruta.js</code> esté en su carpeta.</p></section>";
+      if (contenedorPrincipal) {
+        contenedorPrincipal.innerHTML =
+          "<section class='tarjeta'><h1>No se cargó data/ruta.js</h1><p>Verifica que el archivo exista en la carpeta <code>data/</code>.</p></section>";
+      }
       return;
     }
 
-    if (!ALMACENAMIENTO.estaDisponible() && avisoAlmacenamiento) {
-      avisoAlmacenamiento.hidden = false;
+    if (!PROGRESO.estaDisponible()) {
+      PROGRESO.mostrarAvisoSinStorageUnaVez();
     }
 
-    window.addEventListener("hashchange", function () {
-      renderizarRutaActual(true);
-    });
+    actualizarCabeceraProgreso();
 
-    renderizarRutaActual(false);
+    const pagina = contenedorPrincipal ? contenedorPrincipal.getAttribute("data-pagina") : "";
+
+    function pintarPaginaActual() {
+      if (pagina === "inicio") {
+        pintarPortada();
+      } else if (pagina === "competencias") {
+        pintarCompetencias();
+      } else if (pagina === "bitacora") {
+        pintarBitacora();
+      }
+      // mentor.html delega a js/mentor.js y modulo.html a js/render-modulo.js.
+    }
+
+    pintarPaginaActual();
+
+    // Al cambiar la sesión o cargarse el rol desde Supabase, refrescamos las vistas dependientes de rol.
+    if (window.SESION && typeof window.SESION.suscribirse === "function") {
+      window.SESION.suscribirse(function (estado) {
+        if (pagina === "inicio") {
+          if (estado && estado.sesion && !estado.cargando) {
+            cargarEntregasUsuario().then(function () {
+              pintarPaginaActual();
+            });
+          } else {
+            entregasUsuarioMapa = {};
+            pintarPaginaActual();
+          }
+        }
+      });
+    }
+
+    // Al hidratar datos desde Supabase, actualizamos el progreso en memoria y redibujamos.
+    if (PROGRESO && typeof PROGRESO.suscribirseSincronizacion === "function") {
+      PROGRESO.suscribirseSincronizacion(function (nuevosDatos) {
+        datosProgreso = nuevosDatos;
+        actualizarCabeceraProgreso();
+        if (pagina === "inicio" || pagina === "competencias") {
+          pintarPaginaActual();
+        }
+      });
+    }
+    // Si pagina === "modulo", js/render-modulo.js toma el relevo al cargar.
   }
 
-  iniciarAplicacion();
+  window.APP = {
+    CICLO_FASES: CICLO_FASES,
+    NIVELES_RUBRICA: NIVELES_RUBRICA,
+    ESTADOS_ENTREGA: ESTADOS_ENTREGA,
+    obtenerEstadoEntregaInfo: obtenerEstadoEntregaInfo,
+    cargarEntregasUsuario: cargarEntregasUsuario,
+    guardarEntregaModulo: guardarEntregaModulo,
+    cargarEvaluacionesMentorModulo: cargarEvaluacionesMentorModulo,
+    escaparHtml: escaparHtml,
+    formatearTextoSeguro: formatearTextoSeguro,
+    esUrlWebValida: esUrlWebValida,
+    anunciar: anunciar,
+    obtenerNombreCompetencia: obtenerNombreCompetencia,
+    obtenerNombreNivel: obtenerNombreNivel,
+    actualizarCabeceraProgreso: actualizarCabeceraProgreso,
+    copiarAlPortapapeles: copiarAlPortapapeles,
+    obtenerEstadoProgreso: obtenerEstadoProgreso,
+    guardarEstadoProgreso: guardarEstadoProgreso
+  };
+
+  iniciar();
 })();

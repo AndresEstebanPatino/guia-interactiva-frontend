@@ -3,96 +3,116 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Guía web interactiva y estática para aprender Git, GitHub, HTML, CSS, JavaScript, IA como copiloto e introducción a React antes de 10.º grado.">
-  <title>Ruta Frontend de Vacaciones — Guía Interactiva</title>
+  <meta name="description" content="Guía web interactiva de 8 semanas para aprender Git, GitHub, HTML, CSS, JavaScript, IA como copiloto e introducción a React construyendo proyectos reales.">
+  <meta name="theme-color" content="#1f5e43" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:site_name" content="Ruta Frontend · De Git a React">
+  <meta property="og:title" content="Ruta Frontend — De Git a React en 8 semanas">
+  <meta property="og:description" content="Cuaderno de ruta interactivo con retos, proyectos en GitHub, entregas por Pull Request y evaluación por competencias.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+  <title>Ruta Frontend de Vacaciones — Inicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    // Aplica el tema guardado antes del primer pintado para evitar parpadeos al cambiar de página.
+    try {
+      var temaGuardado = localStorage.getItem("ruta_frontend_tema_v1");
+      if (temaGuardado === "claro" || temaGuardado === "oscuro") {
+        document.documentElement.setAttribute("data-tema", temaGuardado);
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
-  <!--
-    Enlace para personas que navegan con teclado o lector de pantalla:
-    permite saltar la barra superior e ir directo al contenido principal.
-  -->
   <a class="enlace-saltar" href="#contenido-principal">Saltar al contenido principal</a>
 
   <header class="cabecera-sitio">
     <div class="contenedor cabecera-contenido">
-      <a class="marca" href="#inicio" aria-label="Ir al inicio de Ruta Frontend de Vacaciones">
-        <span class="marca-icono" aria-hidden="true">&lt;/&gt;</span>
+      <a class="marca" href="index.html" aria-label="Ir al inicio de Ruta Frontend de Vacaciones">
+        <span class="marca-icono" aria-hidden="true">🧭</span>
         <span class="marca-texto">
-          <strong id="titulo-cabecera">Ruta Frontend</strong>
-          <small>Guía práctica · 10.º grado</small>
+          <strong>Ruta Frontend</strong>
+          <small>Cuaderno de ruta · 10.º grado</small>
         </span>
       </a>
 
       <nav class="nav-principal" aria-label="Navegación principal">
         <ul class="nav-lista">
-          <li><a class="nav-enlace" href="#inicio" data-nav="inicio">Ruta</a></li>
-          <li><a class="nav-enlace" href="#flujo-pr" data-nav="flujo-pr">Entregas PR</a></li>
-          <li><a class="nav-enlace" href="#progreso" data-nav="progreso">Mi progreso</a></li>
+          <li><a class="nav-enlace" href="index.html" aria-current="page">Inicio</a></li>
+          <li><a class="nav-enlace" href="competencias.html">Competencias</a></li>
+          <li><a class="nav-enlace" href="bitacora.html">Bitácora</a></li>
+          <li><a class="nav-enlace" href="mentor.html">Mentor</a></li>
         </ul>
       </nav>
 
-      <div class="progreso-cabecera" aria-label="Avance general en la ruta">
-        <span id="resumen-avance-cabecera" class="progreso-cabecera-texto">0% completado</span>
-        <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
-          <div id="barra-avance-cabecera" class="barra-progreso-relleno" style="width: 0%;"></div>
+      <div class="cabecera-utilidades">
+        <div class="progreso-cabecera" aria-label="Progreso global en la ruta">
+          <span id="resumen-avance-cabecera" class="progreso-cabecera-texto">0% completado</span>
+          <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
+            <div id="barra-avance-cabecera" class="barra-progreso-relleno" style="width: 0%;"></div>
+          </div>
+          <span id="indicador-sincronizacion" class="indicador-sync sync-local" aria-live="polite">💾 Guardado en este navegador</span>
         </div>
+        <div id="contenedor-sesion" class="cabecera-sesion"></div>
+        <button type="button" id="boton-tema" class="boton-tema" aria-label="Cambiar entre modo claro y oscuro">
+          <span aria-hidden="true">🌙</span><span>Oscuro</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!--
-    Aviso silencioso que solo aparece si el navegador bloquea localStorage
-    (por ejemplo, en ciertos modos privados muy estrictos).
-  -->
-  <div id="aviso-almacenamiento" class="aviso-sistema" role="status" hidden>
+  <div id="aviso-file-protocolo" class="aviso-sistema" role="status" hidden>
     <div class="contenedor">
-      <p>
-        Tu navegador no permitió guardar en <code>localStorage</code>. Puedes usar toda la guía sin problema,
-        pero el progreso no se conservará si cierras esta pestaña.
-      </p>
+      <p>Para iniciar sesión abre la guía con Live Server o desde GitHub Pages</p>
     </div>
   </div>
 
-  <!--
-    tabindex="-1" permite mover el foco aquí por código cuando cambiamos de vista
-    sin agregar el contenedor al orden normal de la tecla Tab.
-  -->
-  <main id="contenido-principal" class="contenedor contenido-principal" tabindex="-1">
+  <div id="aviso-sesion" class="aviso-sistema aviso-error-sesion" role="alert" hidden>
+    <div class="contenedor">
+      <p></p>
+    </div>
+  </div>
+
+  <div id="aviso-almacenamiento" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>Tu progreso no se podrá guardar en este navegador.</p>
+    </div>
+  </div>
+
+  <main id="contenido-principal" class="contenedor contenido-principal" tabindex="-1" data-pagina="inicio">
     <noscript>
-      <section class="tarjeta aviso-noscript">
-        <h1>Activa JavaScript para usar la guía interactiva</h1>
-        <p>
-          Esta guía funciona 100% en tu navegador sin servidores ni cuentas, pero necesita JavaScript
-          para mostrar los módulos, guardar tu avance y calcular tu rúbrica.
-        </p>
+      <section class="tarjeta">
+        <h1>Activa JavaScript para usar la guía</h1>
+        <p>Esta guía es 100% estática y sin servidor, pero necesita JavaScript para pintar los módulos desde <code>data/ruta.js</code> y guardar tu avance.</p>
       </section>
     </noscript>
   </main>
 
-  <!-- Región invisible para anunciar cambios importantes a lectores de pantalla -->
   <div id="anuncio-accesible" class="solo-lectores" aria-live="polite" aria-atomic="true"></div>
 
   <footer class="pie-sitio">
     <div class="contenedor pie-contenido">
       <p>
-        <strong>Hecha con HTML, CSS y JavaScript vanilla.</strong>
-        Abre los archivos de esta carpeta en tu editor: este mismo código es un ejemplo real que puedes leer y mejorar.
+        <strong>Guía 100% estática en HTML, CSS y JavaScript vanilla.</strong>
+        Lee este código en tu editor: también hace parte de tu aprendizaje.
       </p>
       <p class="pie-nota">
-        Entrega cada proyecto como Pull Request a tu mentor en GitHub.
+        Ciclo de cada módulo: Reto → Explora → Practica → Construye → Reflexiona → Evalúa.
       </p>
     </div>
   </footer>
 
-  <!--
-    ¿Por qué usamos etiquetas <script> normales y no type="module"?
-    Para que puedas abrir index.html directamente con doble clic (file://)
-    sin necesitar un servidor local ni herramientas de compilación.
-    El orden importa: primero los datos, luego el almacenamiento y por último la app.
-  -->
+  <!-- Orden de carga: Supabase CDN -> config -> sesion -> datos y lógica de la guía -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/sesion.js"></script>
+  <script src="js/acceso.js"></script>
   <script src="data/ruta.js"></script>
-  <script src="js/almacenamiento.js"></script>
+  <script src="js/progreso.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
