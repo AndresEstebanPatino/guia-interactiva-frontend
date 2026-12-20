@@ -48,6 +48,7 @@
   let operacionesEnCurso = 0;
   let oyentesSincronizacion = [];
   let escuchasInicializadas = false;
+  let ultimoUsuarioSincronizado = null;
 
   // ===========================================================================
   // Estructuras base y helpers de fecha/disponibilidad
@@ -177,11 +178,11 @@
   // Indicador visual de sincronización en la cabecera
   // ===========================================================================
 
-  function puedeSincronizarConNube() {
+  function puedeSincronizarConNube(estadoOpcional) {
     if (!window.SESION || typeof window.SESION.obtenerEstado !== "function") {
       return false;
     }
-    const estado = window.SESION.obtenerEstado();
+    const estado = estadoOpcional || window.SESION.obtenerEstado();
     if (!estado || !estado.sesion || !estado.perfil) {
       return false;
     }
@@ -215,7 +216,11 @@
     } else if (estadoClave === "guardando" || operacionesEnCurso > 0) {
       texto = TEXTOS_SYNC.guardando;
       claseEstado = "sync-guardando";
-    } else if (estadoClave === "offline" || Object.keys(cargarCola()).length > 0) {
+    } else if (
+      estadoClave === "offline" ||
+      (typeof navigator !== "undefined" && navigator.onLine === false) ||
+      Object.keys(cargarCola()).length > 0
+    ) {
       texto = TEXTOS_SYNC.offline;
       claseEstado = "sync-offline";
     } else {
@@ -906,6 +911,23 @@
     });
   }
 
+  function reaccionarACambioDeSesion(estado) {
+    if (!estado || estado.cargando) {
+      return;
+    }
+    if (puedeSincronizarConNube(estado)) {
+      const uid = estado.sesion && estado.sesion.user ? estado.sesion.user.id : null;
+      actualizarIndicadorSync("guardado");
+      if (uid && ultimoUsuarioSincronizado !== uid) {
+        ultimoUsuarioSincronizado = uid;
+        sincronizarConNube(cargar());
+      }
+    } else {
+      ultimoUsuarioSincronizado = null;
+      actualizarIndicadorSync("local");
+    }
+  }
+
   function iniciarEscuchasSync() {
     if (escuchasInicializadas) {
       return;
@@ -921,22 +943,18 @@
           actualizarIndicadorSync("offline");
         }
       });
-    }
-
-    if (window.SESION && typeof window.SESION.suscribirse === "function") {
-      window.SESION.suscribirse(function (estado) {
-        if (!estado || estado.cargando) {
-          return;
-        }
-        if (puedeSincronizarConNube()) {
-          sincronizarConNube(cargar());
-        } else {
-          actualizarIndicadorSync("local");
-        }
+      window.addEventListener("sesion:cambio", function (evento) {
+        reaccionarACambioDeSesion(evento && evento.detail ? evento.detail : null);
       });
     }
 
-    actualizarIndicadorSync();
+    if (window.SESION && typeof window.SESION.suscribirse === "function") {
+      window.SESION.suscribirse(reaccionarACambioDeSesion);
+      // Si la sesión ya había resuelto antes de cargar progreso.js, sincronizamos de inmediato.
+      reaccionarACambioDeSesion(window.SESION.obtenerEstado());
+    } else {
+      actualizarIndicadorSync();
+    }
   }
 
   // ===========================================================================

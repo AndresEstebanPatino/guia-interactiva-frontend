@@ -345,12 +345,12 @@
 
   function obtenerInfoRol(rol) {
     if (rol === "mentor") {
-      return { texto: "Mentor", clase: "etiqueta-acento" };
+      return { texto: "Mentor", clase: "rol-mentor" };
     }
     if (rol === "estudiante") {
-      return { texto: "Estudiante", clase: "etiqueta-primaria" };
+      return { texto: "Estudiante", clase: "rol-estudiante" };
     }
-    return { texto: "Pendiente de aprobación", clase: "etiqueta-pendiente" };
+    return { texto: "Pendiente de aprobación", clase: "rol-pendiente" };
   }
 
   function obtenerInicial(perfil) {
@@ -385,10 +385,8 @@
       contenedor.innerHTML = `
         <div class="sesion-usuario">
           <span class="sesion-avatar-marco">${avatarHtml}</span>
-          <span class="sesion-datos">
-            <span class="sesion-handle">@${escaparTexto(perfil.usuario_github)}</span>
-            <span class="etiqueta ${infoRol.clase} sesion-rol-etiqueta">${escaparTexto(infoRol.texto)}</span>
-          </span>
+          <span class="sesion-handle">@${escaparTexto(perfil.usuario_github)}</span>
+          <span class="sesion-rol-etiqueta ${infoRol.clase}">${escaparTexto(infoRol.texto)}</span>
           <button type="button" class="boton-salir" id="boton-salir-sesion">Salir</button>
         </div>
       `;
@@ -411,6 +409,11 @@
           salir();
         });
       }
+
+      // Mantenemos el indicador de guardado sincronizado con el estado real de la sesión.
+      if (window.PROGRESO && typeof window.PROGRESO.actualizarIndicadorSync === "function") {
+        window.PROGRESO.actualizarIndicadorSync();
+      }
       return;
     }
 
@@ -426,6 +429,10 @@
       botonEntrar.addEventListener("click", function () {
         entrarConGitHub();
       });
+    }
+
+    if (window.PROGRESO && typeof window.PROGRESO.actualizarIndicadorSync === "function") {
+      window.PROGRESO.actualizarIndicadorSync();
     }
   }
 

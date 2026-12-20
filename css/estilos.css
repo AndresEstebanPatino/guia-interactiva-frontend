@@ -37,6 +37,12 @@
   --color-pendiente-borde: #b45309;
   --color-pendiente-texto: #78350f;
 
+  /* Botón de GitHub (modo claro: #24292f con texto blanco, contraste 14.6:1) */
+  --color-github-fondo: #24292f;
+  --color-github-texto: #ffffff;
+  --color-github-borde: #24292f;
+  --color-github-hover: #32383f;
+
   /* Alertas / prohibiciones */
   --color-peligro: #b42318;
   --color-peligro-texto: #912018;
@@ -128,6 +134,12 @@
   --color-pendiente-borde: #d99738;
   --color-pendiente-texto: #f8d288;
 
+  /* Botón de GitHub en modo oscuro (contraste 11.4:1) */
+  --color-github-fondo: #2d333b;
+  --color-github-texto: #f5f0e6;
+  --color-github-borde: #768390;
+  --color-github-hover: #3b434d;
+
   --color-peligro: #e05246;
   --color-peligro-texto: #fca5a5;
   --color-peligro-suave: #331717;
@@ -203,6 +215,11 @@
     --color-pendiente-fondo: #322611;
     --color-pendiente-borde: #d99738;
     --color-pendiente-texto: #f8d288;
+
+    --color-github-fondo: #2d333b;
+    --color-github-texto: #f5f0e6;
+    --color-github-borde: #768390;
+    --color-github-hover: #3b434d;
 
     --color-peligro: #e05246;
     --color-peligro-texto: #fca5a5;
@@ -473,10 +490,14 @@ img {
   gap: 0.4rem 0.55rem;
   flex: 1 1 170px;
   min-width: 0;
+  min-height: 40px;
 }
 
 .indicador-sync {
-  font-size: 0.76rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--color-texto-secundario);
   white-space: nowrap;
@@ -494,40 +515,54 @@ img {
 .cabecera-sesion {
   display: flex;
   align-items: center;
+  min-height: 40px;
+  max-width: 100%;
 }
 
 .boton-github {
+  appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  padding: 0.42rem 0.85rem;
-  min-height: 40px;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-texto);
-  background-color: var(--color-texto);
-  color: var(--color-superficie);
-  font-family: inherit;
-  font-size: 0.85rem;
+  gap: 0.5rem;
+  height: 40px;
+  padding: 0 0.95rem;
+  border-radius: var(--radio-pequeno);
+  border: 1.5px solid var(--color-github-borde);
+  background-color: var(--color-github-fondo);
+  color: var(--color-github-texto);
+  font: inherit;
+  font-size: 0.86rem;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .boton-github:hover {
-  opacity: 0.9;
+  background-color: var(--color-github-hover);
+}
+
+.boton-github:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
 }
 
 .icono-github {
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
+  display: block;
 }
 
 .sesion-usuario {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  min-height: 40px;
+  max-width: 100%;
 }
 
 .sesion-avatar-marco {
@@ -540,64 +575,97 @@ img {
 .sesion-avatar {
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: 50%;
   object-fit: cover;
-  border: 1.5px solid var(--color-borde-control);
+  border: 2px solid var(--color-primario);
   display: block;
 }
 
 .sesion-avatar-inicial {
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: 50%;
   background-color: var(--color-primario);
   color: var(--color-texto-sobre-primario);
   font-weight: 800;
   font-size: 0.9rem;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid var(--color-primario-oscuro);
-}
-
-.sesion-datos {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
+  border: 2px solid var(--color-primario);
+  flex-shrink: 0;
 }
 
 .sesion-handle {
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--color-texto);
+  white-space: nowrap;
 }
 
+/* Píldora de rol: misma forma en los 3 roles, texto siempre visible */
 .sesion-rol-etiqueta {
-  font-size: 0.74rem;
-  padding: 0.14rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
+.rol-pendiente {
+  background-color: var(--color-pendiente-fondo);
+  border: 1px solid var(--color-pendiente-borde);
+  color: var(--color-pendiente-texto);
+}
+
+.rol-estudiante {
+  background-color: var(--color-primario-suave);
+  border: 1px solid var(--color-primario);
+  color: var(--color-primario-texto);
+}
+
+.rol-mentor {
+  background-color: var(--color-acento-suave);
+  border: 1px solid var(--color-acento);
+  color: var(--color-acento-texto);
+}
+
+/* Botón Salir: mismo alto y border-radius que el botón de tema, sin estilo por defecto */
 .boton-salir {
+  appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.35rem 0.7rem;
-  min-height: 36px;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-borde-control);
-  background-color: var(--color-superficie);
+  height: 40px;
+  padding: 0 0.85rem;
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--color-borde-control);
+  background-color: transparent;
   color: var(--color-texto);
-  font-family: inherit;
-  font-size: 0.82rem;
+  font: inherit;
+  font-size: 0.85rem;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .boton-salir:hover {
   border-color: var(--color-peligro);
   color: var(--color-peligro-texto);
   background-color: var(--color-peligro-suave);
+}
+
+.boton-salir:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
 }
 
 .aviso-error-sesion {
@@ -607,23 +675,49 @@ img {
 }
 
 .boton-tema {
+  appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.72rem;
-  min-height: 40px;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-borde-control);
+  height: 40px;
+  padding: 0 0.85rem;
+  border-radius: var(--radio-pequeno);
+  border: 1px solid var(--color-borde-control);
   background-color: var(--color-superficie-suave);
   color: var(--color-texto);
-  font-family: inherit;
-  font-size: 0.84rem;
+  font: inherit;
+  font-size: 0.85rem;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+/* En celular (360 px): ocultamos @usuario para evitar desbordamientos */
+@media (max-width: 639px) {
+  .sesion-handle {
+    display: none;
+  }
+
+  .sesion-usuario {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .sesion-rol-etiqueta {
+    font-size: 0.74rem;
+    padding: 0.18rem 0.55rem;
+  }
+
+  .boton-salir,
+  .boton-tema {
+    padding: 0 0.65rem;
+    font-size: 0.82rem;
+  }
 }
 
 .boton-tema:hover {
@@ -649,7 +743,9 @@ img {
 }
 
 .barra-progreso-compacta {
-  flex: 1;
+  flex: 1 1 64px;
+  min-width: 64px;
+  max-width: 120px;
   height: 0.48rem;
 }
 
