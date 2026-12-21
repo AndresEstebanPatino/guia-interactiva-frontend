@@ -33,7 +33,7 @@
   const DEBOUNCE_MS = 800;
 
   const TEXTOS_SYNC = {
-    local: "💾 Guardado en este navegador",
+    local: "🔒 Inicia sesión para guardar",
     guardando: "⏳ Guardando…",
     guardado: "☁️ Guardado",
     offline: "⚠️ Sin conexión: se guardará al reconectar"
@@ -271,7 +271,26 @@
     }
   }
 
+  function puedeGuardarConPermiso(estadoOpcional) {
+    if (window.ACCESO && typeof window.ACCESO.puedeGuardarProgreso === "function") {
+      return window.ACCESO.puedeGuardarProgreso(estadoOpcional);
+    }
+    const estado =
+      estadoOpcional !== undefined
+        ? estadoOpcional
+        : window.SESION && typeof window.SESION.obtenerEstado === "function"
+          ? window.SESION.obtenerEstado()
+          : null;
+    if (!estado || !estado.sesion || !estado.perfil) {
+      return false;
+    }
+    return estado.perfil.rol === "estudiante" || estado.perfil.rol === "mentor";
+  }
+
   function guardar(datos) {
+    if (!puedeGuardarConPermiso()) {
+      return false;
+    }
     asegurarEstructuraFechas(datos);
     estadoEnMemoria = datos;
 
@@ -700,6 +719,11 @@
   // ===========================================================================
 
   function registrarCasilla(datos, moduloId, campo, subClave, marcada) {
+    if (!puedeGuardarConPermiso()) {
+      actualizarIndicadorSync("local");
+      return false;
+    }
+
     const mod = obtenerModulo(datos, moduloId);
     const valor = Boolean(marcada);
 
@@ -739,6 +763,11 @@
   }
 
   function registrarRespuesta(datos, moduloId, campo, subClave, texto) {
+    if (!puedeGuardarConPermiso()) {
+      actualizarIndicadorSync("local");
+      return false;
+    }
+
     const mod = obtenerModulo(datos, moduloId);
     const valorTexto = typeof texto === "string" ? texto : "";
 
@@ -787,6 +816,11 @@
   }
 
   function registrarAutoevaluacion(datos, moduloId, criterioIdx, nivel) {
+    if (!puedeGuardarConPermiso()) {
+      actualizarIndicadorSync("local");
+      return false;
+    }
+
     const mod = obtenerModulo(datos, moduloId);
     const indiceNum = Number(criterioIdx);
     mod.rubrica[String(indiceNum)] = nivel;

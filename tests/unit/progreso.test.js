@@ -4,7 +4,7 @@ const { crearEntorno } = require("../helpers/entorno");
 
 describe("js/progreso.js — cálculo de avance y sincronización con Supabase", () => {
   it("calcula el % por módulo y el % global correctamente", async () => {
-    const { window } = await crearEntorno({ rol: null });
+    const { window } = await crearEntorno({ rol: "estudiante" });
     const { PROGRESO, RUTA } = window;
     const datos = PROGRESO.cargar();
     const m0 = RUTA.modulos.find((m) => m.id === "m0");
@@ -262,20 +262,48 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
     assert.equal(window.PROGRESO.cargar().modulos.m1.practica["m1-p3"], true);
   });
 
-  it("con rol pendiente o sin sesión no llama a Supabase al guardar progreso", async () => {
+  it("con rol pendiente o sin sesión no escribe en localStorage ni llama a Supabase y conserva progreso previo", async () => {
+    const progresoPrevio = JSON.stringify({
+      version: 1,
+      modulos: {
+        m0: {
+          clasesVistas: { "m0-c01": true },
+          practica: {},
+          construye: {}
+        }
+      },
+      fechas: { casillas: { "clase:m0-c01": "2026-12-19T10:00:00.000Z" }, respuestas: {}, autoevaluaciones: {} }
+    });
+
     for (const rol of [null, "pendiente"]) {
-      const { window, supabaseFalso, esperarMicrotareas } = await crearEntorno({ rol });
+      const { window, localStorage, supabaseFalso, esperarMicrotareas } = await crearEntorno({
+        rol,
+        localStorageInicial: { "rutaFrontend.progreso.v1": progresoPrevio }
+      });
       const datos = window.PROGRESO.cargar();
       supabaseFalso.limpiarLlamadas();
 
-      window.PROGRESO.registrarCasilla(datos, "m0", "practica", "m0-p1", true);
-      window.PROGRESO.registrarAutoevaluacion(datos, "m0", 0, "logrado");
-      window.PROGRESO.registrarRespuesta(datos, "m0", "reflexiona", "0", "Nota local");
+      const r1 = window.PROGRESO.registrarCasilla(datos, "m0", "practica", "m0-p1", true);
+      const r2 = window.PROGRESO.registrarClaseVista(datos, "m0", "m0-c02", true);
+      const r3 = window.PROGRESO.registrarNotaClase(datos, "m0", "m0-c02", "Nota sin permiso");
+      const r4 = window.PROGRESO.registrarAutoevaluacion(datos, "m0", 0, "logrado");
+      const r5 = window.PROGRESO.registrarRespuesta(datos, "m0", "reflexiona", "0", "Reflexión sin permiso");
       await esperarMicrotareas(900);
 
-      const llamadasEscritura = supabaseFalso.llamadas.filter(
-        (c) => c.tabla !== "perfiles"
+      assert.equal(r1, false, "No debe guardar casilla sin permiso");
+      assert.equal(r2, false, "No debe guardar clase vista sin permiso");
+      assert.equal(r3, false, "No debe guardar nota de clase sin permiso");
+      assert.equal(r4, false, "No debe guardar autoevaluación sin permiso");
+      assert.equal(r5, false, "No debe guardar respuesta sin permiso");
+
+      // No se borró ni modificó el localStorage previo
+      assert.equal(
+        localStorage.getItem("rutaFrontend.progreso.v1"),
+        progresoPrevio,
+        "localStorage previo debe permanecer intacto (ni escrito ni borrado)"
       );
+
+      const llamadasEscritura = supabaseFalso.llamadas.filter((c) => c.tabla !== "perfiles");
       assert.equal(
         llamadasEscritura.length,
         0,
@@ -283,9 +311,23 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
       );
       assert.equal(
         window.document.getElementById("indicador-sincronizacion").textContent,
-        "💾 Guardado en este navegador"
+        "🔒 Inicia sesión para guardar"
       );
     }
+
+    // Al iniciar sesión después como estudiante, ese progreso previo sí se migra a Supabase
+    const entLogin = await crearEntorno({
+      rol: "estudiante",
+      localStorageInicial: { "rutaFrontend.progreso.v1": progresoPrevio }
+    });
+    const upsertMigrado = entLogin.supabaseFalso.llamadas.find(
+      (c) =>
+        c.tabla === "casillas" &&
+        c.operacion === "upsert" &&
+        Array.isArray(c.datos) &&
+        c.datos.some((d) => d.clave === "clase:m0-c01" && d.marcada === true)
+    );
+    assert.ok(upsertMigrado, "El progreso previo guardado en localStorage debe migrarse al entrar como estudiante");
   });
 
   it("sincroniza clases vistas (clase:{idClase}) en casillas y notas (nota:{idClase}) en respuestas", async () => {

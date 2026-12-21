@@ -47,6 +47,41 @@
     return rol === "estudiante" || rol === "mentor";
   }
 
+  /**
+   * Regla central de permisos de escritura:
+   * Solo los roles "estudiante" y "mentor" pueden marcar o guardar progreso.
+   * Sin sesión o con rol "pendiente" se permite leer m0, pero no escribir.
+   */
+  function puedeGuardarProgreso(estadoOpcional) {
+    if (estadoOpcional === null) {
+      return false;
+    }
+    const rol = obtenerRol(estadoOpcional);
+    return rol === "estudiante" || rol === "mentor";
+  }
+
+  function construirAvisoSoloLectura(estadoOpcional) {
+    if (puedeGuardarProgreso(estadoOpcional)) {
+      return "";
+    }
+    const rol = obtenerRol(estadoOpcional);
+    if (rol === "pendiente") {
+      return `
+        <div class="aviso-solo-lectura" role="status">
+          <span>⏳ Tu mentor tiene que aprobar tu cuenta</span>
+        </div>
+      `;
+    }
+    return `
+      <div class="aviso-solo-lectura" role="status">
+        <span>🔒 Entra con GitHub para guardar tu progreso</span>
+        <button type="button" class="boton-github" data-entrar-github="true">
+          Entrar con GitHub
+        </button>
+      </div>
+    `;
+  }
+
   function puedeVerModulo(moduloId, estadoOpcional) {
     if (moduloId === "m0") {
       return true;
@@ -269,9 +304,11 @@
   window.ACCESO = {
     obtenerRol: obtenerRol,
     tieneAccesoCompleto: tieneAccesoCompleto,
+    puedeGuardarProgreso: puedeGuardarProgreso,
     puedeVerModulo: puedeVerModulo,
     esMentor: esMentor,
     conectarAccionesAcceso: conectarAccionesAcceso,
+    construirAvisoSoloLectura: construirAvisoSoloLectura,
     construirPantallaPendiente: construirPantallaPendiente,
     construirPantallaModuloBloqueado: construirPantallaModuloBloqueado,
     construirBloqueDesbloqueoM0: construirBloqueDesbloqueoM0,

@@ -148,7 +148,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
   });
 
   it("calcula el % del módulo excluyendo las clases opcionales y usa la misma función en toda la guía", async () => {
-    const { window } = await crearEntorno({ rol: null });
+    const { window } = await crearEntorno({ rol: "estudiante" });
     const { PROGRESO, RUTA, RUTA_CLASES } = window;
     const datos = PROGRESO.cargar();
     const m0 = RUTA.modulos.find((m) => m.id === "m0");
@@ -194,7 +194,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
   });
 
   it("obtenerPrimeraClaseNoVista devuelve la primera clase sin ver o la primera si ya vio todas", async () => {
-    const { window } = await crearEntorno({ rol: null });
+    const { window } = await crearEntorno({ rol: "estudiante" });
     const { CLASES, PROGRESO, RUTA_CLASES } = window;
     const datos = PROGRESO.cargar();
 
@@ -227,24 +227,35 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     registrarAvanceVisualizacion(salto, 200, 500); // +2s vistos (total 4s = 4 %)
     assert.equal(debeAutoMarcarClase(salto, 500), false, "Saltar al final no debe auto-marcar");
 
-    // Caso 2: Ver progresivamente 82s de 100s (82 % >= 80 %) → SÍ auto-marca.
+    // Caso 2: Ver progresivamente 82s de 100s (82 % >= 80 %) con permiso → SÍ auto-marca.
+    const sesionEst = { sesion: { user: { id: "u1" } }, perfil: { rol: "estudiante" } };
     const completo = crearEstadoVisualizacion({ inicio: 100, fin: 200 });
     for (let t = 100; t <= 182; t += 2) {
       registrarAvanceVisualizacion(completo, t, 500);
     }
-    assert.equal(debeAutoMarcarClase(completo, 500), true, "Ver >= 80 % del tramo debe auto-marcar");
+    assert.equal(debeAutoMarcarClase(completo, 500, sesionEst), true, "Ver >= 80 % con permiso debe auto-marcar");
+    assert.equal(
+      debeAutoMarcarClase(completo, 500, { sesion: null, perfil: null }),
+      false,
+      "Sin sesión nunca debe auto-marcar aunque vea >= 80 %"
+    );
+    assert.equal(
+      debeAutoMarcarClase(completo, 500, { sesion: { user: { id: "u1" } }, perfil: { rol: "pendiente" } }),
+      false,
+      "Con rol pendiente nunca debe auto-marcar aunque vea >= 80 %"
+    );
 
     // Caso 3: Si fin es null, usa getDuration() del video (ej. 100s).
     const sinFin = crearEstadoVisualizacion({ inicio: 0, fin: null });
     for (let t = 0; t <= 80; t += 2) {
       registrarAvanceVisualizacion(sinFin, t, 100);
     }
-    assert.equal(debeAutoMarcarClase(sinFin, 100), true, "Con fin null debe calcular el 80 % sobre duracionVideo");
+    assert.equal(debeAutoMarcarClase(sinFin, 100, sesionEst), true, "Con fin null debe calcular el 80 % sobre duracionVideo");
 
     // Caso 4: Si el estudiante la desmarcó manualmente en esta visita, NO vuelve a marcarse sola.
     completo.desmarcadoManualmente = true;
     assert.equal(
-      debeAutoMarcarClase(completo, 500),
+      debeAutoMarcarClase(completo, 500, sesionEst),
       false,
       "Si el usuario desmarcó la clase manualmente, no debe volver a auto-marcarse"
     );
@@ -403,5 +414,52 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       htmlMentor.includes("Git guarda instantáneas del proyecto."),
       "Panel del mentor debe mostrar las notas por clase del estudiante"
     );
+  });
+
+  it("sin sesión o pendiente: m0 y sus videos son visibles, controles deshabilitados con aviso y barra lateral con role=progressbar", async () => {
+    // 1. Sin sesión viendo un video de m0
+    const entAnon = await crearEntorno({
+      rol: null,
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c02",
+      incluirRenderModulo: true
+    });
+    const htmlAnon = entAnon.document.getElementById("contenido-principal").innerHTML;
+
+    // Video visible
+    assert.ok(htmlAnon.includes("https://www.youtube-nocookie.com/embed/3GymExBkKjE"), "m0 video debe ser visible sin sesión");
+    // Controles de progreso deshabilitados con disabled + aria-disabled
+    assert.match(htmlAnon, /id="boton-marcar-clase"[^>]*disabled/);
+    assert.match(htmlAnon, /id="boton-marcar-clase"[^>]*aria-disabled="true"/);
+    assert.match(htmlAnon, /id="nota-clase-actual"[^>]*disabled/);
+    assert.match(htmlAnon, /id="nota-clase-actual"[^>]*aria-disabled="true"/);
+    // Aviso con texto exacto y botón de entrar
+    assert.ok(htmlAnon.includes("🔒 Entra con GitHub para guardar tu progreso"));
+    assert.ok(htmlAnon.includes('data-entrar-github="true"'));
+    // Barra lateral con role="progressbar" y aria-valuenow (sin barra-progreso-compacta)
+    assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*role="progressbar"/);
+    assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*aria-valuenow="0"/);
+
+    // 2. Sin sesión viendo sección práctica de m0 → checkboxes deshabilitados
+    const entPractica = await crearEntorno({
+      rol: null,
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c08",
+      incluirRenderModulo: true
+    });
+    const htmlPractica = entPractica.document.getElementById("contenido-principal").innerHTML;
+    assert.match(htmlPractica, /data-check-practica="m0-p1"[^>]*disabled/);
+    assert.match(htmlPractica, /data-check-practica="m0-p1"[^>]*aria-disabled="true"/);
+
+    // 3. Rol pendiente → aviso "⏳ Tu mentor tiene que aprobar tu cuenta" y controles deshabilitados
+    const entPend = await crearEntorno({
+      rol: "pendiente",
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c02",
+      incluirRenderModulo: true
+    });
+    const htmlPend = entPend.document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlPend.includes("⏳ Tu mentor tiene que aprobar tu cuenta"));
+    assert.match(htmlPend, /id="boton-marcar-clase"[^>]*disabled/);
   });
 });

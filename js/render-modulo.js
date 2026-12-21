@@ -212,10 +212,16 @@
     const barraProgresoMod = document.getElementById("sidebar-barra-" + modulo.id);
     if (barraProgresoMod) {
       barraProgresoMod.style.width = avance.porcentaje + "%";
+      if (barraProgresoMod.parentNode) {
+        barraProgresoMod.parentNode.setAttribute("aria-valuenow", String(avance.porcentaje));
+      }
     }
     const barraCabeceraMod = document.getElementById("modulo-barra-progreso-relleno");
     if (barraCabeceraMod) {
       barraCabeceraMod.style.width = avance.porcentaje + "%";
+      if (barraCabeceraMod.parentNode) {
+        barraCabeceraMod.parentNode.setAttribute("aria-valuenow", String(avance.porcentaje));
+      }
     }
     const textoCabeceraMod = document.getElementById("modulo-porcentaje-pill");
     if (textoCabeceraMod) {
@@ -227,6 +233,10 @@
   }
 
   function conectarReproductorYouTube(modulo, clase) {
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    if (!ACCESO || !ACCESO.puedeGuardarProgreso(estadoSesion)) {
+      return;
+    }
     if (!clase || clase.tipo !== "video" || !clase.video || clase.opcional) {
       return;
     }
@@ -383,8 +393,9 @@
   // Renderizadores reutilizables de secciones del módulo (reto, practica, etc.)
   // ===========================================================================
 
-  function construirSeccionReto(modulo, estado, completa) {
+  function construirSeccionReto(modulo, estado, completa, puedeGuardar) {
     const info = obtenerInfoFase("reto");
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
     return `
       <section id="sec-reto" class="panel-fase" data-fase-tema="reto" aria-labelledby="titulo-sec-reto">
         <div class="fase-encabezado">
@@ -422,6 +433,7 @@
             id="nota-reto"
             class="campo-area"
             data-campo-reto="true"
+            ${attrsBloqueo}
             placeholder="Escribe aquí cómo lo abordarías con lo que sabes hoy..."
           >${APP.escaparHtml(estado.notaReto)}</textarea>
           <div class="estado-guardado" id="guardado-reto" aria-live="polite"></div>
@@ -429,7 +441,7 @@
 
         <div class="item-checklist${estado.retoListo ? " item-checklist-marcado" : ""}">
           <label class="etiqueta-checkbox">
-            <input type="checkbox" data-check-reto="true" ${estado.retoListo ? "checked" : ""}>
+            <input type="checkbox" data-check-reto="true" ${estado.retoListo ? "checked" : ""} ${attrsBloqueo}>
             <span class="texto-checklist">
               <strong>Ya intenté el reto antes de pasar a los videos</strong>
               <p>Marca esta casilla para registrar tu avance en la fase Reto.</p>
@@ -564,8 +576,9 @@
     `;
   }
 
-  function construirSeccionPractica(modulo, estado, completa) {
+  function construirSeccionPractica(modulo, estado, completa, puedeGuardar) {
     const info = obtenerInfoFase("practica");
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
     const ejerciciosOrdenados = (modulo.practica || [])
       .slice()
       .sort(function (a, b) {
@@ -578,7 +591,7 @@
         return `
           <li class="item-checklist item-ejercicio${hecho ? " item-checklist-marcado" : ""}">
             <label class="etiqueta-checkbox">
-              <input type="checkbox" data-check-practica="${APP.escaparHtml(ej.id)}" ${hecho ? "checked" : ""}>
+              <input type="checkbox" data-check-practica="${APP.escaparHtml(ej.id)}" ${hecho ? "checked" : ""} ${attrsBloqueo}>
               <span class="texto-checklist">
                 <span class="texto-checklist-cabecera">
                   <strong>${idx + 1}. ${APP.formatearTextoSeguro(ej.titulo)}</strong>
@@ -724,9 +737,10 @@
     `;
   }
 
-  function construirSeccionConstruye(modulo, estado, completa) {
+  function construirSeccionConstruye(modulo, estado, completa, puedeGuardar) {
     const info = obtenerInfoFase("construye");
     const proyecto = modulo.construye;
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
 
     const requisitosHtml = (proyecto.requisitos || [])
       .map(function (req, indice) {
@@ -735,7 +749,7 @@
         return `
           <li class="item-checklist${marcado ? " item-checklist-marcado" : ""}">
             <label class="etiqueta-checkbox">
-              <input type="checkbox" data-check-construye="${clave}" ${marcado ? "checked" : ""}>
+              <input type="checkbox" data-check-construye="${clave}" ${marcado ? "checked" : ""} ${attrsBloqueo}>
               <span class="texto-checklist">
                 <p>${APP.formatearTextoSeguro(req)}</p>
               </span>
@@ -757,7 +771,7 @@
                 return `
                   <li class="item-checklist${marcado ? " item-checklist-marcado" : ""}">
                     <label class="etiqueta-checkbox">
-                      <input type="checkbox" data-check-extra="${clave}" ${marcado ? "checked" : ""}>
+                      <input type="checkbox" data-check-extra="${clave}" ${marcado ? "checked" : ""} ${attrsBloqueo}>
                       <span class="texto-checklist">
                         <p>${APP.formatearTextoSeguro(extra)}</p>
                       </span>
@@ -841,8 +855,9 @@
     `;
   }
 
-  function construirSeccionReflexiona(modulo, estado, completa) {
+  function construirSeccionReflexiona(modulo, estado, completa, puedeGuardar) {
     const info = obtenerInfoFase("reflexiona");
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
     const preguntasHtml = (modulo.reflexiona || [])
       .map(function (pregunta, indice) {
         const clave = String(indice);
@@ -856,6 +871,7 @@
               id="reflexion-${clave}"
               class="campo-area"
               data-campo-reflexion="${clave}"
+              ${attrsBloqueo}
               placeholder="Escribe un borrador aquí o cópialo a tu archivo de bitácora..."
             >${APP.escaparHtml(valor)}</textarea>
             <div class="estado-guardado" id="guardado-reflexion-${clave}" aria-live="polite"></div>
@@ -894,8 +910,9 @@
     `;
   }
 
-  function construirSeccionEvalua(modulo, estado, completa) {
+  function construirSeccionEvalua(modulo, estado, completa, puedeGuardar) {
     const info = obtenerInfoFase("evalua");
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
 
     const filasTablaHtml = (modulo.rubrica || [])
       .map(function (criterio, indice) {
@@ -940,6 +957,7 @@
                     value="${nivel.clave}"
                     data-rubrica-criterio="${clave}"
                     ${activo ? "checked" : ""}
+                    ${attrsBloqueo}
                   >
                   <span class="celda-nivel-etiqueta">${APP.escaparHtml(nivel.nombre)}</span>
                   ${activo ? '<span class="celda-nivel-marca" aria-hidden="true">✓</span>' : ""}
@@ -1128,7 +1146,14 @@
                 <span id="sidebar-progreso-${APP.escaparHtml(mod.id)}" class="sidebar-progreso-texto">
                   ${progresoClases.vistas} de ${progresoClases.total} clases · ${avanceUnificado.porcentaje} %
                 </span>
-                <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
+                <div
+                  class="barra-progreso barra-progreso-sidebar"
+                  role="progressbar"
+                  aria-label="Progreso de Semana ${APP.escaparHtml(mod.semana)}"
+                  aria-valuenow="${avanceUnificado.porcentaje}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
                   <div id="sidebar-barra-${APP.escaparHtml(mod.id)}" class="barra-progreso-relleno" style="width: ${avanceUnificado.porcentaje}%;"></div>
                 </div>
               </div>
@@ -1175,6 +1200,9 @@
   // ===========================================================================
 
   function construirBarraAccionesClase(modulo, clase, datosProgreso, estadoSesion) {
+    const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
+    const avisoSoloLectura = ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
     const vista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
     const prev = CLASES.claseAnterior(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
     const next = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
@@ -1199,6 +1227,7 @@
         class="boton ${vista ? "boton-clase-vista" : "boton-primario"}"
         id="boton-marcar-clase"
         aria-pressed="${vista ? "true" : "false"}"
+        ${attrsBloqueo}
       >
         ${vista ? "Vista ✓" : "✓ Marcar como vista"}
       </button>
@@ -1226,10 +1255,14 @@
         ${botonMarcarHtml}
         ${botonSiguienteHtml}
       </div>
+      ${avisoSoloLectura}
     `;
   }
 
-  function construirPestanasClaseHtml(modulo, clase, estado) {
+  function construirPestanasClaseHtml(modulo, clase, estado, estadoSesion) {
+    const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
+    const avisoSoloLectura = ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
     const pestanas = CLASES.obtenerPestanasClase(clase);
     const idsValidos = pestanas.map(function (p) {
       return p.id;
@@ -1285,6 +1318,7 @@
 
     const panelNotasHtml = `
       <div role="tabpanel" id="panel-notas" aria-labelledby="tab-notas" class="pestana-panel" ${pestanaActiva === "notas" ? "" : "hidden"}>
+        ${avisoSoloLectura}
         <div class="campo-grupo" style="margin-bottom: 0;">
           <label class="campo-etiqueta" for="nota-clase-actual">Mis notas sobre "${APP.escaparHtml(clase.titulo)}"</label>
           <span class="campo-ayuda">Se guarda automáticamente en este navegador y en tu cuenta de Supabase (clave <code>nota:${APP.escaparHtml(clase.id)}</code>).</span>
@@ -1292,6 +1326,7 @@
             id="nota-clase-actual"
             class="campo-area"
             data-nota-clase="${APP.escaparHtml(clase.id)}"
+            ${attrsBloqueo}
             placeholder="Anota comandos, ideas clave o dudas para preguntarle a tu mentor..."
           >${APP.escaparHtml(notaValor)}</textarea>
           <div class="estado-guardado" id="guardado-nota-clase" aria-live="polite"></div>
@@ -1395,7 +1430,7 @@
           </header>
 
           ${barraAcciones}
-          ${construirPestanasClaseHtml(modulo, clase, estado)}
+          ${construirPestanasClaseHtml(modulo, clase, estado, estadoSesion)}
         </article>
       `;
     }
@@ -1431,30 +1466,32 @@
           </div>
 
           ${barraAcciones}
-          ${construirPestanasClaseHtml(modulo, clase, estado)}
+          ${construirPestanasClaseHtml(modulo, clase, estado, estadoSesion)}
         </article>
       `;
     }
 
     // 3. CLASE DE SECCIÓN EXISTENTE (reto, practica, construye, usoIA, reflexiona, evalua)
+    const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const avisoSoloLecturaSeccion = ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
     let seccionHtml = "";
     if (clase.seccion === "reto") {
       seccionHtml =
-        construirSeccionReto(modulo, estado, avance.estadoFases.reto) +
+        construirSeccionReto(modulo, estado, avance.estadoFases.reto, puedeGuardar) +
         (modulo.id === "m0" ? construirSeccionDescargas(modulo) : "");
     } else if (clase.seccion === "practica") {
-      seccionHtml = construirSeccionPractica(modulo, estado, avance.estadoFases.practica);
+      seccionHtml = construirSeccionPractica(modulo, estado, avance.estadoFases.practica, puedeGuardar);
     } else if (clase.seccion === "construye") {
       seccionHtml =
-        construirSeccionConstruye(modulo, estado, avance.estadoFases.construye) +
+        construirSeccionConstruye(modulo, estado, avance.estadoFases.construye, puedeGuardar) +
         bloqueDesbloqueoM0;
     } else if (clase.seccion === "usoIA") {
       seccionHtml = construirSeccionUsoIA(modulo);
     } else if (clase.seccion === "reflexiona") {
-      seccionHtml = construirSeccionReflexiona(modulo, estado, avance.estadoFases.reflexiona);
+      seccionHtml = construirSeccionReflexiona(modulo, estado, avance.estadoFases.reflexiona, puedeGuardar);
     } else if (clase.seccion === "evalua") {
       seccionHtml =
-        construirSeccionEvalua(modulo, estado, avance.estadoFases.evalua) +
+        construirSeccionEvalua(modulo, estado, avance.estadoFases.evalua, puedeGuardar) +
         bloqueDesbloqueoM0;
     }
 
@@ -1472,6 +1509,7 @@
           ${clase.descripcion ? `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">${APP.formatearTextoSeguro(clase.descripcion)}</p>` : ""}
         </header>
 
+        ${avisoSoloLecturaSeccion}
         ${seccionHtml}
         ${barraAcciones}
       </article>
@@ -1889,6 +1927,9 @@
     const botonMarcar = document.getElementById("boton-marcar-clase");
     if (botonMarcar) {
       botonMarcar.addEventListener("click", function () {
+        if (ACCESO && !ACCESO.puedeGuardarProgreso()) {
+          return;
+        }
         const actualmenteVista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
         const nuevoValor = !actualmenteVista;
 

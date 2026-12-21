@@ -1081,6 +1081,7 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     // Al cambiar la sesión o cargarse el rol desde Supabase, refrescamos las vistas dependientes de rol.
     if (window.SESION && typeof window.SESION.suscribirse === "function") {
       window.SESION.suscribirse(function (estado) {
+        actualizarCabeceraProgreso();
         if (pagina === "inicio") {
           if (estado && estado.sesion && !estado.cargando) {
             cargarEntregasUsuario().then(function () {

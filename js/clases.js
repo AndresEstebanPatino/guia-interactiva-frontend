@@ -361,7 +361,17 @@
     return estado;
   }
 
-  function debeAutoMarcarClase(estado, duracionVideo) {
+  function puedeGuardar(estadoSesionOpcional) {
+    if (window.ACCESO && typeof window.ACCESO.puedeGuardarProgreso === "function") {
+      return window.ACCESO.puedeGuardarProgreso(estadoSesionOpcional);
+    }
+    return false;
+  }
+
+  function debeAutoMarcarClase(estado, duracionVideo, estadoSesionOpcional) {
+    if (!puedeGuardar(estadoSesionOpcional)) {
+      return false;
+    }
     if (!estado || estado.desmarcadoManualmente || estado.autoMarcado) {
       return false;
     }
@@ -393,7 +403,7 @@
   }
 
   function guardarUltimaClaseVista(moduloId, claseId) {
-    if (!moduloId || !claseId) {
+    if (!puedeGuardar() || !moduloId || !claseId) {
       return false;
     }
     try {
