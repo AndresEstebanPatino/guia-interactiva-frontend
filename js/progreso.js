@@ -405,31 +405,31 @@
     const valor = Boolean(marcada);
     let m;
 
-    if ((m = /^clase:((m\d+)-c\d+)$/.exec(clave))) {
+    if ((m = /^clase:((m\d+[a-z]*)-c\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[2]).clasesVistas[m[1]] = valor;
       return;
     }
-    if ((m = /^(m\d+)-p\d+$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-p\d+$/.exec(clave))) {
       obtenerModulo(datos, m[1]).practica[clave] = valor;
       return;
     }
-    if ((m = /^(m\d+)-e(\d+)$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-e(\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[1]).exploraVistos[m[2]] = valor;
       return;
     }
-    if ((m = /^(m\d+)-r(\d+)$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-r(\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[1]).construye[m[2]] = valor;
       return;
     }
-    if ((m = /^(m\d+)-x(\d+)$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-x(\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[1]).extras[m[2]] = valor;
       return;
     }
-    if ((m = /^(m\d+)-reto$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-reto$/.exec(clave))) {
       obtenerModulo(datos, m[1]).retoListo = valor;
       return;
     }
-    if ((m = /^(m\d+)-explora$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-explora$/.exec(clave))) {
       obtenerModulo(datos, m[1]).exploraListo = valor;
     }
   }
@@ -447,15 +447,15 @@
   function aplicarClaveRespuestaEnLocal(datos, clave, texto) {
     const valor = typeof texto === "string" ? texto : "";
     let m;
-    if ((m = /^nota:((m\d+)-c\d+)$/.exec(clave))) {
+    if ((m = /^nota:((m\d+[a-z]*)-c\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[2]).notasClases[m[1]] = valor;
       return;
     }
-    if ((m = /^(m\d+)-nota-reto$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-nota-reto$/.exec(clave))) {
       obtenerModulo(datos, m[1]).notaReto = valor;
       return;
     }
-    if ((m = /^(m\d+)-ref-(\d+)$/.exec(clave))) {
+    if ((m = /^(m\d+[a-z]*)-ref-(\d+)$/.exec(clave))) {
       obtenerModulo(datos, m[1]).reflexiona[m[2]] = valor;
     }
   }

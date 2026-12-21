@@ -18,6 +18,7 @@
   const UMBRAL_VISUALIZACION_DEFECTO = 0.8;
   const TIPOS_CLASE_VALIDOS = [
     "bienvenida",
+    "articulo",
     "video",
     "seccion",
     "lectura",
@@ -254,6 +255,9 @@
     if (clase.tipo === "bienvenida") {
       return "👋";
     }
+    if (clase.tipo === "articulo") {
+      return "📘";
+    }
     if (clase.tipo === "video" || clase.tipo === "video-enlace") {
       return "▶";
     }
@@ -286,6 +290,7 @@
     }
     const mapa = {
       bienvenida: "Bienvenida",
+      articulo: "Lectura guiada",
       video: "Video",
       "video-enlace": "Video externo",
       lectura: "Lectura",

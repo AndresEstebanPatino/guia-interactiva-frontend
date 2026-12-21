@@ -100,14 +100,51 @@ window.RUTA_CLASES = {
             "id": "m0-c01",
             "tipo": "seccion",
             "seccion": "reto",
-            "titulo": "Reto inicial",
-            "descripcion": "Intenta resolverlo antes de ver los videos."
+            "titulo": "Reto inicial: espía a los programadores",
+            "descripcion": "Curiosea el GitHub de dos programadores antes de aprender nada."
         },
         {
             "id": "m0-c02",
+            "tipo": "articulo",
+            "titulo": "¿Qué es Git? (explicado sin código)",
+            "duracionMin": 6,
+            "descripcion": "La idea de Git con ejemplos de la vida diaria.",
+            "contenido": [
+                {
+                    "titulo": "😩 Un problema que seguro conoces",
+                    "texto": "¿Alguna vez guardaste un trabajo del colegio como «trabajo.docx», después «trabajo_final.docx» y al final «trabajo_final_AHORA_SÍ.docx»? Y luego no sabes cuál es el bueno, o borraste algo que sí servía y ya no lo puedes recuperar. A los programadores les pasaba lo mismo… pero con miles de archivos."
+                },
+                {
+                    "titulo": "💾 La solución: Git",
+                    "texto": "Git es un programa que guarda la historia de tu proyecto. Cada vez que terminas una parte, le dices a Git: «guarda este momento». Es como los puntos de guardado de un videojuego: si algo sale mal, vuelves al último punto donde todo funcionaba. Y puedes ver todos los puntos anteriores, uno por uno."
+                },
+                {
+                    "titulo": "📖 Tus primeras palabras de programador",
+                    "lista": [
+                        "Repositorio (o «repo»): la carpeta de tu proyecto con toda su historia guardada.",
+                        "Commit: un punto de guardado. Siempre lleva un mensaje corto que explica qué cambiaste, por ejemplo «Agrega el menú de la página».",
+                        "Rama: una copia paralela del proyecto para probar una idea sin dañar lo que ya funciona. Como jugar una partida alternativa: si sale bien, la unes a la principal; si sale mal, la borras."
+                    ]
+                },
+                {
+                    "titulo": "🤔 ¿Por qué lo usan todos los programadores?",
+                    "lista": [
+                        "No pierden su trabajo nunca.",
+                        "Pueden trabajar muchas personas en el mismo proyecto sin pisarse.",
+                        "Saben quién cambió qué, cuándo y por qué."
+                    ]
+                },
+                {
+                    "nota": "Esta semana todavía no vas a instalar Git: primero entiende la idea. La instalación viene en el siguiente módulo, «Prepara tu computador»."
+                }
+            ]
+        },
+        {
+            "id": "m0-c03",
             "tipo": "video",
-            "titulo": "¿Qué es Git y para qué sirve?",
-            "descripcion": "Qué es el control de versiones y de dónde viene Git.",
+            "titulo": "Video: ¿qué es Git y de dónde viene?",
+            "duracionMin": 11,
+            "descripcion": "Brais Moure te cuenta qué es Git y su historia. Si alguna palabra no la entiendes, anótala y búscala en la clase anterior.",
             "video": {
                 "plataforma": "youtube",
                 "id": "3GymExBkKjE",
@@ -115,44 +152,46 @@ window.RUTA_CLASES = {
                 "fin": 876,
                 "autor": "MoureDev (Brais Moure)",
                 "fuente": "https://github.com/mouredev/hello-git"
-            },
-            "duracionMin": 11
-        },
-        {
-            "id": "m0-c03",
-            "tipo": "video",
-            "titulo": "Instalar Git",
-            "descripcion": "Instalación paso a paso. Tú estás en Windows: sigue esa parte.",
-            "video": {
-                "plataforma": "youtube",
-                "id": "3GymExBkKjE",
-                "inicio": 876,
-                "fin": 1441,
-                "autor": "MoureDev (Brais Moure)",
-                "fuente": "https://github.com/mouredev/hello-git"
-            },
-            "duracionMin": 9
+            }
         },
         {
             "id": "m0-c04",
-            "tipo": "video",
-            "titulo": "Configurar Git",
-            "descripcion": "git config: tu nombre y tu correo (el mismo de GitHub).",
-            "video": {
-                "plataforma": "youtube",
-                "id": "3GymExBkKjE",
-                "inicio": 1814,
-                "fin": 2208,
-                "autor": "MoureDev (Brais Moure)",
-                "fuente": "https://github.com/mouredev/hello-git"
-            },
-            "duracionMin": 7
+            "tipo": "articulo",
+            "titulo": "¿Qué es GitHub y para qué te sirve?",
+            "duracionMin": 6,
+            "descripcion": "La diferencia entre Git y GitHub, y por qué GitHub es tu futuro portafolio.",
+            "contenido": [
+                {
+                    "titulo": "☁️ Git y GitHub no son lo mismo",
+                    "texto": "Git es el programa que guarda la historia de tu proyecto en TU computador. GitHub es una página web donde subes esos proyectos a internet. Piénsalo así: Git son las fotos que guardas en tu celular y GitHub es como Google Fotos: una copia en la nube que no se pierde si se te daña el celular y que puedes compartir con quien quieras."
+                },
+                {
+                    "titulo": "💼 GitHub es tu hoja de vida de programador",
+                    "texto": "Las empresas miran el GitHub de los programadores para ver qué saben hacer, igual que un entrenador mira los videos de un jugador antes de ficharlo. Todo lo que construyas en esta ruta va a quedar en tu GitHub. Cuando termines, vas a tener un portafolio real."
+                },
+                {
+                    "titulo": "👥 También es una red social de programadores",
+                    "texto": "En GitHub puedes seguir a otros programadores, ver el código de sus proyectos (como hiciste en el reto), darles una estrella ⭐ a los que te gustan y aprender de cómo trabajan."
+                },
+                {
+                    "titulo": "📖 Más palabras nuevas",
+                    "lista": [
+                        "Perfil: tu página en GitHub (github.com/tu-usuario).",
+                        "README: el archivo que explica de qué trata un proyecto. Es lo primero que ve la gente.",
+                        "Pull Request (PR): una forma de decir «revisa mis cambios antes de unirlos al proyecto». Así le vas a entregar tus proyectos a tu mentor: él los revisa línea por línea, como en un equipo de desarrollo de verdad."
+                    ]
+                },
+                {
+                    "nota": "A esta plataforma entras con tu cuenta de GitHub. Por eso crearla es tu primer gran paso."
+                }
+            ]
         },
         {
             "id": "m0-c05",
             "tipo": "video",
-            "titulo": "Introducción a GitHub",
-            "descripcion": "Qué es GitHub y cómo dar los primeros pasos.",
+            "titulo": "Video: introducción a GitHub",
+            "duracionMin": 8,
+            "descripcion": "Un recorrido por GitHub para que lo reconozcas cuando crees tu cuenta.",
             "video": {
                 "plataforma": "youtube",
                 "id": "3GymExBkKjE",
@@ -160,14 +199,67 @@ window.RUTA_CLASES = {
                 "fin": 9039,
                 "autor": "MoureDev (Brais Moure)",
                 "fuente": "https://github.com/mouredev/hello-git"
-            },
-            "duracionMin": 8
+            }
         },
         {
             "id": "m0-c06",
+            "tipo": "articulo",
+            "titulo": "Crea tu cuenta de GitHub paso a paso",
+            "duracionMin": 15,
+            "descripcion": "Todo el proceso, con consejos para elegir tu usuario y proteger tu cuenta.",
+            "contenido": [
+                {
+                    "titulo": "✋ Antes de empezar",
+                    "lista": [
+                        "Necesitas un correo electrónico tuyo, que revises a menudo.",
+                        "GitHub exige tener al menos 13 años para crear una cuenta.",
+                        "Si es tu primera cuenta en una página así, hazlo con un adulto de tu casa al lado."
+                    ]
+                },
+                {
+                    "titulo": "🏷️ Elige bien tu nombre de usuario",
+                    "texto": "Va a ser tu nombre público de programador y vas a usarlo durante años: piénsalo bien. Algunas ideas: tu nombre y apellido juntos (juanperez), tu nombre con «dev» (juan-dev) o un apodo que no te dé pena mostrarle a una empresa. Evita años de nacimiento, palabras feas y cosas como «xXjuanchoXx».",
+                    "lista": [
+                        "✅ Bien: salomon-dev, salomongomez, salo-codes",
+                        "❌ Mal: salomon2011, elmasduro_xd, asdfgh123"
+                    ]
+                },
+                {
+                    "titulo": "🪜 Paso a paso",
+                    "pasos": [
+                        "Entra a github.com y haz clic en «Sign up» (registrarse).",
+                        "Escribe tu correo y haz clic en «Continue».",
+                        "Crea una contraseña larga que NO uses en ninguna otra página. GitHub te avisa si no es lo bastante segura.",
+                        "Escribe tu nombre de usuario. Si sale en rojo, ya está ocupado: prueba otra variante.",
+                        "Resuelve el pequeño juego de verificación (sirve para comprobar que eres una persona y no un robot).",
+                        "Revisa tu correo: te llega un código. Cópialo en GitHub.",
+                        "Si te hace preguntas sobre cómo vas a usar GitHub, puedes saltarlas. Elige siempre el plan «Free» (gratis)."
+                    ]
+                },
+                {
+                    "titulo": "🔐 Protege tu cuenta",
+                    "lista": [
+                        "Activa la verificación en dos pasos (2FA): Settings → Password and authentication. Así, aunque alguien adivine tu contraseña, no puede entrar sin tu celular.",
+                        "Guarda los códigos de recuperación (recovery codes) en un lugar seguro, con ayuda de un adulto. Sirven si pierdes el celular.",
+                        "Nunca compartas tu contraseña ni tus códigos con nadie: ni con amigos, ni con tu mentor, ni con una IA."
+                    ]
+                },
+                {
+                    "titulo": "🙈 Cuida tu privacidad",
+                    "texto": "Tu perfil de GitHub es público: lo puede ver cualquier persona en internet. No pongas tu edad, el nombre de tu colegio, tu dirección ni tu número de teléfono. Puedes usar un avatar o un dibujo en vez de tu foto. Tu nombre y tu ciudad están bien si quieres ponerlos."
+                },
+                {
+                    "titulo": "🔓 Último paso: entra a la plataforma",
+                    "texto": "Vuelve a esta página, haz clic en «Entrar con GitHub» (arriba) y acepta. Después avísale a tu mentor para que apruebe tu cuenta: en cuanto lo haga, se desbloquea toda la ruta."
+                }
+            ]
+        },
+        {
+            "id": "m0-c07",
             "tipo": "video",
-            "titulo": "Markdown en GitHub",
-            "descripcion": "Lo que necesitas para escribir tu README de perfil.",
+            "titulo": "Video: escribir en Markdown",
+            "duracionMin": 4,
+            "descripcion": "El «idioma» con el que vas a escribir tu README de perfil.",
             "video": {
                 "plataforma": "youtube",
                 "id": "3GymExBkKjE",
@@ -175,49 +267,265 @@ window.RUTA_CLASES = {
                 "fin": 14437,
                 "autor": "MoureDev (Brais Moure)",
                 "fuente": "https://github.com/mouredev/hello-git"
-            },
-            "duracionMin": 4
+            }
         },
         {
-            "id": "m0-c07",
+            "id": "m0-c08",
             "tipo": "curso",
             "titulo": "Curso interactivo: Introduction to GitHub",
             "enlace": "https://github.com/skills/introduction-to-github",
             "autor": "GitHub Skills",
             "duracionMin": 60,
-            "descripcion": "Tu primera rama, commit y Pull Request guiados por un bot (en inglés).",
+            "descripcion": "Tu primera rama, commit y Pull Request, guiados por un bot (en inglés).",
             "opcional": true
-        },
-        {
-            "id": "m0-c08",
-            "tipo": "seccion",
-            "seccion": "practica",
-            "titulo": "Practica",
-            "descripcion": "Ejercicios de menos a más dificultad."
         },
         {
             "id": "m0-c09",
             "tipo": "seccion",
-            "seccion": "construye",
-            "titulo": "Proyecto del módulo",
-            "descripcion": "Construye, publica y entrega por Pull Request."
+            "seccion": "practica",
+            "titulo": "Practica",
+            "descripcion": "Cuenta, perfil y Markdown, todo desde el navegador."
         },
         {
             "id": "m0-c10",
+            "tipo": "seccion",
+            "seccion": "construye",
+            "titulo": "Proyecto: tu perfil de programador",
+            "descripcion": "Tu README de perfil, hecho desde la web de GitHub."
+        },
+        {
+            "id": "m0-c11",
             "tipo": "seccion",
             "seccion": "usoIA",
             "titulo": "La IA en este módulo",
             "descripcion": "Qué puedes pedirle a la IA y qué todavía no."
         },
         {
-            "id": "m0-c11",
+            "id": "m0-c12",
             "tipo": "seccion",
             "seccion": "reflexiona",
             "titulo": "Bitácora",
             "descripcion": "Reflexiona sobre lo que aprendiste."
         },
         {
-            "id": "m0-c12",
+            "id": "m0-c13",
+            "tipo": "seccion",
+            "seccion": "evalua",
+            "titulo": "Autoevaluación",
+            "descripcion": "Rúbrica del módulo y evaluación de tu mentor."
+        }
+    ],
+    "m0e": [
+        {
+            "id": "m0e-c01",
+            "tipo": "seccion",
+            "seccion": "reto",
+            "titulo": "Reto inicial: la caja de herramientas",
+            "descripcion": "¿Qué programas crees que necesita un programador web?"
+        },
+        {
+            "id": "m0e-c02",
+            "tipo": "articulo",
+            "titulo": "Tu caja de herramientas de programador",
+            "duracionMin": 6,
+            "descripcion": "Qué vas a instalar y para qué sirve cada cosa.",
+            "contenido": [
+                {
+                    "texto": "Para hacer páginas web vas a usar cuatro herramientas. Todas son gratis y las usan los programadores profesionales."
+                },
+                {
+                    "titulo": "🧰 Las cuatro herramientas",
+                    "lista": [
+                        "Visual Studio Code (VS Code): el editor donde escribes el código. Es como Word, pero para programar: te pinta el código de colores y te avisa cuando algo está mal.",
+                        "Git: el programa de los puntos de guardado que conociste en el módulo anterior. Ahora lo vas a tener en tu computador.",
+                        "Node.js: un «motor» para ejecutar JavaScript fuera del navegador. Lo vas a necesitar al final de la ruta, con React.",
+                        "Google Chrome: el navegador donde ves tus páginas. Tiene una lupa secreta (la tecla F12) para ver y probar el código de cualquier página."
+                    ]
+                },
+                {
+                    "titulo": "⌨️ ¿Y qué es la terminal?",
+                    "texto": "La terminal es una ventana donde le das órdenes al computador escribiendo, en vez de hacer clic. Al principio da un poco de miedo, pero es solo texto: escribes una orden, pulsas Enter y el computador responde. Con Git viene una terminal llamada Git Bash, y es la que vas a usar."
+                },
+                {
+                    "nota": "Instala las cosas en el orden de las clases. Si algo falla, no te frustres: los errores de instalación le pasan a todo el mundo. Toma una captura y pregúntale a tu mentor."
+                }
+            ]
+        },
+        {
+            "id": "m0e-c03",
+            "tipo": "articulo",
+            "titulo": "Instala Visual Studio Code",
+            "duracionMin": 15,
+            "descripcion": "La instalación y las extensiones que vas a usar toda la ruta.",
+            "contenido": [
+                {
+                    "titulo": "🪜 Paso a paso",
+                    "pasos": [
+                        "Entra a code.visualstudio.com y descarga la versión para Windows.",
+                        "Abre el instalador y acepta el acuerdo de licencia.",
+                        "En la pantalla «Seleccione las tareas adicionales», marca TODAS las casillas, sobre todo «Agregar a PATH» y las dos de «Abrir con Code».",
+                        "Termina la instalación y abre VS Code."
+                    ]
+                },
+                {
+                    "titulo": "🧩 Instala las extensiones",
+                    "texto": "Las extensiones son como apps dentro de VS Code. Haz clic en el icono de los cuatro cuadritos (barra de la izquierda), busca cada una por su nombre y pulsa «Install»:",
+                    "lista": [
+                        "Spanish Language Pack: pone VS Code en español (después te pide reiniciarlo).",
+                        "Live Server: abre tu página en el navegador y la actualiza sola cada vez que guardas.",
+                        "Prettier - Code formatter: ordena tu código para que se vea limpio.",
+                        "Error Lens: te muestra los errores al lado de la línea donde están."
+                    ]
+                },
+                {
+                    "nota": "Instala solo extensiones con muchas descargas y de autores conocidos. Una extensión puede leer tus archivos, así que no instales cualquier cosa."
+                }
+            ]
+        },
+        {
+            "id": "m0e-c04",
+            "tipo": "video",
+            "titulo": "Video: instalar Git",
+            "duracionMin": 9,
+            "descripcion": "Brais lo instala en varios sistemas: tú fíjate en la parte de Windows. Antes de empezar, lee las opciones importantes de la siguiente clase.",
+            "video": {
+                "plataforma": "youtube",
+                "id": "3GymExBkKjE",
+                "inicio": 876,
+                "fin": 1441,
+                "autor": "MoureDev (Brais Moure)",
+                "fuente": "https://github.com/mouredev/hello-git"
+            }
+        },
+        {
+            "id": "m0e-c05",
+            "tipo": "articulo",
+            "titulo": "Git en Windows: las opciones que importan",
+            "duracionMin": 5,
+            "descripcion": "El instalador de Git hace muchas preguntas. Solo dos importan.",
+            "contenido": [
+                {
+                    "texto": "Descarga Git desde git-scm.com. El instalador te va a mostrar muchas pantallas con opciones raras. Tranquilo: deja todo como viene y solo cambia estas dos:"
+                },
+                {
+                    "titulo": "⚙️ Las dos opciones",
+                    "pasos": [
+                        "«Choosing the default editor used by Git»: elige «Use Visual Studio Code as Git's default editor». Si dejas el que viene (Vim), te puedes quedar atrapado en una pantalla negra de la que es difícil salir.",
+                        "«Adjusting the name of the initial branch»: elige «Override the default branch name» y escribe main. Es el nombre que usa GitHub para la rama principal."
+                    ]
+                },
+                {
+                    "titulo": "🧪 Comprueba que quedó instalado",
+                    "texto": "Busca «Git Bash» en el menú de inicio de Windows y ábrelo. Escribe git --version y pulsa Enter. Si responde algo como «git version 2.x.x», ¡listo!"
+                },
+                {
+                    "nota": "¿Te quedaste atrapado en Vim (pantalla negra con ~ a la izquierda)? Pulsa Esc, escribe :q! y pulsa Enter."
+                }
+            ]
+        },
+        {
+            "id": "m0e-c06",
+            "tipo": "video",
+            "titulo": "Video: configurar Git",
+            "duracionMin": 7,
+            "descripcion": "Le dices a Git tu nombre y tu correo. Usa el MISMO correo de tu cuenta de GitHub.",
+            "video": {
+                "plataforma": "youtube",
+                "id": "3GymExBkKjE",
+                "inicio": 1814,
+                "fin": 2208,
+                "autor": "MoureDev (Brais Moure)",
+                "fuente": "https://github.com/mouredev/hello-git"
+            }
+        },
+        {
+            "id": "m0e-c07",
+            "tipo": "articulo",
+            "titulo": "Instala Node.js y prepara Chrome",
+            "duracionMin": 10,
+            "descripcion": "Las dos últimas herramientas.",
+            "contenido": [
+                {
+                    "titulo": "🟢 Node.js",
+                    "pasos": [
+                        "Entra a nodejs.org.",
+                        "Descarga la versión que dice LTS (es la estable). No descargues la «Current».",
+                        "Instálala dejando todas las opciones como vienen.",
+                        "Cierra Git Bash, ábrelo otra vez y escribe node --version para comprobarlo."
+                    ]
+                },
+                {
+                    "titulo": "🔎 Chrome y su lupa secreta",
+                    "texto": "Si no tienes Chrome, descárgalo desde google.com/chrome. Después abre cualquier página y pulsa F12: se abre un panel con el código de la página. Se llaman «herramientas de desarrollador» (DevTools) y las vas a usar todos los días. No te preocupes si ahora no entiendes nada de lo que ves."
+                }
+            ]
+        },
+        {
+            "id": "m0e-c08",
+            "tipo": "articulo",
+            "titulo": "La terminal sin miedo",
+            "duracionMin": 8,
+            "descripcion": "Tus primeros comandos y cómo no perderte.",
+            "contenido": [
+                {
+                    "texto": "Abre Git Bash. Vas a ver una línea con tu usuario y el símbolo $. Ahí escribes las órdenes (comandos) y pulsas Enter."
+                },
+                {
+                    "titulo": "⌨️ Tus primeros comandos",
+                    "lista": [
+                        "git --version → ¿qué versión de Git tengo?",
+                        "node --version → ¿qué versión de Node.js tengo?",
+                        "code --version → ¿qué versión de VS Code tengo?",
+                        "pwd → ¿en qué carpeta estoy ahora?",
+                        "ls → ¿qué hay en esta carpeta?",
+                        "cd Documents → entra a la carpeta Documentos."
+                    ]
+                },
+                {
+                    "titulo": "💡 Trucos que te van a salvar",
+                    "lista": [
+                        "Para pegar texto en Git Bash: clic derecho → Paste, o Shift+Insert. (Ctrl+V no siempre funciona.)",
+                        "Con la flecha ↑ del teclado repites el último comando.",
+                        "La tecla Tab completa los nombres de carpetas y archivos.",
+                        "Si algo se queda «pegado», pulsa Ctrl+C para cancelarlo.",
+                        "Si sale una lista larga con «:» abajo, pulsa q para salir."
+                    ]
+                },
+                {
+                    "nota": "Nunca ejecutes un comando que no entiendes, aunque te lo dé una IA o lo veas en internet."
+                }
+            ]
+        },
+        {
+            "id": "m0e-c09",
+            "tipo": "seccion",
+            "seccion": "practica",
+            "titulo": "Practica",
+            "descripcion": "Comprueba que todo funciona y crea tu primera página."
+        },
+        {
+            "id": "m0e-c10",
+            "tipo": "seccion",
+            "seccion": "construye",
+            "titulo": "Proyecto: tu entorno listo",
+            "descripcion": "Demuéstrale a tu mentor que tu computador está listo."
+        },
+        {
+            "id": "m0e-c11",
+            "tipo": "seccion",
+            "seccion": "usoIA",
+            "titulo": "La IA en este módulo",
+            "descripcion": "Qué puedes pedirle a la IA y qué todavía no."
+        },
+        {
+            "id": "m0e-c12",
+            "tipo": "seccion",
+            "seccion": "reflexiona",
+            "titulo": "Bitácora",
+            "descripcion": "Reflexiona sobre lo que aprendiste."
+        },
+        {
+            "id": "m0e-c13",
             "tipo": "seccion",
             "seccion": "evalua",
             "titulo": "Autoevaluación",

@@ -2,7 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { crearEntorno } = require("../helpers/entorno");
 
-const MODULOS_BLOQUEABLES = ["m1", "m2", "m3", "m4", "m5", "m6", "m7"];
+const MODULOS_BLOQUEABLES = ["m0e", "m1", "m2", "m3", "m4", "m5", "m6", "m7"];
 
 describe("js/acceso.js — control de acceso por rol y mentor.html", () => {
   it("sin sesión: m0 es accesible, m1..m7 están bloqueados y mentor.html bloqueado", async () => {

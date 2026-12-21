@@ -655,7 +655,7 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
 
       <section class="seccion-bloque" aria-labelledby="titulo-mapa">
         <div class="seccion-cabecera">
-          <h2 id="titulo-mapa">Mapa de la ruta (8 etapas)</h2>
+          <h2 id="titulo-mapa">Mapa de la ruta (${RUTA.modulos.length} etapas)</h2>
           <p>Todas las etapas están abiertas para explorar, pero destacamos tu siguiente etapa recomendada.</p>
         </div>
         <ol class="mapa-ruta">

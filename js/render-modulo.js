@@ -632,7 +632,8 @@
   }
 
   function construirBloqueEntregaNube(modulo, estado) {
-    if (modulo.id === "m0") {
+    // m0 y m0e no tienen formulario de entrega por Pull Request.
+    if (modulo.id === "m0" || modulo.id === "m0e") {
       return "";
     }
 
@@ -785,6 +786,39 @@
         : "";
 
     const entregaHtml = construirBloqueEntregaNube(modulo, estado);
+    const sinPullRequest = modulo.id === "m0" || modulo.id === "m0e";
+    const cajaEntregableHtml = sinPullRequest
+      ? `
+        <div class="caja-entregable">
+          <h3>Cómo entregar este módulo</h3>
+          ${
+            proyecto.nombreRepo
+              ? `<p style="margin-bottom: 0.5rem;">
+                   <strong>Repositorio:</strong> <code>${APP.escaparHtml(proyecto.nombreRepo)}</code>
+                 </p>`
+              : ""
+          }
+          <p style="margin-bottom: 0;">${APP.formatearTextoSeguro(proyecto.comoEntregar)}</p>
+        </div>
+      `
+      : `
+        <div class="caja-entregable">
+          <h3>Entrega como Pull Request a tu mentor</h3>
+          <p style="margin-bottom: 0.5rem;">
+            <strong>Nombre sugerido del repositorio:</strong> <code>${APP.escaparHtml(proyecto.nombreRepo)}</code>
+          </p>
+          <p style="margin-bottom: 0.5rem;">${APP.formatearTextoSeguro(proyecto.comoEntregar)}</p>
+          <ol class="lista-pasos-entrega">
+            <li>Crea una rama nueva para esta entrega (no trabajes directo en <code>main</code>).</li>
+            <li>Haz commits pequeños con mensajes claros en español y sube tu rama con <code>git push -u origin tu-rama</code>.</li>
+            <li>Abre el Pull Request hacia <code>main</code> usando la plantilla y compártele el enlace a tu mentor.</li>
+          </ol>
+          <div class="grupo-acciones">
+            <a class="boton boton-secundario" href="plantillas/pull_request_template.md" download>Descargar plantilla de PR</a>
+            <a class="boton boton-sutil" href="plantillas/README-proyecto.md" download>Descargar README de proyecto</a>
+          </div>
+        </div>
+      `;
 
     return `
       <section id="sec-construye" class="panel-fase" data-fase-tema="construye" aria-labelledby="titulo-sec-construye">
@@ -805,22 +839,7 @@
 
         ${extrasHtml}
 
-        <div class="caja-entregable">
-          <h3>Entrega como Pull Request a tu mentor</h3>
-          <p style="margin-bottom: 0.5rem;">
-            <strong>Nombre sugerido del repositorio:</strong> <code>${APP.escaparHtml(proyecto.nombreRepo)}</code>
-          </p>
-          <p style="margin-bottom: 0.5rem;">${APP.formatearTextoSeguro(proyecto.comoEntregar)}</p>
-          <ol class="lista-pasos-entrega">
-            <li>Crea una rama nueva para esta entrega (no trabajes directo en <code>main</code>).</li>
-            <li>Haz commits pequeños con mensajes claros en español y sube tu rama con <code>git push -u origin tu-rama</code>.</li>
-            <li>Abre el Pull Request hacia <code>main</code> usando la plantilla y compártele el enlace a tu mentor.</li>
-          </ol>
-          <div class="grupo-acciones">
-            <a class="boton boton-secundario" href="plantillas/pull_request_template.md" download>Descargar plantilla de PR</a>
-            <a class="boton boton-sutil" href="plantillas/README-proyecto.md" download>Descargar README de proyecto</a>
-          </div>
-        </div>
+        ${cajaEntregableHtml}
 
         ${entregaHtml}
       </section>
@@ -1174,12 +1193,12 @@
       <aside
         id="panel-sidebar-clases"
         class="curso-sidebar${drawerAbierto ? " curso-drawer-abierto" : ""}"
-        aria-label="Temario y clases de los 8 módulos"
+        aria-label="Temario y clases de los ${RUTA.modulos.length} módulos"
       >
         <div class="curso-sidebar-cabecera">
           <div>
             <h2 class="curso-sidebar-titulo">Temario de la ruta</h2>
-            <p class="curso-sidebar-subtitulo">8 módulos · orden sugerido</p>
+            <p class="curso-sidebar-subtitulo">${RUTA.modulos.length} módulos · orden sugerido</p>
           </div>
           <button
             type="button"
@@ -1393,11 +1412,15 @@
     const bloqueDesbloqueoM0 =
       modulo.id === "m0" && ACCESO ? ACCESO.construirBloqueDesbloqueoM0(estadoSesion) : "";
 
-    // 0. CLASE DE BIENVENIDA (artículo legible + video opcional del mentor + botón a m0-c01)
-    if (clase.tipo === "bienvenida") {
+    // 0. CLASE DE LECTURA GUIADA ("bienvenida" y "articulo" comparten un solo renderizador)
+    if (clase.tipo === "bienvenida" || clase.tipo === "articulo") {
+      const esBienvenida = clase.tipo === "bienvenida";
       const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min de lectura" : "";
+      const iconoClase = CLASES.obtenerIconoClase(clase);
+      const etiquetaClase = CLASES.obtenerEtiquetaTipoClase(clase);
+
       let videoMentorHtml = "";
-      if (clase.videoMentor) {
+      if (esBienvenida && clase.videoMentor) {
         const videoObj =
           typeof clase.videoMentor === "string"
             ? { id: clase.videoMentor, inicio: 0, fin: null }
@@ -1420,6 +1443,7 @@
 
       const seccionesContenidoHtml = (clase.contenido || [])
         .map(function (bloque) {
+          const tituloHtml = bloque.titulo ? `<h2>${APP.escaparHtml(bloque.titulo)}</h2>` : "";
           const parrafoHtml = bloque.texto ? `<p>${APP.formatearTextoSeguro(bloque.texto)}</p>` : "";
           const listaHtml =
             Array.isArray(bloque.lista) && bloque.lista.length > 0
@@ -1429,24 +1453,49 @@
                   })
                   .join("")}</ul>`
               : "";
+          const pasosHtml =
+            Array.isArray(bloque.pasos) && bloque.pasos.length > 0
+              ? `<ol class="bienvenida-pasos">${bloque.pasos
+                  .map(function (paso) {
+                    return `<li>${APP.formatearTextoSeguro(paso)}</li>`;
+                  })
+                  .join("")}</ol>`
+              : "";
           const notaHtml = bloque.nota
-            ? `<p class="bienvenida-nota">${APP.formatearTextoSeguro(bloque.nota)}</p>`
+            ? `<p class="bienvenida-nota"><span aria-hidden="true">💡</span> ${APP.formatearTextoSeguro(bloque.nota)}</p>`
             : "";
 
           return `
             <section class="bienvenida-bloque">
-              <h2>${APP.escaparHtml(bloque.titulo)}</h2>
+              ${tituloHtml}
               ${parrafoHtml}
               ${listaHtml}
+              ${pasosHtml}
               ${notaHtml}
             </section>
           `;
         })
         .join("");
 
-      const siguienteClase = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
-      const idDestino = siguienteClase ? siguienteClase.claseId : "m0-c01";
-      const modDestino = siguienteClase ? siguienteClase.moduloId : modulo.id;
+      let ctaFinalHtml = "";
+      if (esBienvenida) {
+        const siguienteClase = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
+        const idDestino = siguienteClase ? siguienteClase.claseId : "m0-c01";
+        const modDestino = siguienteClase ? siguienteClase.moduloId : modulo.id;
+        ctaFinalHtml = `
+          <div class="bienvenida-cta-final">
+            <a
+              class="boton boton-primario"
+              id="boton-empezar-reto-inicial"
+              href="modulo.html?id=${encodeURIComponent(modDestino)}&clase=${encodeURIComponent(idDestino)}"
+              data-ir-modulo="${APP.escaparHtml(modDestino)}"
+              data-ir-clase="${APP.escaparHtml(idDestino)}"
+            >
+              Empezar: Reto inicial →
+            </a>
+          </div>
+        `;
+      }
 
       return `
         <article class="clase-escenario-bienvenida">
@@ -1454,7 +1503,7 @@
           <div class="tarjeta articulo-bienvenida">
             <header class="bienvenida-cabecera">
               <div class="clase-cabecera-etiquetas">
-                <span class="etiqueta etiqueta-primaria">👋 Bienvenida</span>
+                <span class="etiqueta etiqueta-primaria"><span aria-hidden="true">${iconoClase}</span> ${APP.escaparHtml(etiquetaClase)}</span>
                 ${badgeOpcional}
               </div>
               <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
@@ -1465,18 +1514,7 @@
             </header>
 
             ${seccionesContenidoHtml}
-
-            <div class="bienvenida-cta-final">
-              <a
-                class="boton boton-primario"
-                id="boton-empezar-reto-inicial"
-                href="modulo.html?id=${encodeURIComponent(modDestino)}&clase=${encodeURIComponent(idDestino)}"
-                data-ir-modulo="${APP.escaparHtml(modDestino)}"
-                data-ir-clase="${APP.escaparHtml(idDestino)}"
-              >
-                Empezar: Reto inicial →
-              </a>
-            </div>
+            ${ctaFinalHtml}
           </div>
 
           ${barraAcciones}
@@ -1569,7 +1607,9 @@
     if (clase.seccion === "reto") {
       seccionHtml =
         construirSeccionReto(modulo, estado, avance.estadoFases.reto, puedeGuardar) +
-        (modulo.id === "m0" ? construirSeccionDescargas(modulo) : "");
+        (Array.isArray(modulo.descargas) && modulo.descargas.length > 0
+          ? construirSeccionDescargas(modulo)
+          : "");
     } else if (clase.seccion === "practica") {
       seccionHtml = construirSeccionPractica(modulo, estado, avance.estadoFases.practica, puedeGuardar);
     } else if (clase.seccion === "construye") {

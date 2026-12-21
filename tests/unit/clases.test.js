@@ -135,17 +135,30 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const sigM0 = claseSiguiente("m0", "m0-c00", RUTA.modulos, RUTA_CLASES);
     assert.deepEqual(Object.assign({}, sigM0), { moduloId: "m0", claseId: "m0-c01" });
 
-    // Cruce de final de m0 a inicio de m1
+    // Cruce de final de m0 a inicio de m0e
     const ultimaM0 = RUTA_CLASES.m0[RUTA_CLASES.m0.length - 1];
     assert.deepEqual(
       Object.assign({}, claseSiguiente("m0", ultimaM0.id, RUTA.modulos, RUTA_CLASES)),
+      { moduloId: "m0e", claseId: "m0e-c01" }
+    );
+
+    // Cruce hacia atrás desde inicio de m0e a final de m0
+    assert.deepEqual(
+      Object.assign({}, claseAnterior("m0e", "m0e-c01", RUTA.modulos, RUTA_CLASES)),
+      { moduloId: "m0", claseId: ultimaM0.id }
+    );
+
+    // Cruce de final de m0e a inicio de m1
+    const ultimaM0e = RUTA_CLASES.m0e[RUTA_CLASES.m0e.length - 1];
+    assert.deepEqual(
+      Object.assign({}, claseSiguiente("m0e", ultimaM0e.id, RUTA.modulos, RUTA_CLASES)),
       { moduloId: "m1", claseId: "m1-c01" }
     );
 
-    // Cruce hacia atrás desde inicio de m1 a final de m0
+    // Cruce hacia atrás desde inicio de m1 a final de m0e
     assert.deepEqual(
       Object.assign({}, claseAnterior("m1", "m1-c01", RUTA.modulos, RUTA_CLASES)),
-      { moduloId: "m0", claseId: ultimaM0.id }
+      { moduloId: "m0e", claseId: ultimaM0e.id }
     );
 
     // Última clase de m7: no tiene siguiente
@@ -364,7 +377,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const entModulo = await crearEntorno({
       rol: null,
       pagina: "modulo",
-      search: "?id=m0&clase=m0-c02",
+      search: "?id=m0&clase=m0-c03",
       incluirRenderModulo: true,
       localStorageInicial: {
         "rutaFrontend.progreso.v1": JSON.stringify(progresoLocal)
@@ -373,7 +386,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const htmlModulo = entModulo.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlModulo.includes(pctEsperado + "% completado"), "Barra del módulo debe usar el % unificado");
     assert.ok(
-      htmlModulo.includes("3 de 12 clases · " + pctEsperado + " %"),
+      htmlModulo.includes("3 de 13 clases · " + pctEsperado + " %"),
       "Barra lateral debe mostrar clases vistas y el mismo % unificado"
     );
     assert.ok(
@@ -423,11 +436,11 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
   });
 
   it("sin sesión o pendiente: m0 y sus videos son visibles, controles deshabilitados con aviso y barra lateral con role=progressbar", async () => {
-    // 1. Sin sesión viendo un video de m0
+    // 1. Sin sesión viendo un video de m0 (m0-c03)
     const entAnon = await crearEntorno({
       rol: null,
       pagina: "modulo",
-      search: "?id=m0&clase=m0-c02",
+      search: "?id=m0&clase=m0-c03",
       incluirRenderModulo: true
     });
     const htmlAnon = entAnon.document.getElementById("contenido-principal").innerHTML;
@@ -446,11 +459,11 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*role="progressbar"/);
     assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*aria-valuenow="0"/);
 
-    // 2. Sin sesión viendo sección práctica de m0 → checkboxes deshabilitados
+    // 2. Sin sesión viendo sección práctica de m0 (m0-c09) → checkboxes deshabilitados
     const entPractica = await crearEntorno({
       rol: null,
       pagina: "modulo",
-      search: "?id=m0&clase=m0-c08",
+      search: "?id=m0&clase=m0-c09",
       incluirRenderModulo: true
     });
     const htmlPractica = entPractica.document.getElementById("contenido-principal").innerHTML;
@@ -461,7 +474,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const entPend = await crearEntorno({
       rol: "pendiente",
       pagina: "modulo",
-      search: "?id=m0&clase=m0-c02",
+      search: "?id=m0&clase=m0-c03",
       incluirRenderModulo: true
     });
     const htmlPend = entPend.document.getElementById("contenido-principal").innerHTML;
@@ -520,5 +533,99 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       false,
       "Para estudiante aprobado el bloque de bienvenida se reduce a una línea con Continuar"
     );
+  });
+
+  it('m0e y tipo "articulo": tipo válido, render de texto/lista/pasos/nota sin CTA de reto, sin PR en m0/m0e y soporte en progreso/mentor', async () => {
+    const ent = await crearEntorno({
+      rol: "mentor",
+      uid: "mentor-1",
+      usuarioGithub: "AndresEstebanPatino",
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c06",
+      incluirRenderModulo: true
+    });
+    const { CLASES, RUTA_CLASES, document } = ent.window;
+
+    // 1. "articulo" es un tipo válido con ícono 📘 y etiqueta "Lectura guiada"
+    assert.ok(CLASES.TIPOS_CLASE_VALIDOS.includes("articulo"), 'TIPOS_CLASE_VALIDOS debe incluir "articulo"');
+    assert.equal(CLASES.obtenerIconoClase({ tipo: "articulo" }), "📘");
+    assert.equal(CLASES.obtenerEtiquetaTipoClase({ tipo: "articulo" }), "Lectura guiada");
+
+    // 2. m0e existe en RUTA_CLASES justo después de m0
+    const claves = Object.keys(RUTA_CLASES);
+    assert.equal(claves[0], "m0");
+    assert.equal(claves[1], "m0e");
+    assert.ok(Array.isArray(RUTA_CLASES.m0e) && RUTA_CLASES.m0e.length > 0);
+
+    // 3. Render de "articulo" (m0-c06 tiene texto, lista, pasos; m0-c02 tiene texto, lista y nota)
+    const htmlArtPasos = document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlArtPasos.includes("<h2>"), "El artículo debe pintar h2 por bloque con título");
+    assert.ok(htmlArtPasos.includes("<p>"), "El artículo debe pintar párrafos");
+    assert.ok(htmlArtPasos.includes("<ul"), "El artículo debe pintar listas con viñetas (ul)");
+    assert.ok(htmlArtPasos.includes("<ol"), "El artículo debe pintar pasos numerados (ol)");
+    assert.equal(
+      htmlArtPasos.includes("Empezar: Reto inicial"),
+      false,
+      'Un "articulo" NO debe mostrar el botón "Empezar: Reto inicial"'
+    );
+
+    const entArtNota = await crearEntorno({
+      rol: "mentor",
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c02",
+      incluirRenderModulo: true
+    });
+    const htmlArtNota = entArtNota.document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlArtNota.includes("💡"), "El recuadro de nota debe incluir 💡");
+    assert.ok(htmlArtNota.includes("bienvenida-nota"), "El recuadro de nota debe usar el estilo destacado");
+
+    // 4. Ni m0 ni m0e muestran formulario de entrega por PR; ambos muestran comoEntregar
+    for (const [modId, claseConstruye] of [["m0", "m0-c10"], ["m0e", "m0e-c10"]]) {
+      const entC = await crearEntorno({
+        rol: "estudiante",
+        pagina: "modulo",
+        search: `?id=${modId}&clase=${claseConstruye}`,
+        incluirRenderModulo: true
+      });
+      const htmlC = entC.document.getElementById("contenido-principal").innerHTML;
+      assert.equal(
+        htmlC.includes('id="formulario-entrega-modulo"'),
+        false,
+        `${modId} NO debe mostrar formulario de entrega por Pull Request`
+      );
+      const modulo = entC.window.RUTA.modulos.find((m) => m.id === modId);
+      assert.ok(
+        htmlC.includes(modulo.construye.comoEntregar.slice(0, 35)),
+        `${modId} debe mostrar su texto comoEntregar`
+      );
+    }
+
+    // 5. Hidratación de claves m0e en progreso.js y pestaña m0e en mentor.html
+    const entMentor = await crearEntorno({
+      rol: "mentor",
+      uid: "mentor-1",
+      usuarioGithub: "AndresEstebanPatino",
+      pagina: "mentor",
+      incluirMentor: true,
+      tablas: {
+        perfiles: [
+          { id: "mentor-1", usuario_github: "AndresEstebanPatino", nombre: "Esteban", rol: "mentor" },
+          { id: "est-1", usuario_github: "salomon", nombre: "Salomón", rol: "estudiante" }
+        ],
+        casillas: [
+          { estudiante_id: "est-1", clave: "clase:m0e-c01", marcada: true, actualizado_en: "2026-12-21T10:00:00.000Z" },
+          { estudiante_id: "est-1", clave: "m0e-p1", marcada: true, actualizado_en: "2026-12-21T10:05:00.000Z" }
+        ],
+        respuestas: [
+          { estudiante_id: "est-1", clave: "nota:m0e-c02", texto: "VS Code instalado", actualizado_en: "2026-12-21T10:10:00.000Z" }
+        ]
+      }
+    });
+    await entMentor.esperarMicrotareas(50);
+    const htmlMentor = entMentor.document.getElementById("contenido-principal").innerHTML;
+    const idxM0 = htmlMentor.indexOf('data-pestana-modulo="m0"');
+    const idxM0e = htmlMentor.indexOf('data-pestana-modulo="m0e"');
+    const idxM1 = htmlMentor.indexOf('data-pestana-modulo="m1"');
+    assert.ok(idxM0 > -1 && idxM0e > idxM0 && idxM1 > idxM0e, "m0e debe aparecer como pestaña entre m0 y m1 en mentor.html");
   });
 });

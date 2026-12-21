@@ -8,7 +8,12 @@ describe("data/ruta.js — integridad de los datos de la ruta", () => {
     const ruta = window.RUTA;
 
     assert.ok(ruta && Array.isArray(ruta.modulos), "window.RUTA.modulos debe existir");
-    assert.equal(ruta.modulos.length, 8, "La ruta debe tener 8 módulos (m0 a m7)");
+    assert.equal(ruta.modulos.length, 9, "La ruta debe tener 9 módulos (m0, m0e y m1 a m7)");
+    assert.deepEqual(
+      Array.from(ruta.modulos, (m) => m.id),
+      ["m0", "m0e", "m1", "m2", "m3", "m4", "m5", "m6", "m7"],
+      "El orden exacto de módulos debe ser m0, m0e, m1..m7"
+    );
 
     const idsModulos = new Set();
     const idsEjercicios = new Set();

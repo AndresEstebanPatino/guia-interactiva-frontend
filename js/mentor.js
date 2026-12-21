@@ -82,19 +82,19 @@
       const clave = fila.clave;
       const val = Boolean(fila.marcada);
       let m;
-      if ((m = /^clase:((m\d+)-c\d+)$/.exec(clave))) {
+      if ((m = /^clase:((m\d+[a-z]*)-c\d+)$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[2]).clasesVistas[m[1]] = val;
-      } else if ((m = /^(m\d+)-p\d+$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-p\d+$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).practica[clave] = val;
-      } else if ((m = /^(m\d+)-e(\d+)$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-e(\d+)$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).exploraVistos[m[2]] = val;
-      } else if ((m = /^(m\d+)-r(\d+)$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-r(\d+)$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).construye[m[2]] = val;
-      } else if ((m = /^(m\d+)-x(\d+)$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-x(\d+)$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).extras[m[2]] = val;
-      } else if ((m = /^(m\d+)-reto$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-reto$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).retoListo = val;
-      } else if ((m = /^(m\d+)-explora$/.exec(clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-explora$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).exploraListo = val;
       }
     });
@@ -102,11 +102,11 @@
     const filasResp = datosPanel.respuestasPorEst[estudianteId] || [];
     filasResp.forEach(function (fila) {
       let m;
-      if ((m = /^nota:((m\d+)-c\d+)$/.exec(fila.clave))) {
+      if ((m = /^nota:((m\d+[a-z]*)-c\d+)$/.exec(fila.clave))) {
         PROGRESO.obtenerModulo(datos, m[2]).notasClases[m[1]] = fila.texto || "";
-      } else if ((m = /^(m\d+)-nota-reto$/.exec(fila.clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-nota-reto$/.exec(fila.clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).notaReto = fila.texto || "";
-      } else if ((m = /^(m\d+)-ref-(\d+)$/.exec(fila.clave))) {
+      } else if ((m = /^(m\d+[a-z]*)-ref-(\d+)$/.exec(fila.clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).reflexiona[m[2]] = fila.texto || "";
       }
     });

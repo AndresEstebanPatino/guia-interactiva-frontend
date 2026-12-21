@@ -13,18 +13,18 @@ function extraerBloquesJson(sql) {
 }
 
 describe("scripts/generar-seed-mentor.js — generación segura del seed SQL", () => {
-  it("produce 8 inserts con dollar-quoting $json$ y on conflict a partir de data/ruta.js", () => {
+  it("produce 9 inserts con dollar-quoting $json$ y on conflict a partir de data/ruta.js", () => {
     const ruta = cargarRuta();
     const sql = construirSql(ruta);
 
     const inserts = sql.match(/insert into public\.contenido_mentor/g) || [];
-    assert.equal(inserts.length, 8, "Debe producir exactamente 8 inserts (uno por módulo)");
+    assert.equal(inserts.length, 9, "Debe producir exactamente 9 inserts (uno por módulo)");
 
     const conflictos = sql.match(/on conflict \(modulo_id\) do update set datos = excluded\.datos;/g) || [];
-    assert.equal(conflictos.length, 8, "Cada insert debe usar on conflict idempotente");
+    assert.equal(conflictos.length, 9, "Cada insert debe usar on conflict idempotente");
 
     const bloques = extraerBloquesJson(sql);
-    assert.equal(bloques.length, 8, "Cada insert debe usar dollar-quoting $json$ ... $json$::jsonb");
+    assert.equal(bloques.length, 9, "Cada insert debe usar dollar-quoting $json$ ... $json$::jsonb");
 
     for (const bloque of bloques) {
       const parsed = JSON.parse(bloque.jsonTexto);

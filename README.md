@@ -47,14 +47,9 @@ Desde que la guía usa inicio de sesión con GitHub y Supabase, el login necesit
 
 - El esquema de base de datos con políticas RLS vive en `supabase/schema.sql`.
 - Las credenciales públicas (`url` y `publishable key`) viven en `js/config.js` (nunca pongas la `secret key` ni `service_role` en el frontend).
-- Las guías y soluciones de referencia del mentor viven en la tabla `contenido_mentor` de Supabase (solo lectura para el rol `mentor`).
-- Para regenerar el archivo privado `supabase/seed-contenido-mentor.sql` (ignorado por `.gitignore`) desde un respaldo de `data/ruta.js` que tenga los campos `mentor` y `solucionMentor`, ejecuta:
-
-```bash
-node scripts/generar-seed-mentor.js
-```
-
-Luego pega el contenido generado en **Supabase → SQL Editor → New query → Run**.
+- Las guías y soluciones de referencia del mentor viven y se mantienen directamente en la tabla `contenido_mentor` de Supabase (solo lectura para el rol `mentor`).
+- Todos los archivos privados `supabase/seed-*.sql` están ignorados por `.gitignore` para no subir soluciones al repositorio público.
+- El script histórico `scripts/generar-seed-mentor.js` se conserva como referencia, pero ya no se usa para regenerar soluciones porque `data/ruta.js` ya no contiene los campos `mentor` ni `solucionMentor`.
 
 ---
 
