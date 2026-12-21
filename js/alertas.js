@@ -21,12 +21,32 @@
   const PREFIJO_CLAVE = "alerta-cerrada:";
 
   const TIPOS = {
-    info: { icono: "ℹ️", etiqueta: "Información", rol: "status", cerrablePermitido: true },
-    exito: { icono: "✅", etiqueta: "Listo", rol: "status", cerrablePermitido: true },
-    aviso: { icono: "⚠️", etiqueta: "Aviso", rol: "status", cerrablePermitido: true },
-    error: { icono: "❌", etiqueta: "Error", rol: "alert", cerrablePermitido: false },
-    bloqueo: { icono: "🔒", etiqueta: "Bloqueado", rol: "status", cerrablePermitido: false }
+    info: { iconoId: "info", etiqueta: "Información", rol: "status", cerrablePermitido: true },
+    exito: { iconoId: "check-circle", etiqueta: "Listo", rol: "status", cerrablePermitido: true },
+    aviso: { iconoId: "alerta", etiqueta: "Aviso", rol: "status", cerrablePermitido: true },
+    error: { iconoId: "alerta", etiqueta: "Error", rol: "alert", cerrablePermitido: false },
+    bloqueo: { iconoId: "candado", etiqueta: "Bloqueado", rol: "status", cerrablePermitido: false }
   };
+
+  function crearIconoSvg(idIcono, tamano) {
+    const t = String(tamano || 20);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(ns, "svg")
+        : document.createElement("svg");
+    svg.setAttribute("class", "icono" + (tamano === 16 ? " icono-sm" : ""));
+    svg.setAttribute("width", t);
+    svg.setAttribute("height", t);
+    svg.setAttribute("aria-hidden", "true");
+    const use =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(ns, "use")
+        : document.createElement("use");
+    use.setAttribute("href", "img/iconos.svg#" + idIcono);
+    svg.appendChild(use);
+    return svg;
+  }
 
   const NIVELES_TITULO = { h2: "h2", h3: "h3", h4: "h4", p: "p" };
 
@@ -83,11 +103,11 @@
       contenedor.id = opts.id.trim();
     }
 
-    // Icono visual (oculto a lectores de pantalla porque el texto ya comunica el tipo)
+    // Icono SVG del sprite (oculto a lectores de pantalla porque el texto ya comunica el tipo)
     const iconoEl = document.createElement("span");
     iconoEl.className = "alerta-icono";
     iconoEl.setAttribute("aria-hidden", "true");
-    iconoEl.textContent = cfg.icono;
+    iconoEl.appendChild(crearIconoSvg(cfg.iconoId, 20));
     contenedor.appendChild(iconoEl);
 
     const cuerpo = document.createElement("div");
@@ -148,7 +168,7 @@
       btnCerrar.setAttribute("type", "button");
       btnCerrar.className = "alerta-boton-cerrar";
       btnCerrar.setAttribute("aria-label", "Cerrar aviso");
-      btnCerrar.textContent = "×";
+      btnCerrar.appendChild(crearIconoSvg("x", 16));
       btnCerrar.addEventListener("click", function () {
         if (clave) {
           marcarCerrada(clave);

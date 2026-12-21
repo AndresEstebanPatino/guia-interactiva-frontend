@@ -183,9 +183,25 @@
     const estadoEnvioEl = contenedor.querySelector("#chat-estado-envio");
 
     function mostrarEstadoConexion(texto) {
-      if (estadoConexionEl) {
-        estadoConexionEl.textContent = texto || "";
+      if (!estadoConexionEl) {
+        return;
       }
+      estadoConexionEl.textContent = "";
+      if (!texto) {
+        return;
+      }
+      if (window.ALERTAS && typeof window.ALERTAS.crear === "function") {
+        const aviso = window.ALERTAS.crear({
+          tipo: "aviso",
+          mensaje: texto,
+          compacta: true
+        });
+        if (aviso) {
+          estadoConexionEl.appendChild(aviso);
+          return;
+        }
+      }
+      estadoConexionEl.textContent = texto;
     }
 
     function pintarLista() {

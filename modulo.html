@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/estilos.css">
   <script>
     // Aplica el tema guardado antes del primer pintado para evitar parpadeos al cambiar de página.
@@ -30,41 +31,31 @@
 <body>
   <a class="enlace-saltar" href="#contenido-principal">Saltar al contenido principal</a>
 
-  <header class="cabecera-sitio">
+  <header id="cabecera-sitio" class="cabecera-sitio">
     <div class="contenedor cabecera-contenido">
-      <a class="marca" href="index.html" aria-label="Ir al inicio de Ruta Frontend de Vacaciones">
-        <span class="marca-icono" aria-hidden="true">🧭</span>
+      <a class="marca" href="index.html" aria-label="Ir al inicio de Ruta Frontend">
+        <span class="marca-icono" aria-hidden="true">
+          <svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg>
+        </span>
         <span class="marca-texto">
           <strong>Ruta Frontend</strong>
-          <small>Cuaderno de ruta · 10.º grado</small>
         </span>
       </a>
 
       <nav class="nav-principal" aria-label="Navegación principal">
-        <ul class="nav-lista">
+        <ul id="nav-principal-lista" class="nav-lista">
           <li><a class="nav-enlace" href="index.html">Inicio</a></li>
-          <li><a class="nav-enlace" href="proyectos.html">Proyectos</a></li>
-          <li><a class="nav-enlace" href="competencias.html">Competencias</a></li>
-          <li><a class="nav-enlace" href="bitacora.html">Bitácora</a></li>
-          <li><a class="nav-enlace" href="mentor.html">Mentor</a></li>
+          <li><a class="nav-enlace" href="modulo.html?id=m0&amp;clase=m0-c00" aria-current="page">Cómo funciona</a></li>
         </ul>
       </nav>
 
       <div class="cabecera-utilidades">
-        <div id="bloque-progreso-cabecera" class="progreso-cabecera" aria-label="Progreso global en la ruta">
-          <span id="resumen-avance-cabecera" class="progreso-cabecera-texto">0% completado</span>
-          <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
-            <div id="barra-avance-cabecera" class="barra-progreso-relleno" style="width: 0%;"></div>
-          </div>
-          <span id="indicador-sincronizacion" class="indicador-sync sync-local" aria-live="polite">🔒 Inicia sesión para guardar</span>
-        </div>
+        <span id="indicador-sync-discreto" class="sync-discreto" hidden aria-live="polite"></span>
         <div id="contenedor-notificaciones" class="cabecera-notificaciones"></div>
         <div id="contenedor-sesion" class="cabecera-sesion"></div>
-        <button type="button" id="boton-tema" class="boton-tema" aria-label="Cambiar entre modo claro y oscuro">
-          <span aria-hidden="true">🌙</span><span>Oscuro</span>
-        </button>
       </div>
     </div>
+    <div id="barra-progreso-cabecera-fino" class="barra-cabecera-fino" hidden></div>
   </header>
 
   <div id="aviso-file-protocolo" class="aviso-sistema" role="status" hidden>
@@ -125,6 +116,7 @@
   <script src="js/proyectos.js"></script>
   <script src="js/progresion.js"></script>
   <script src="js/progreso.js"></script>
+  <script src="js/cabecera.js"></script>
   <script src="js/app.js"></script>
   <script src="js/notificaciones.js"></script>
   <script src="js/render-modulo.js"></script>

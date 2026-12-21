@@ -581,6 +581,13 @@
   }
 
   function pintarCabeceraSesion() {
+    if (window.CABECERA && typeof window.CABECERA.pintar === "function") {
+      window.CABECERA.pintar();
+      if (window.PROGRESO && typeof window.PROGRESO.actualizarIndicadorSync === "function") {
+        window.PROGRESO.actualizarIndicadorSync();
+      }
+      return;
+    }
     const contenedor = document.getElementById("contenedor-sesion");
     if (!contenedor) {
       return;

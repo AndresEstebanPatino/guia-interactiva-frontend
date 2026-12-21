@@ -5,329 +5,8 @@
    - Identidad fija de color e ícono para las 6 fases del ciclo
    ========================================================================== */
 
-:root {
-  color-scheme: light;
-  /* Paleta clara cálida tipo papel de cuaderno de campo */
-  --color-fondo: #faf6ee;
-  --color-punto-cuaderno: rgba(120, 96, 70, 0.14);
-  --color-superficie: #fffdf9;
-  --color-superficie-suave: #f2ebe0;
-  --color-superficie-pendiente: #fffaf0;
-  --color-borde: #ddd3c3;
-  --color-borde-control: #6d6358;
-
-  --color-texto: #1f1b16;
-  --color-texto-secundario: #52493f;
-  --color-texto-sobre-primario: #ffffff;
-  --color-texto-sobre-fase: #ffffff;
-
-  /* Verde cafetal principal (contraste >= 7.5:1 con texto blanco) */
-  --color-primario: #1f5e43;
-  --color-primario-oscuro: #164631;
-  --color-primario-texto: #164631;
-  --color-primario-suave: #e6f3ec;
-
-  /* Acento cálido (café tostado / terracota) */
-  --color-acento: #b85312;
-  --color-acento-texto: #863809;
-  --color-acento-suave: #fef2e4;
-
-  /* Recursos por confirmar (PENDIENTE) */
-  --color-pendiente-fondo: #fef3d6;
-  --color-pendiente-borde: #b45309;
-  --color-pendiente-texto: #78350f;
-
-  /* Botón de GitHub (modo claro: #24292f con texto blanco, contraste 14.6:1) */
-  --color-github-fondo: #24292f;
-  --color-github-texto: #ffffff;
-  --color-github-borde: #24292f;
-  --color-github-hover: #32383f;
-
-  /* Alertas / prohibiciones */
-  --color-peligro: #b42318;
-  --color-peligro-texto: #912018;
-  --color-peligro-suave: #fef3f2;
-
-  /* Sistema de alertas unificado (WCAG AA/AAA en modo claro) */
-  --alerta-info-fondo: #e8f1fa;
-  --alerta-info-borde: #2b6cb0;
-  --alerta-info-texto: #143d6b;
-
-  --alerta-exito-fondo: #e5f5ec;
-  --alerta-exito-borde: #1f5e43;
-  --alerta-exito-texto: #13422e;
-
-  --alerta-aviso-fondo: #fef5e1;
-  --alerta-aviso-borde: #b7791f;
-  --alerta-aviso-texto: #6b3e06;
-
-  --alerta-error-fondo: #fdecec;
-  --alerta-error-borde: #b42318;
-  --alerta-error-texto: #7a1410;
-
-  --alerta-bloqueo-fondo: #fdf2dc;
-  --alerta-bloqueo-borde: #9a5508;
-  --alerta-bloqueo-texto: #5e3103;
-
-  /* Nivel retador (práctica nivel 3) */
-  --color-retador-fondo: #efeafb;
-  --color-retador-texto: #472d8a;
-
-  /* Línea del mapa de ruta y anillos */
-  --color-sendero: #c7bba7;
-  --color-anillo-pista: #e4dbcd;
-
-  /* Foco de teclado de altísimo contraste */
-  --color-foco: #1d4ed8;
-
-  /* Bloques de código */
-  --color-codigo-cabecera: #262320;
-  --color-codigo-fondo: #1b1917;
-  --color-codigo-texto: #f5f0e6;
-  --color-codigo-borde: #3a342e;
-
-  /* Identidad fija de las 6 fases del ciclo (modo claro) */
-  --fase-reto: #b84a14;
-  --fase-reto-texto: #8a3309;
-  --fase-reto-suave: #fff2ea;
-
-  --fase-explora: #1d5b8c;
-  --fase-explora-texto: #154368;
-  --fase-explora-suave: #edf5fc;
-
-  --fase-practica: #5b3fa6;
-  --fase-practica-texto: #442c85;
-  --fase-practica-suave: #f3effd;
-
-  --fase-construye: #1f5e43;
-  --fase-construye-texto: #164631;
-  --fase-construye-suave: #e6f3ec;
-
-  --fase-reflexiona: #8c5a08;
-  --fase-reflexiona-texto: #6b4304;
-  --fase-reflexiona-suave: #fdf5e3;
-
-  --fase-evalua: #8f294a;
-  --fase-evalua-texto: #6e1d37;
-  --fase-evalua-suave: #fceef2;
-
-  /* Tipografía: Google Fonts con respaldo del sistema para uso offline (file://) */
-  --fuente-base: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fuente-codigo: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  --radio-pequeno: 8px;
-  --radio-medio: 14px;
-  --radio-grande: 18px;
-  --sombra-cuaderno: 0 3px 12px rgba(31, 27, 22, 0.06);
-  --sombra-destacada: 0 8px 24px rgba(184, 83, 18, 0.14);
-  --ancho-maximo: 1120px;
-}
-
-/* ==========================================================================
-   Modo oscuro: automático (prefers-color-scheme) o elegido con el botón
-   ========================================================================== */
-
-:root[data-tema="oscuro"] {
-  color-scheme: dark;
-  --color-fondo: #141210;
-  --color-punto-cuaderno: rgba(235, 220, 198, 0.07);
-  --color-superficie: #1e1b18;
-  --color-superficie-suave: #2a2520;
-  --color-superficie-pendiente: #252019;
-  --color-borde: #3d362f;
-  --color-borde-control: #8e8275;
-
-  --color-texto: #f5f0e6;
-  --color-texto-secundario: #cbc1b2;
-  --color-texto-sobre-primario: #ffffff;
-  --color-texto-sobre-fase: #141210;
-
-  --color-primario: #246d4e;
-  --color-primario-oscuro: #1c563d;
-  --color-primario-texto: #72d6a6;
-  --color-primario-suave: #162e23;
-
-  --color-acento: #e8924d;
-  --color-acento-texto: #f7b77e;
-  --color-acento-suave: #332012;
-
-  --color-pendiente-fondo: #322611;
-  --color-pendiente-borde: #d99738;
-  --color-pendiente-texto: #f8d288;
-
-  /* Botón de GitHub en modo oscuro (contraste 11.4:1) */
-  --color-github-fondo: #2d333b;
-  --color-github-texto: #f5f0e6;
-  --color-github-borde: #768390;
-  --color-github-hover: #3b434d;
-
-  --color-peligro: #e05246;
-  --color-peligro-texto: #fca5a5;
-  --color-peligro-suave: #331717;
-
-  /* Sistema de alertas unificado (WCAG AA/AAA en modo oscuro) */
-  --alerta-info-fondo: #16283b;
-  --alerta-info-borde: #63a4e8;
-  --alerta-info-texto: #d6e9ff;
-
-  --alerta-exito-fondo: #132b20;
-  --alerta-exito-borde: #4db88a;
-  --alerta-exito-texto: #d2f4e4;
-
-  --alerta-aviso-fondo: #2d2210;
-  --alerta-aviso-borde: #e3a742;
-  --alerta-aviso-texto: #fce7bd;
-
-  --alerta-error-fondo: #331616;
-  --alerta-error-borde: #f0746b;
-  --alerta-error-texto: #ffd8d5;
-
-  --alerta-bloqueo-fondo: #32210e;
-  --alerta-bloqueo-borde: #f0ad4e;
-  --alerta-bloqueo-texto: #ffe8c2;
-
-  --color-retador-fondo: #251d3a;
-  --color-retador-texto: #c9b8fa;
-
-  --color-sendero: #4c433a;
-  --color-anillo-pista: #38312a;
-
-  --color-foco: #7cb3ff;
-
-  --color-codigo-cabecera: #27231f;
-  --color-codigo-fondo: #11100e;
-  --color-codigo-texto: #f5f0e6;
-  --color-codigo-borde: #3d362f;
-
-  /* 6 fases adaptadas a modo oscuro (contraste AA/AAA verificado) */
-  --fase-reto: #f08a54;
-  --fase-reto-texto: #ffb992;
-  --fase-reto-suave: #331d13;
-
-  --fase-explora: #6bb4ea;
-  --fase-explora-texto: #a3d4f8;
-  --fase-explora-suave: #142535;
-
-  --fase-practica: #a991f5;
-  --fase-practica-texto: #cdc0fa;
-  --fase-practica-suave: #231b38;
-
-  --fase-construye: #59c493;
-  --fase-construye-texto: #92e3bc;
-  --fase-construye-suave: #142b21;
-
-  --fase-reflexiona: #e5b44d;
-  --fase-reflexiona-texto: #f6d586;
-  --fase-reflexiona-suave: #2e230e;
-
-  --fase-evalua: #e87fa0;
-  --fase-evalua-texto: #f7b3c9;
-  --fase-evalua-suave: #331620;
-
-  --sombra-cuaderno: 0 4px 16px rgba(0, 0, 0, 0.35);
-  --sombra-destacada: 0 8px 24px rgba(232, 146, 77, 0.16);
-}
-
-/* Si el usuario NO eligió modo claro manualmente, respetamos el tema oscuro del sistema */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) {
-    color-scheme: dark;
-    --color-fondo: #141210;
-    --color-punto-cuaderno: rgba(235, 220, 198, 0.07);
-    --color-superficie: #1e1b18;
-    --color-superficie-suave: #2a2520;
-    --color-superficie-pendiente: #252019;
-    --color-borde: #3d362f;
-    --color-borde-control: #8e8275;
-
-    --color-texto: #f5f0e6;
-    --color-texto-secundario: #cbc1b2;
-    --color-texto-sobre-primario: #ffffff;
-    --color-texto-sobre-fase: #141210;
-
-    --color-primario: #246d4e;
-    --color-primario-oscuro: #1c563d;
-    --color-primario-texto: #72d6a6;
-    --color-primario-suave: #162e23;
-
-    --color-acento: #e8924d;
-    --color-acento-texto: #f7b77e;
-    --color-acento-suave: #332012;
-
-    --color-pendiente-fondo: #322611;
-    --color-pendiente-borde: #d99738;
-    --color-pendiente-texto: #f8d288;
-
-    --color-github-fondo: #2d333b;
-    --color-github-texto: #f5f0e6;
-    --color-github-borde: #768390;
-    --color-github-hover: #3b434d;
-
-    --color-peligro: #e05246;
-    --color-peligro-texto: #fca5a5;
-    --color-peligro-suave: #331717;
-
-    --alerta-info-fondo: #16283b;
-    --alerta-info-borde: #63a4e8;
-    --alerta-info-texto: #d6e9ff;
-
-    --alerta-exito-fondo: #132b20;
-    --alerta-exito-borde: #4db88a;
-    --alerta-exito-texto: #d2f4e4;
-
-    --alerta-aviso-fondo: #2d2210;
-    --alerta-aviso-borde: #e3a742;
-    --alerta-aviso-texto: #fce7bd;
-
-    --alerta-error-fondo: #331616;
-    --alerta-error-borde: #f0746b;
-    --alerta-error-texto: #ffd8d5;
-
-    --alerta-bloqueo-fondo: #32210e;
-    --alerta-bloqueo-borde: #f0ad4e;
-    --alerta-bloqueo-texto: #ffe8c2;
-
-    --color-retador-fondo: #251d3a;
-    --color-retador-texto: #c9b8fa;
-
-    --color-sendero: #4c433a;
-    --color-anillo-pista: #38312a;
-
-    --color-foco: #7cb3ff;
-
-    --color-codigo-cabecera: #27231f;
-    --color-codigo-fondo: #11100e;
-    --color-codigo-texto: #f5f0e6;
-    --color-codigo-borde: #3d362f;
-
-    --fase-reto: #f08a54;
-    --fase-reto-texto: #ffb992;
-    --fase-reto-suave: #331d13;
-
-    --fase-explora: #6bb4ea;
-    --fase-explora-texto: #a3d4f8;
-    --fase-explora-suave: #142535;
-
-    --fase-practica: #a991f5;
-    --fase-practica-texto: #cdc0fa;
-    --fase-practica-suave: #231b38;
-
-    --fase-construye: #59c493;
-    --fase-construye-texto: #92e3bc;
-    --fase-construye-suave: #142b21;
-
-    --fase-reflexiona: #e5b44d;
-    --fase-reflexiona-texto: #f6d586;
-    --fase-reflexiona-suave: #2e230e;
-
-    --fase-evalua: #e87fa0;
-    --fase-evalua-texto: #f7b3c9;
-    --fase-evalua-suave: #331620;
-
-    --sombra-cuaderno: 0 4px 16px rgba(0, 0, 0, 0.35);
-    --sombra-destacada: 0 8px 24px rgba(232, 146, 77, 0.16);
-  }
-}
+/* Las variables de color, tipografía, espaciado, radios, sombras y tema
+   se definen en css/tokens.css (cargado antes de este archivo). */
 
 /* ==========================================================================
    Asignación de tema por fase mediante data-fase-tema="..."
@@ -385,19 +64,23 @@ html {
 
 body {
   margin: 0;
-  font-family: var(--fuente-base);
-  font-size: 1rem;
-  line-height: 1.65;
-  color: var(--color-texto);
-  background-color: var(--color-fondo);
-  /* Trama sutil de puntos como libreta de campo / cuaderno de ruta */
-  background-image: radial-gradient(var(--color-punto-cuaderno) 1.2px, transparent 1.2px);
-  background-size: 24px 24px;
+  font-family: var(--fuente-ui);
+  font-size: var(--texto-base);
+  line-height: var(--interlineado-texto);
+  color: var(--texto);
+  background-color: var(--fondo);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   /* overflow-x: clip evita scroll horizontal sin romper position: sticky */
   overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--interlineado-titulo);
 }
 
 img {
@@ -4980,5 +4663,623 @@ a.clase-sidebar-item:hover {
 @media (prefers-reduced-motion: reduce) {
   .toast-item {
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   REDISEÑO ENTREGA 1 — Cabecera 64 px, menú de usuario, tema y guía visual
+   Usa directamente los tokens de css/tokens.css
+   ========================================================================== */
+
+.cabecera-sitio {
+  background-color: var(--superficie);
+  border-bottom: 1px solid var(--borde);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.cabecera-contenido {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  min-height: var(--alto-cabecera);
+  padding-top: var(--esp-2);
+  padding-bottom: var(--esp-2);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+  color: var(--texto);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.marca-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radio-m);
+  background-color: var(--primario-suave);
+  border: 1.5px solid var(--primario);
+  color: var(--primario);
+  flex-shrink: 0;
+}
+
+.marca-texto strong {
+  font-size: var(--texto-base);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--texto);
+}
+
+/* Navegación principal: oculta en móvil (< 768 px, va en el drawer) */
+.nav-principal {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: var(--esp-4);
+}
+
+.nav-lista {
+  list-style: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+}
+
+.nav-enlace {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 44px;
+  padding: 0 var(--esp-3);
+  border-radius: var(--radio-s);
+  color: var(--texto-suave);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: var(--texto-xs);
+  white-space: nowrap;
+  transition: color var(--transicion-rapida), background-color var(--transicion-rapida);
+}
+
+.nav-enlace:hover {
+  color: var(--texto);
+  background-color: var(--superficie-2);
+}
+
+.nav-enlace[aria-current="page"] {
+  background-color: transparent;
+  color: var(--primario);
+  font-weight: 700;
+}
+
+.nav-enlace[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: var(--esp-3);
+  right: var(--esp-3);
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: var(--radio-pastilla);
+  background-color: var(--primario);
+}
+
+.nav-insignia {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radio-pastilla);
+  background-color: var(--acento);
+  color: var(--sobre-primario);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cabecera-derecha {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Barra fina de progreso del estudiante (3 px al borde inferior de la cabecera) */
+.barra-cabecera-fino {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background-color: var(--superficie-2);
+  overflow: hidden;
+}
+
+.barra-cabecera-fino-relleno {
+  height: 100%;
+  background-color: var(--primario);
+  transition: width var(--transicion-base);
+}
+
+/* Indicador discreto de sincronización junto a la campana */
+.sync-discreto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radio-pastilla);
+  color: var(--texto-suave);
+}
+
+.sync-discreto-ok {
+  color: var(--exito);
+}
+
+.sync-discreto-aviso {
+  color: var(--aviso);
+}
+
+.spinner-mini {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+  border-top-color: var(--primario);
+  animation: giro-sync 700ms linear infinite;
+}
+
+@keyframes giro-sync {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Botón solo de icono (área táctil >= 40 px / 44 px en móvil) */
+.boton-icono {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-s);
+  background-color: transparent;
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida), border-color var(--transicion-rapida), color var(--transicion-rapida);
+}
+
+.boton-icono:hover {
+  background-color: var(--superficie-2);
+  border-color: var(--borde-control);
+}
+
+.boton-icono:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* Variantes de botones consistentes (32 / 40 / 48 px) */
+.boton-sm {
+  min-height: 32px;
+  padding: var(--esp-1) var(--esp-3);
+  font-size: var(--texto-xs);
+}
+
+.boton-lg {
+  min-height: 48px;
+  padding: var(--esp-3) var(--esp-6);
+  font-size: var(--texto-base);
+}
+
+.boton-fantasma {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  min-height: 40px;
+  padding: var(--esp-2) var(--esp-4);
+  border: 1px solid transparent;
+  border-radius: var(--radio-s);
+  background-color: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida), color var(--transicion-rapida);
+}
+
+.boton-fantasma:hover {
+  background-color: var(--superficie-2);
+}
+
+.boton-peligro {
+  background-color: var(--error);
+  border-color: var(--error);
+  color: var(--sobre-primario);
+}
+
+/* Acciones sin sesión en cabecera */
+.cabecera-acciones-anon {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.menu-local-wrap,
+.menu-usuario-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+/* Botón disparador del menú de usuario */
+.boton-menu-usuario {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 40px;
+  padding: var(--esp-1) var(--esp-2) var(--esp-1) var(--esp-1);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pastilla);
+  background-color: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida), border-color var(--transicion-rapida);
+}
+
+.boton-menu-usuario:hover {
+  background-color: var(--superficie-2);
+  border-color: var(--borde-control);
+}
+
+.boton-menu-usuario:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.boton-menu-usuario .sesion-handle {
+  display: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Popover compartido (menú de usuario y login de prueba local) */
+.popover-menu {
+  position: absolute;
+  top: calc(100% + var(--esp-2));
+  right: 0;
+  width: min(280px, calc(100vw - var(--esp-6)));
+  padding: var(--esp-4);
+  background-color: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-l);
+  box-shadow: var(--sombra-2);
+  z-index: 60;
+}
+
+.menu-usuario-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.menu-usuario-identidad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-1);
+  padding-bottom: var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+}
+
+.menu-usuario-identidad strong {
+  font-size: var(--texto-base);
+  color: var(--texto);
+}
+
+.menu-usuario-subtitulo {
+  display: block;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--texto-suave);
+  margin: 0 0 var(--esp-2);
+}
+
+.menu-usuario-progreso {
+  padding-bottom: var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+}
+
+.menu-usuario-progreso-fila {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--texto);
+  margin-bottom: var(--esp-2);
+}
+
+.selector-tema-tres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-1);
+  padding: var(--esp-1);
+  border-radius: var(--radio-m);
+  background-color: var(--superficie-2);
+}
+
+.boton-tema-opcion {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--esp-1);
+  border: 1px solid transparent;
+  border-radius: var(--radio-s);
+  background-color: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida), color var(--transicion-rapida);
+}
+
+.boton-tema-opcion:hover {
+  color: var(--texto);
+}
+
+.boton-tema-opcion-activo {
+  background-color: var(--superficie);
+  border-color: var(--borde);
+  color: var(--primario);
+  font-weight: 700;
+}
+
+.menu-usuario-pie {
+  padding-top: var(--esp-2);
+  border-top: 1px solid var(--borde);
+}
+
+.boton-menu-salir {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--esp-2) var(--esp-3);
+  border: none;
+  border-radius: var(--radio-s);
+  background-color: transparent;
+  color: var(--error);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida);
+}
+
+.boton-menu-salir:hover {
+  background-color: var(--error-suave);
+}
+
+/* Panel deslizante móvil (< 768 px) */
+.solo-movil-cabecera {
+  display: inline-flex;
+}
+
+.drawer-movil-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(18, 17, 16, 0.55);
+  z-index: 80;
+}
+
+.drawer-cabecera-movil {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 86vw);
+  padding: var(--esp-5);
+  background-color: var(--superficie);
+  border-left: 1px solid var(--borde);
+  box-shadow: var(--sombra-2);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  overflow-y: auto;
+}
+
+.drawer-movil-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+}
+
+.drawer-nav-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+
+.drawer-nav-enlace {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: 44px;
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--radio-m);
+  color: var(--texto);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.drawer-nav-enlace[aria-current="page"] {
+  background-color: var(--primario-suave);
+  color: var(--primario);
+  font-weight: 700;
+}
+
+/* Estado vacío consistente */
+.estado-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--esp-3);
+  padding: var(--esp-8) var(--esp-5);
+  background-color: var(--superficie);
+  border: 1px dashed var(--borde-control);
+  border-radius: var(--radio-l);
+  color: var(--texto-suave);
+}
+
+.estado-vacio-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radio-pastilla);
+  background-color: var(--superficie-2);
+  color: var(--primario);
+}
+
+.estado-vacio h3 {
+  margin: 0;
+  font-size: var(--texto-lg);
+  color: var(--texto);
+}
+
+.estado-vacio p {
+  margin: 0;
+  max-width: 46ch;
+}
+
+/* Pestañas con subrayado limpio */
+.pestanas-subrayado {
+  display: flex;
+  gap: var(--esp-2);
+  border-bottom: 1px solid var(--borde);
+  overflow-x: auto;
+}
+
+.pestana-subrayado-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 44px;
+  padding: var(--esp-2) var(--esp-3);
+  border: none;
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pestana-subrayado-btn[aria-selected="true"] {
+  color: var(--primario);
+  font-weight: 700;
+}
+
+.pestana-subrayado-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  background-color: var(--primario);
+}
+
+/* En móvil ocultamos el botón de menú de usuario duplicado? No: mostramos solo avatar + chevron o menú móvil */
+@media (max-width: 767px) {
+  .boton-github span {
+    font-size: var(--texto-xs);
+  }
+  .boton-menu-usuario {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .nav-principal {
+    display: block;
+  }
+
+  .solo-movil-cabecera {
+    display: none;
+  }
+
+  .boton-menu-usuario .sesion-handle {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner-mini {
+    animation: none;
+  }
+  .barra-cabecera-fino-relleno,
+  .nav-enlace,
+  .boton-icono,
+  .boton-menu-usuario {
+    transition: none;
   }
 }

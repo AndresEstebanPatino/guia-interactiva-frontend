@@ -68,6 +68,7 @@
 
   let entregasUsuarioMapa = {};
   let validacionesUsuarioLista = [];
+  let mensajesNoLeidosPortada = { total: 0, primerModuloId: null };
   let resumenMentorPortada = {
     cargado: false,
     porRevisar: 0,
@@ -303,6 +304,9 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     if (bloqueCabecera) {
       bloqueCabecera.hidden = !mostrarProgreso;
     }
+    if (window.CABECERA && typeof window.CABECERA.actualizarBarraProgresoFina === "function") {
+      window.CABECERA.actualizarBarraProgresoFina();
+    }
     if (!mostrarProgreso || !RUTA || !Array.isArray(RUTA.modulos)) {
       return;
     }
@@ -386,6 +390,46 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       nuevoMapa[fila.modulo_id] = fila;
     });
     entregasUsuarioMapa = nuevoMapa;
+
+    // También contamos mensajes sin leer del estudiante para el aviso en portada.
+    if (rol === "estudiante" && window.PROYECTOS) {
+      const uid = estadoSesion.sesion.user.id;
+      const [resMsgs, resLects] = await Promise.all([
+        cliente
+          .from("mensajes_entrega")
+          .select("id, modulo_id, autor_id, creado_en")
+          .eq("estudiante_id", uid),
+        cliente
+          .from("lecturas_entrega")
+          .select("modulo_id, leido_hasta")
+          .eq("usuario_id", uid)
+          .eq("estudiante_id", uid)
+      ]);
+      if (!resMsgs.error && Array.isArray(resMsgs.data)) {
+        const porMod = {};
+        resMsgs.data.forEach(function (m) {
+          if (!porMod[m.modulo_id]) porMod[m.modulo_id] = [];
+          porMod[m.modulo_id].push(m);
+        });
+        const lects = {};
+        if (!resLects.error && Array.isArray(resLects.data)) {
+          resLects.data.forEach(function (l) {
+            lects[l.modulo_id] = l.leido_hasta;
+          });
+        }
+        let total = 0;
+        let primerMod = null;
+        Object.keys(porMod).forEach(function (modId) {
+          const n = window.PROYECTOS.contarNoLeidos(porMod[modId], lects[modId] || null, uid);
+          if (n > 0) {
+            total += n;
+            if (!primerMod) primerMod = modId;
+          }
+        });
+        mensajesNoLeidosPortada = { total: total, primerModuloId: primerMod };
+      }
+    }
+
     return { data: entregasUsuarioMapa, error: null };
   }
 
@@ -586,6 +630,9 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
   }
 
   function iniciarSelectorTema() {
+    if (window.CABECERA && typeof window.CABECERA.obtenerPreferenciaTema === "function") {
+      return;
+    }
     const temaInicial = detectarTemaActivo();
     aplicarTema(temaInicial);
 
@@ -639,6 +686,20 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       })
       .join("");
 
+    const alertasMentorHtml = [
+      r.porRevisar > 0
+        ? `<div class="alerta alerta-aviso" role="status"><span class="alerta-icono" aria-hidden="true">📥</span><div class="alerta-cuerpo"><p class="alerta-titulo">${r.porRevisar === 1 ? "1 entrega por revisar" : r.porRevisar + " entregas por revisar"}</p><div class="alerta-acciones"><a class="boton boton-secundario" href="mentor.html">Ir a la bandeja →</a></div></div></div>`
+        : "",
+      r.pendientes > 0
+        ? `<div class="alerta alerta-info" role="status"><span class="alerta-icono" aria-hidden="true">👤</span><div class="alerta-cuerpo"><p class="alerta-titulo">${r.pendientes === 1 ? "1 estudiante espera aprobación" : r.pendientes + " estudiantes esperan aprobación"}</p><div class="alerta-acciones"><a class="boton boton-secundario" href="mentor.html">Revisar pendientes →</a></div></div></div>`
+        : "",
+      r.inactivos > 0
+        ? `<div class="alerta alerta-aviso" role="status"><span class="alerta-icono" aria-hidden="true">⚠️</span><div class="alerta-cuerpo"><p class="alerta-titulo">${r.inactivos === 1 ? "1 estudiante lleva más de 3 días sin actividad" : r.inactivos + " estudiantes llevan más de 3 días sin actividad"}</p><div class="alerta-acciones"><a class="boton boton-secundario" href="mentor.html">Ver estudiantes →</a></div></div></div>`
+        : ""
+    ]
+      .filter(Boolean)
+      .join("");
+
     contenedorPrincipal.innerHTML = `
       <section class="hero" aria-labelledby="titulo-portada">
         <span class="etiqueta etiqueta-acento">🧑‍🏫 Vista de mentor</span>
@@ -651,6 +712,12 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
           <a class="boton boton-secundario" href="proyectos.html">Ver proyectos</a>
         </div>
       </section>
+
+      ${
+        alertasMentorHtml
+          ? `<section class="seccion-bloque" aria-label="Avisos del mentor" style="display:grid; gap:0.75rem;">${alertasMentorHtml}</section>`
+          : ""
+      }
 
       <section class="seccion-bloque" aria-label="Resumen de pendientes del mentor">
         <div class="resumen-metricas">
@@ -972,9 +1039,83 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       `
       : "";
 
+    // Avisos contextuales de la portada del estudiante (cambios pedidos, mensajes nuevos, proyecto listo)
+    let avisosEstudianteHtml = "";
+    if (esEstudiante) {
+      const listaAvisosEst = [];
+      const cambiosMods = RUTA.modulos
+        .filter(function (m) {
+          return entregasUsuarioMapa[m.id] && entregasUsuarioMapa[m.id].estado === "cambios";
+        })
+        .slice(0, 3);
+
+      cambiosMods.forEach(function (m) {
+        const com = entregasUsuarioMapa[m.id].comentario_mentor || "";
+        listaAvisosEst.push(`
+          <div class="alerta alerta-aviso" role="status">
+            <span class="alerta-icono" aria-hidden="true">🔧</span>
+            <div class="alerta-cuerpo">
+              <p class="alerta-titulo">Tu mentor te pidió cambios en ${escaparHtml(m.construye ? m.construye.titulo : m.titulo)}</p>
+              ${com ? `<p class="alerta-mensaje">${escaparHtml(com)}</p>` : ""}
+              <div class="alerta-acciones">
+                <a class="boton boton-secundario" href="proyecto.html?id=${encodeURIComponent(m.id)}">Ver entrega y corregir →</a>
+              </div>
+            </div>
+          </div>
+        `);
+      });
+
+      if (mensajesNoLeidosPortada.total > 0) {
+        const hrefMsg = mensajesNoLeidosPortada.primerModuloId
+          ? "proyecto.html?id=" + encodeURIComponent(mensajesNoLeidosPortada.primerModuloId)
+          : "proyectos.html";
+        const nMsg = mensajesNoLeidosPortada.total;
+        listaAvisosEst.push(`
+          <div class="alerta alerta-info" role="status">
+            <span class="alerta-icono" aria-hidden="true">💬</span>
+            <div class="alerta-cuerpo">
+              <p class="alerta-titulo">Tienes ${nMsg} ${nMsg === 1 ? "mensaje nuevo" : "mensajes nuevos"} de tu mentor</p>
+              <div class="alerta-acciones">
+                <a class="boton boton-secundario" href="${hrefMsg}">Leer conversación →</a>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      if (window.PROYECTOS && window.PROGRESION) {
+        const listo = RUTA.modulos.find(function (m) {
+          const ent = entregasUsuarioMapa[m.id];
+          if (ent && ent.estado && ent.estado !== "sin_entregar") return false;
+          if (!window.PROGRESION.moduloDesbloqueado(m.id, datosProgreso, entregasUsuarioMapa)) return false;
+          const modEst = PROGRESO.obtenerModulo(datosProgreso, m.id);
+          return window.PROYECTOS.faltantesParaEntregar(m.id, modEst.clasesVistas).length === 0;
+        });
+        if (listo) {
+          listaAvisosEst.push(`
+            <div class="alerta alerta-info" role="status">
+              <span class="alerta-icono" aria-hidden="true">🟢</span>
+              <div class="alerta-cuerpo">
+                <p class="alerta-titulo">Listo para entregar: ${escaparHtml(listo.construye ? listo.construye.titulo : listo.titulo)}</p>
+                <p class="alerta-mensaje">Ya viste todas las clases requeridas de ${escaparHtml(listo.id)}. Puedes enviar tu entrega a tu mentor.</p>
+                <div class="alerta-acciones">
+                  <a class="boton boton-primario" href="proyecto.html?id=${encodeURIComponent(listo.id)}">Ir a entregar →</a>
+                </div>
+              </div>
+            </div>
+          `);
+        }
+      }
+
+      if (listaAvisosEst.length > 0) {
+        avisosEstudianteHtml = `<section class="seccion-bloque" aria-label="Tus avisos" style="display:grid; gap:0.75rem;">${listaAvisosEst.join("")}</section>`;
+      }
+    }
+
     contenedorPrincipal.innerHTML = `
       ${bloquePendienteHtml}
       ${bloqueHeroHtml}
+      ${avisosEstudianteHtml}
       ${seccionProgresoGlobalHtml}
 
       <section class="seccion-bloque" aria-labelledby="titulo-mapa">
@@ -1236,13 +1377,20 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
 
         <section class="tarjeta" style="margin-bottom: 1.5rem;" aria-labelledby="titulo-resumen-competencias">
           <h2 id="titulo-resumen-competencias">Nivel más alto validado por tu mentor</h2>
-          <p style="color: var(--color-texto-secundario);">
-            ${
-              hayValidaciones
-                ? "Este balance se actualiza con las competencias que tu mentor ha evaluado en tus proyectos revisados."
-                : "Todavía no tienes competencias validadas. Entrega tu primer proyecto desde Proyectos para construir tu balance."
-            }
-          </p>
+          ${
+            hayValidaciones
+              ? `<p style="color: var(--color-texto-secundario);">Este balance se actualiza con las competencias que tu mentor ha evaluado en tus proyectos revisados.</p>`
+              : `<div class="alerta alerta-info" role="status" style="margin-bottom: 1rem;">
+                   <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+                   <div class="alerta-cuerpo">
+                     <p class="alerta-titulo">Tus competencias se validan cuando tu mentor revisa tus proyectos</p>
+                     <p class="alerta-mensaje">Entrega tu primer proyecto para empezar a validar competencias reales en tu balance.</p>
+                     <div class="alerta-acciones">
+                       <a class="boton boton-primario" href="proyectos.html">Ir a Proyectos →</a>
+                     </div>
+                   </div>
+                 </div>`
+          }
           <ul class="lista-barras-competencias">
             ${barrasHtml}
           </ul>
@@ -1376,6 +1524,9 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
           function () {
             if (estadoCopiado) {
               estadoCopiado.textContent = "Plantilla copiada. Pégala en semana-X.md dentro de tu repo mi-bitacora.";
+            }
+            if (window.TOASTS) {
+              window.TOASTS.mostrar({ tipo: "exito", mensaje: "Plantilla semanal copiada al portapapeles" });
             }
             anunciar("Plantilla semanal de bitácora copiada al portapapeles.");
           },

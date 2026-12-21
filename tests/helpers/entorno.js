@@ -24,6 +24,7 @@ const SCRIPTS_BASE = [
   "js/progresion.js",
   "js/mentor-datos.js",
   "js/progreso.js",
+  "js/cabecera.js",
   "js/app.js",
   "js/notificaciones.js"
 ];
@@ -79,6 +80,36 @@ function textoRecursivo(nodo) {
   return nodo._textoPropio || "";
 }
 
+function serializarNodoHtml(nodo) {
+  if (!nodo) return "";
+  const escaparTxt = (t) =>
+    String(t)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  const escaparAttr = (t) => escaparTxt(t).replace(/"/g, "&quot;");
+  const tag = String(nodo.tagName || "div").toLowerCase();
+  const partes = [];
+  if (nodo.id) partes.push(`id="${escaparAttr(nodo.id)}"`);
+  if (nodo.className) partes.push(`class="${escaparAttr(nodo.className)}"`);
+  if (nodo._attrs) {
+    Object.keys(nodo._attrs).forEach((k) => {
+      if (k === "id" || k === "class") return;
+      partes.push(`${k}="${escaparAttr(nodo._attrs[k])}"`);
+    });
+  }
+  if (nodo.hidden) partes.push("hidden");
+  if (nodo.disabled) partes.push("disabled");
+  const attrStr = partes.length ? " " + partes.join(" ") : "";
+  const interno =
+    nodo.children && nodo.children.length > 0
+      ? nodo.children.map(serializarNodoHtml).join("")
+      : nodo._innerHTML
+        ? nodo._innerHTML
+        : escaparTxt(nodo._textoPropio || "");
+  return `<${tag}${attrStr}>${interno}</${tag}>`;
+}
+
 function crearElementoMinimo(tag = "div", id = "") {
   const attrs = {};
   const listeners = {};
@@ -87,13 +118,26 @@ function crearElementoMinimo(tag = "div", id = "") {
   const el = {
     tagName: String(tag).toUpperCase(),
     id,
-    innerHTML: "",
+    _attrs: attrs,
+    _innerHTML: "",
+    get innerHTML() {
+      if (el.children && el.children.length > 0) {
+        return el.children.map(serializarNodoHtml).join("");
+      }
+      return el._innerHTML;
+    },
+    set innerHTML(v) {
+      el._innerHTML = v === null || v === undefined ? "" : String(v);
+      el.children = [];
+      el._textoPropio = "";
+    },
     _textoPropio: "",
     get textContent() {
       return textoRecursivo(el);
     },
     set textContent(v) {
       el._textoPropio = v === null || v === undefined ? "" : String(v);
+      el._innerHTML = "";
       el.children = [];
     },
     value: "",
@@ -334,9 +378,13 @@ async function crearEntorno(opciones = {}) {
   const elementosPorId = {};
 
   const idsEstandar = [
+    "cabecera-sitio",
+    "nav-principal-lista",
     "contenido-principal",
     "contenedor-sesion",
     "contenedor-notificaciones",
+    "indicador-sync-discreto",
+    "barra-progreso-cabecera-fino",
     "zona-alertas-globales",
     "bloque-progreso-cabecera",
     "indicador-sincronizacion",
@@ -351,6 +399,11 @@ async function crearEntorno(opciones = {}) {
   idsEstandar.forEach((id) => {
     elementosPorId[id] = crearElementoMinimo("div", id);
   });
+  elementosPorId["cabecera-sitio"].appendChild(elementosPorId["nav-principal-lista"]);
+  elementosPorId["cabecera-sitio"].appendChild(elementosPorId["indicador-sync-discreto"]);
+  elementosPorId["cabecera-sitio"].appendChild(elementosPorId["contenedor-notificaciones"]);
+  elementosPorId["cabecera-sitio"].appendChild(elementosPorId["contenedor-sesion"]);
+  elementosPorId["cabecera-sitio"].appendChild(elementosPorId["barra-progreso-cabecera-fino"]);
   elementosPorId["bloque-progreso-cabecera"].className = "progreso-cabecera";
   elementosPorId["bloque-progreso-cabecera"].appendChild(elementosPorId["resumen-avance-cabecera"]);
   elementosPorId["bloque-progreso-cabecera"].appendChild(elementosPorId["barra-avance-cabecera"]);
@@ -363,6 +416,11 @@ async function crearEntorno(opciones = {}) {
   body.dataset.pagina = pagina;
   idsEstandar.forEach((id) => {
     if (
+      id !== "nav-principal-lista" &&
+      id !== "indicador-sync-discreto" &&
+      id !== "contenedor-notificaciones" &&
+      id !== "contenedor-sesion" &&
+      id !== "barra-progreso-cabecera-fino" &&
       id !== "resumen-avance-cabecera" &&
       id !== "barra-avance-cabecera" &&
       id !== "indicador-sincronizacion"

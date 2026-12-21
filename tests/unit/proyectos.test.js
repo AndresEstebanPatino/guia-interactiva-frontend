@@ -439,7 +439,7 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
   });
 
   it("proyecto.html estudiante muestra bloque Antes de entregar y vista mentor muestra entregas de estudiantes y modo solo lectura", async () => {
-    // 1. Estudiante con clases faltantes en m0
+    // 1. Estudiante con clases faltantes en m0: aviso arriba del todo y sin formulario
     const entFaltan = await crearEntorno({
       rol: "estudiante",
       uid: "est-1",
@@ -448,13 +448,10 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
       incluirVistaProyectos: true
     });
     const htmlFaltan = entFaltan.document.getElementById("contenido-principal").innerHTML;
-    assert.ok(htmlFaltan.includes("Antes de entregar"));
-    assert.ok(htmlFaltan.includes("📚 Te faltan 9 clases para poder entregar"));
-    assert.ok(htmlFaltan.includes("0 de 9 clases vistas"));
+    assert.ok(htmlFaltan.includes("Todavía no puedes entregar este proyecto"));
+    assert.ok(htmlFaltan.includes("0 de 9"));
     assert.ok(htmlFaltan.includes("modulo.html?id=m0&amp;clase=m0-c00"));
-    assert.match(htmlFaltan, /id="boton-enviar-proyecto"[^>]*disabled/);
-    assert.match(htmlFaltan, /id="boton-enviar-proyecto"[^>]*aria-disabled="true"/);
-    assert.match(htmlFaltan, /id="boton-enviar-proyecto"[^>]*aria-describedby=/);
+    assert.equal(htmlFaltan.includes('id="formulario-proyecto-entrega"'), false, "Con clases faltantes el formulario no existe");
 
     // 2. Estudiante con m0 completo + entregado y todas las clases requeridas vistas en m0e
     const clasesM0Todas = {};

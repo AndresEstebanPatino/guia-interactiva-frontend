@@ -512,7 +512,22 @@
 
     const iconoCampana = document.createElement("span");
     iconoCampana.setAttribute("aria-hidden", "true");
-    iconoCampana.textContent = "🔔";
+    const nsSvg = "http://www.w3.org/2000/svg";
+    const svgCampana =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(nsSvg, "svg")
+        : document.createElement("svg");
+    svgCampana.setAttribute("class", "icono");
+    svgCampana.setAttribute("width", "20");
+    svgCampana.setAttribute("height", "20");
+    svgCampana.setAttribute("aria-hidden", "true");
+    const useCampana =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(nsSvg, "use")
+        : document.createElement("use");
+    useCampana.setAttribute("href", "img/iconos.svg#campana");
+    svgCampana.appendChild(useCampana);
+    iconoCampana.appendChild(svgCampana);
     boton.appendChild(iconoCampana);
 
     if (badgeTexto) {
@@ -551,7 +566,21 @@
       btnCerrar.setAttribute("type", "button");
       btnCerrar.className = "boton-cerrar-drawer";
       btnCerrar.setAttribute("aria-label", "Cerrar notificaciones");
-      btnCerrar.textContent = "×";
+      const svgX =
+        typeof document.createElementNS === "function"
+          ? document.createElementNS(nsSvg, "svg")
+          : document.createElement("svg");
+      svgX.setAttribute("class", "icono");
+      svgX.setAttribute("width", "20");
+      svgX.setAttribute("height", "20");
+      svgX.setAttribute("aria-hidden", "true");
+      const useX =
+        typeof document.createElementNS === "function"
+          ? document.createElementNS(nsSvg, "use")
+          : document.createElement("use");
+      useX.setAttribute("href", "img/iconos.svg#x");
+      svgX.appendChild(useX);
+      btnCerrar.appendChild(svgX);
       btnCerrar.addEventListener("click", cerrarPanel);
       cab.appendChild(btnCerrar);
 

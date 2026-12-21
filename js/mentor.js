@@ -62,6 +62,7 @@
   let moduloBitacoraId = "m0";
   let yaCargoConUid = null;
   let instanciaChatMentor = null;
+  let entregaRecienEnRevision = null; // "estId::modId" cuando acaba de pasar de enviada → en_revision
 
   function formatearFechaCorta(iso) {
     if (!iso) {
@@ -498,6 +499,7 @@
 
     if (!res.error) {
       entrega.estado = "en_revision";
+      entregaRecienEnRevision = estudianteId + "::" + moduloId;
     }
   }
 
@@ -823,12 +825,23 @@
 
     const listoParaAprobar = PROYECTOS.puedeAprobar(validacionesEst, modId);
     const guiaRemota = datosPanel.contenidoMentor[modId];
+    const avisoPasoARevisionHtml =
+      entregaRecienEnRevision === estId + "::" + modId
+        ? `<div class="alerta alerta-info" role="status" style="margin-bottom: 1rem;">
+             <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+             <div class="alerta-cuerpo">
+               <p class="alerta-mensaje">La entrega pasó a En revisión: el estudiante ya lo sabe</p>
+             </div>
+           </div>`
+        : "";
 
     return `
       <div class="miga-pan">
         <button type="button" class="boton boton-sutil" id="boton-volver-bandeja">← Volver a la bandeja</button>
         <button type="button" class="boton boton-sutil" data-abrir-ficha-estudiante="${APP.escaparHtml(estId)}">Ver ficha del estudiante</button>
       </div>
+
+      ${avisoPasoARevisionHtml}
 
       <section class="tarjeta" style="margin-bottom: 1.25rem;">
         <div class="recurso-cabecera" style="margin-bottom: 0.6rem;">
@@ -1412,10 +1425,33 @@
       `;
     }
 
+    // Si tiene alguna entrega en "cambios" desde hace más de 5 días sin nueva versión → aviso
+    const CINCO_DIAS_MS = 5 * 24 * 60 * 60 * 1000;
+    const cambiosAntiguos = entregasEstLista.filter(function (e) {
+      if (!e || e.estado !== "cambios") return false;
+      const ms = Date.parse(e.actualizado_en || e.enviada_en || "");
+      return !Number.isNaN(ms) && Date.now() - ms > CINCO_DIAS_MS;
+    });
+    const avisoCambiosAntiguosHtml = cambiosAntiguos
+      .map(function (e) {
+        return `
+          <div class="alerta alerta-aviso" role="status" style="margin-bottom: 1rem;">
+            <span class="alerta-icono" aria-hidden="true">⚠️</span>
+            <div class="alerta-cuerpo">
+              <p class="alerta-titulo">Entrega en cambios hace más de 5 días (${APP.escaparHtml(e.modulo_id)})</p>
+              <p class="alerta-mensaje">Este estudiante tiene cambios pedidos desde ${APP.escaparHtml(PROYECTOS.formatearHaceCuanto(e.actualizado_en || e.enviada_en))} sin enviar nueva versión.</p>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
     return `
       <div class="miga-pan">
         <button type="button" class="boton boton-sutil" id="boton-volver-estudiantes">← Volver a Estudiantes</button>
       </div>
+
+      ${avisoCambiosAntiguosHtml}
 
       <section class="tarjeta ficha-estudiante-cabecera" aria-labelledby="titulo-ficha-estudiante">
         <div class="pendiente-info">
@@ -1470,6 +1506,39 @@
     const pendientesConteo = datosPanel.entregas.filter(function (e) {
       return e.estado === "enviada";
     }).length;
+    const pendientesAprobarConteo = datosPanel.perfiles.filter(function (p) {
+      return p.rol === "pendiente" && !ocultosPendientes[p.id];
+    }).length;
+    const inactivosConteo = datosPanel.perfiles
+      .filter(function (p) { return p.rol === "estudiante"; })
+      .filter(function (est) {
+        const entMap = datosPanel.entregasPorEst[est.id] || {};
+        const entLista = Object.keys(entMap).map(function (k) { return entMap[k]; });
+        const act = MENTOR_DATOS.ultimaActividad(
+          datosPanel.casillasPorEst[est.id] || [],
+          [],
+          entLista,
+          datosPanel.mensajesPorEst[est.id] || []
+        );
+        return act.inactivoMasDe3Dias;
+      }).length;
+
+    const alertasResumenMentorHtml =
+      !entregaActiva && !fichaEstudianteId
+        ? [
+            pendientesConteo > 0
+              ? `<div class="alerta alerta-aviso alerta-compacta" role="status"><span class="alerta-icono" aria-hidden="true">📥</span><div class="alerta-cuerpo"><p class="alerta-mensaje"><strong>${pendientesConteo}</strong> ${pendientesConteo === 1 ? "entrega por revisar" : "entregas por revisar"}</p></div></div>`
+              : "",
+            pendientesAprobarConteo > 0
+              ? `<div class="alerta alerta-info alerta-compacta" role="status"><span class="alerta-icono" aria-hidden="true">👤</span><div class="alerta-cuerpo"><p class="alerta-mensaje"><strong>${pendientesAprobarConteo}</strong> ${pendientesAprobarConteo === 1 ? "estudiante espera aprobación" : "estudiantes esperan aprobación"}</p></div></div>`
+              : "",
+            inactivosConteo > 0
+              ? `<div class="alerta alerta-aviso alerta-compacta" role="status"><span class="alerta-icono" aria-hidden="true">⚠️</span><div class="alerta-cuerpo"><p class="alerta-mensaje"><strong>${inactivosConteo}</strong> ${inactivosConteo === 1 ? "estudiante lleva" : "estudiantes llevan"} más de 3 días sin actividad</p></div></div>`
+              : ""
+          ]
+            .filter(Boolean)
+            .join("")
+        : "";
 
     let cuerpoHtml = "";
     if (entregaActiva) {
@@ -1502,6 +1571,12 @@
       ${
         datosPanel.errorCarga
           ? `<div class="tarjeta aviso-error-sesion" role="alert" style="margin-bottom: 1rem;"><p style="margin:0;">${APP.escaparHtml(datosPanel.errorCarga)}</p></div>`
+          : ""
+      }
+
+      ${
+        alertasResumenMentorHtml
+          ? `<section aria-label="Resumen de avisos" style="display:grid; gap:0.6rem; margin-bottom:1rem;">${alertasResumenMentorHtml}</section>`
           : ""
       }
 
@@ -1732,6 +1807,9 @@
           }
 
           if (estadoEl) estadoEl.textContent = "Competencia guardada.";
+          if (window.TOASTS) {
+            window.TOASTS.mostrar({ tipo: "exito", mensaje: "Competencia guardada" });
+          }
           const btnAprobar = document.getElementById("boton-aprobar-proyecto");
           if (btnAprobar) {
             btnAprobar.disabled = !PROYECTOS.puedeAprobar(lista, modId);
@@ -1747,6 +1825,64 @@
           miId: miUid,
           perfilesMapa: datosPanel.perfilesPorId,
           puedeEscribir: true
+        });
+      }
+
+      function pedirConfirmacionDialogo(tituloTexto, mensajeTexto) {
+        return new Promise(function (resolve) {
+          const previo = document.getElementById("dialogo-confirmacion-mentor");
+          if (previo && previo.parentNode) previo.parentNode.removeChild(previo);
+
+          const dialogo = document.createElement("dialog");
+          dialogo.id = "dialogo-confirmacion-mentor";
+          dialogo.className = "dialogo-confirmacion";
+          dialogo.setAttribute("aria-labelledby", "titulo-dialogo-mentor");
+
+          const h2 = document.createElement("h2");
+          h2.id = "titulo-dialogo-mentor";
+          h2.textContent = tituloTexto;
+
+          const p = document.createElement("p");
+          p.textContent = mensajeTexto;
+
+          const acciones = document.createElement("div");
+          acciones.className = "grupo-acciones";
+
+          const btnCancelar = document.createElement("button");
+          btnCancelar.setAttribute("type", "button");
+          btnCancelar.className = "boton boton-sutil";
+          btnCancelar.textContent = "Cancelar";
+
+          const btnConfirmar = document.createElement("button");
+          btnConfirmar.setAttribute("type", "button");
+          btnConfirmar.className = "boton boton-primario";
+          btnConfirmar.textContent = "Sí, aprobar así";
+
+          function cerrarCon(val) {
+            if (typeof dialogo.close === "function" && dialogo.open) dialogo.close();
+            if (dialogo.parentNode) dialogo.parentNode.removeChild(dialogo);
+            resolve(val);
+          }
+
+          btnCancelar.addEventListener("click", function () { cerrarCon(false); });
+          btnConfirmar.addEventListener("click", function () { cerrarCon(true); });
+          dialogo.addEventListener("cancel", function (ev) {
+            if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+            cerrarCon(false);
+          });
+
+          acciones.appendChild(btnCancelar);
+          acciones.appendChild(btnConfirmar);
+          dialogo.appendChild(h2);
+          dialogo.appendChild(p);
+          dialogo.appendChild(acciones);
+          if (document.body) document.body.appendChild(dialogo);
+          if (typeof dialogo.showModal === "function") {
+            dialogo.showModal();
+          } else {
+            dialogo.setAttribute("open", "true");
+          }
+          if (typeof btnCancelar.focus === "function") btnCancelar.focus();
         });
       }
 
@@ -1766,12 +1902,14 @@
           const algunaSinValidar = vals.some(function (v) {
             return !v.validada;
           });
-          if (
-            algunaSinValidar &&
-            typeof window.confirm === "function" &&
-            !window.confirm("Hay competencias sin validar en este proyecto. ¿Seguro que quieres aprobarlo así?")
-          ) {
-            return;
+          if (algunaSinValidar) {
+            const confirmado = await pedirConfirmacionDialogo(
+              "Aprobar con competencias sin validar",
+              "Hay competencias sin validar en este proyecto. ¿Seguro que quieres aprobarlo así?"
+            );
+            if (!confirmado) {
+              return;
+            }
           }
         }
 
@@ -1798,6 +1936,12 @@
               ? "Tu mentor aprobó el proyecto" + (comentario ? ": " + comentario : ".")
               : "Tu mentor pidió cambios" + (comentario ? ": " + comentario : ".");
           await instanciaChatMentor.enviarMensajeAutomatico(textoAuto);
+        }
+
+        const perfilEst = datosPanel.perfilesPorId[estId];
+        const aliasEst = obtenerHandlePerfil(perfilEst);
+        if (window.TOASTS) {
+          window.TOASTS.mostrar({ tipo: "exito", mensaje: "Le avisamos a " + aliasEst });
         }
 
         if (estadoEl) {

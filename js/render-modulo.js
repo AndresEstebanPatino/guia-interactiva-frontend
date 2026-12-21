@@ -29,6 +29,7 @@
   let evaluacionesMentorModulo = {};
   let ultimoUidRemotoCargado = null;
   let verComoEstudianteMentor = false;
+  let toastNotaMostradoEnSesion = false;
 
   // Registro en memoria de clases desmarcadas manualmente en esta visita:
   // si el estudiante la desmarca a mano, nunca se vuelve a auto-marcar sola.
@@ -230,6 +231,9 @@
     }
 
     APP.actualizarCabeceraProgreso();
+    if (window.TOASTS) {
+      window.TOASTS.mostrar({ tipo: "exito", mensaje: "Clase marcada como vista: " + clase.titulo });
+    }
     APP.anunciar("Clase marcada como vista automáticamente: " + clase.titulo);
   }
 
@@ -317,6 +321,12 @@
                 "allow",
                 "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
               );
+            }
+          },
+          onError: function () {
+            const avisoErr = document.getElementById("aviso-video-error");
+            if (avisoErr) {
+              avisoErr.hidden = false;
             }
           },
           onStateChange: function (ev) {
@@ -636,7 +646,7 @@
     `;
   }
 
-  function construirBloqueEntregaNube(modulo) {
+  function construirBloqueEntregaNube(modulo, estadoMod, estadoSesion) {
     const infoEstado = window.PROYECTOS
       ? window.PROYECTOS.obtenerInfoEstadoProyecto(entregaRemotaModulo)
       : APP.obtenerEstadoEntregaInfo(entregaRemotaModulo ? entregaRemotaModulo.estado : "sin_entregar");
@@ -647,12 +657,24 @@
       entregaRemotaModulo && entregaRemotaModulo.version
         ? " · Versión " + entregaRemotaModulo.version
         : "";
+    const esEstudiante = ACCESO && ACCESO.esEstudiante(estadoSesion);
+    const faltantes =
+      esEstudiante && window.PROYECTOS && estadoMod
+        ? window.PROYECTOS.faltantesParaEntregar(modulo.id, estadoMod.clasesVistas)
+        : [];
+    const badgeFaltantesHtml =
+      esEstudiante && estadoClave === "sin_entregar" && faltantes.length > 0
+        ? `<span class="etiqueta etiqueta-pendiente">🔒 Te ${faltantes.length === 1 ? "falta 1 clase" : "faltan " + faltantes.length + " clases"}</span>`
+        : "";
 
     return `
       <div class="tarjeta tarjeta-ir-proyecto" style="margin-top: 1rem;">
         <div class="recurso-cabecera" style="margin-bottom: 0.45rem;">
           <h3 style="margin-bottom: 0;">Entrega y evaluación del proyecto</h3>
-          <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}${APP.escaparHtml(textoVersion)}</span>
+          <div class="grupo-acciones" style="gap:0.4rem;">
+            ${badgeFaltantesHtml}
+            <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}${APP.escaparHtml(textoVersion)}</span>
+          </div>
         </div>
         <p style="margin-bottom: 0.85rem; color: var(--color-texto-secundario);">
           ${
@@ -670,7 +692,7 @@
     `;
   }
 
-  function construirSeccionConstruye(modulo, estado, completa, puedeGuardar) {
+  function construirSeccionConstruye(modulo, estado, completa, puedeGuardar, estadoSesion) {
     const info = obtenerInfoFase("construye");
     const proyecto = modulo.construye;
     const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
@@ -717,7 +739,7 @@
         `
         : "";
 
-    const entregaHtml = construirBloqueEntregaNube(modulo);
+    const entregaHtml = construirBloqueEntregaNube(modulo, estado, estadoSesion);
     const sinPullRequest = modulo.id === "m0" || modulo.id === "m0e";
     const cajaEntregableHtml = sinPullRequest
       ? `
@@ -1353,6 +1375,14 @@
     const badgeOpcional = clase.opcional
       ? `<span class="etiqueta etiqueta-neutra">Opcional</span>`
       : "";
+    const avisoOpcionalHtml = clase.opcional
+      ? `<div class="alerta alerta-info alerta-compacta" role="status" style="margin-bottom: 0.9rem;">
+           <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+           <div class="alerta-cuerpo">
+             <p class="alerta-mensaje">Esta clase es opcional: no cuenta para tu progreso</p>
+           </div>
+         </div>`
+      : "";
     const bloqueDesbloqueoM0 =
       modulo.id === "m0" && ACCESO ? ACCESO.construirBloqueDesbloqueoM0(estadoSesion) : "";
 
@@ -1469,18 +1499,38 @@
     // 1. CLASE DE VIDEO INCRUSTADO
     if (clase.tipo === "video" && clase.video) {
       const urlEmbed = CLASES.construirUrlEmbed(clase.video);
+      const urlDirectaYT =
+        "https://www.youtube.com/watch?v=" +
+        encodeURIComponent(clase.video.id) +
+        (typeof clase.video.inicio === "number" && clase.video.inicio > 0
+          ? "&t=" + Math.floor(clase.video.inicio) + "s"
+          : "");
       const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min" : "";
 
       return `
         <article class="clase-escenario-video">
+          ${avisoOpcionalHtml}
           <div class="reproductor-marco" id="reproductor-yt-host">
             <iframe
+              id="iframe-video-clase"
               src="${APP.escaparHtml(urlEmbed)}"
               title="Video: ${APP.escaparHtml(clase.titulo)}"
               loading="lazy"
               allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
               allowfullscreen
             ></iframe>
+          </div>
+
+          <div id="aviso-video-error" class="alerta alerta-info alerta-compacta" role="status" hidden style="margin-top: 0.75rem;">
+            <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+            <div class="alerta-cuerpo">
+              <p class="alerta-mensaje">Si el video no carga, ábrelo en YouTube ↗</p>
+              <div class="alerta-acciones">
+                <a class="boton boton-secundario" href="${APP.escaparHtml(urlDirectaYT)}" target="_blank" rel="noopener noreferrer">
+                  Abrir en YouTube al minuto exacto ↗
+                </a>
+              </div>
+            </div>
           </div>
 
           <header class="clase-cabecera">
@@ -1517,6 +1567,7 @@
 
       return `
         <article class="clase-escenario-recurso">
+          ${avisoOpcionalHtml}
           <div class="tarjeta tarjeta-recurso-clase">
             <div class="clase-cabecera-etiquetas">
               <span class="etiqueta etiqueta-primaria"><span aria-hidden="true">${icono}</span> ${APP.escaparHtml(etiquetaTipo)}</span>
@@ -1558,7 +1609,7 @@
       seccionHtml = construirSeccionPractica(modulo, estado, avance.estadoFases.practica, puedeGuardar);
     } else if (clase.seccion === "construye") {
       seccionHtml =
-        construirSeccionConstruye(modulo, estado, avance.estadoFases.construye, puedeGuardar) +
+        construirSeccionConstruye(modulo, estado, avance.estadoFases.construye, puedeGuardar, estadoSesion) +
         bloqueDesbloqueoM0;
     } else if (clase.seccion === "usoIA") {
       seccionHtml = construirSeccionUsoIA(modulo);
@@ -1902,7 +1953,12 @@
         <span class="celebracion-icono" aria-hidden="true">🎉</span>
         <div>
           <strong>¡Completaste el 100 % de Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}!</strong>
-          <p>Buen trabajo. Revisa tu bitácora, la rúbrica y abre tu Pull Request para el mentor.</p>
+          <p>Buen trabajo. Revisa tu bitácora, la rúbrica y entrega tu proyecto al mentor.</p>
+          ${
+            !entregaRemotaModulo
+              ? `<p style="margin-top:0.35rem;"><a class="enlace-accion" href="proyecto.html?id=${encodeURIComponent(modulo.id)}">Ya puedes entregar tu proyecto →</a></p>`
+              : ""
+          }
         </div>
         <button type="button" class="boton boton-sutil celebracion-cerrar" aria-label="Cerrar mensaje de celebración">
           Cerrar
@@ -1949,6 +2005,10 @@
     const el = document.getElementById(idElemento);
     if (el) {
       el.textContent = okLocal ? "Guardado" : "Guardado solo en esta sesión";
+    }
+    if (okLocal && !toastNotaMostradoEnSesion && window.TOASTS) {
+      toastNotaMostradoEnSesion = true;
+      window.TOASTS.mostrar({ tipo: "exito", mensaje: "Nota guardada" });
     }
   }
 
@@ -2193,6 +2253,9 @@
           },
           "#boton-marcar-clase"
         );
+        if (nuevoValor && window.TOASTS) {
+          window.TOASTS.mostrar({ tipo: "exito", mensaje: "Clase marcada como vista" });
+        }
         APP.anunciar(
           nuevoValor
             ? "Clase marcada como vista: " + clase.titulo
@@ -2242,6 +2305,17 @@
         activarTab(botonesTabs[nuevoIndice].getAttribute("data-tab-id"), true);
       });
     });
+
+    // Error de carga en el iframe de video: mostrar enlace directo al segundo exacto en YouTube
+    const iframeVideo = document.getElementById("iframe-video-clase");
+    if (iframeVideo) {
+      iframeVideo.addEventListener("error", function () {
+        const avisoErr = document.getElementById("aviso-video-error");
+        if (avisoErr) {
+          avisoErr.hidden = false;
+        }
+      });
+    }
 
     // Notas de la clase (clave nota:{idClase}, debounce 800 ms + Supabase)
     const areaNotaClase = contenedorPrincipal.querySelector("[data-nota-clase]");
@@ -2392,6 +2466,9 @@
             if (estadoEl) {
               estadoEl.textContent = "Plantilla copiada con la fecha de hoy. Pégala en tu repo de bitácora.";
             }
+            if (window.TOASTS) {
+              window.TOASTS.mostrar({ tipo: "exito", mensaje: "Plantilla de bitácora copiada al portapapeles" });
+            }
             APP.anunciar("Plantilla de bitácora copiada al portapapeles.");
           },
           function () {
@@ -2434,6 +2511,9 @@
           function () {
             if (estadoEl) {
               estadoEl.textContent = "Resumen copiado al portapapeles. Pégalo en la descripción de tu Pull Request.";
+            }
+            if (window.TOASTS) {
+              window.TOASTS.mostrar({ tipo: "exito", mensaje: "Resumen de Pull Request copiado al portapapeles" });
             }
             APP.anunciar("Resumen para tu Pull Request generado y copiado al portapapeles.");
           },

@@ -106,7 +106,7 @@
   }
 
   function textoClasesFaltantes(cantidad) {
-    return cantidad === 1 ? "📚 Falta 1 clase" : "📚 Faltan " + cantidad + " clases";
+    return cantidad === 1 ? "🔒 Falta 1 clase" : "🔒 Faltan " + cantidad + " clases";
   }
 
   function textoTeFaltanClases(cantidad) {
@@ -620,6 +620,62 @@
     };
   }
 
+  function construirAvisoEstadoEntrega(entrega) {
+    const estadoClave = PROYECTOS.estadoProyecto(entrega);
+    if (estadoClave === "sin_entregar") {
+      return "";
+    }
+    if (estadoClave === "enviada") {
+      return `
+        <div class="alerta alerta-info" role="status" style="margin-bottom: 1rem;">
+          <span class="alerta-icono" aria-hidden="true">📤</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">Entrega enviada (versión ${entrega.version || 1})</p>
+            <p class="alerta-mensaje">Tu mentor la revisará pronto.</p>
+          </div>
+        </div>
+      `;
+    }
+    if (estadoClave === "en_revision") {
+      return `
+        <div class="alerta alerta-info" role="status" style="margin-bottom: 1rem;">
+          <span class="alerta-icono" aria-hidden="true">👀</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">En revisión</p>
+            <p class="alerta-mensaje">Tu mentor está revisando tu entrega en este momento.</p>
+          </div>
+        </div>
+      `;
+    }
+    if (estadoClave === "cambios") {
+      return `
+        <div class="alerta alerta-aviso" role="status" style="margin-bottom: 1rem;">
+          <span class="alerta-icono" aria-hidden="true">🔧</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">Cambios pedidos por tu mentor</p>
+            <p class="alerta-mensaje">${
+              entrega && entrega.comentario_mentor
+                ? APP.escaparHtml(entrega.comentario_mentor) + " — "
+                : ""
+            }Corrige y envía una nueva versión.</p>
+          </div>
+        </div>
+      `;
+    }
+    if (estadoClave === "aprobada") {
+      return `
+        <div class="alerta alerta-exito" role="status" style="margin-bottom: 1rem;">
+          <span class="alerta-icono" aria-hidden="true">✅</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">✅ Proyecto aprobado</p>
+            <p class="alerta-mensaje">Tu entrega quedó aprobada y registrada en solo lectura.</p>
+          </div>
+        </div>
+      `;
+    }
+    return "";
+  }
+
   function construirZonaEntrega(modulo, def, entrega, estadoMod, puedeGuardar, estadoSesion, modoPreviewMentor) {
     const estadoClave = PROYECTOS.estadoProyecto(entrega);
     const infoEstado = PROYECTOS.obtenerInfoEstadoProyecto(entrega);
@@ -630,6 +686,43 @@
       !modoPreviewMentor && !puedeGuardar && ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
 
     const antesInfo = construirBloqueAntesDeEntregar(modulo, estadoMod, entrega, soloLecturaFormulario);
+    const faltanClasesBloqueo =
+      !modoPreviewMentor &&
+      rolActual === "estudiante" &&
+      estadoClave !== "cambios" &&
+      estadoClave !== "aprobada" &&
+      antesInfo.faltantes.length > 0;
+
+    // Cuando faltan clases requeridas, NO se pinta el formulario: solo la tarjeta 🔒 con las clases enlazadas.
+    if (faltanClasesBloqueo) {
+      const requeridas = PROYECTOS.clasesRequeridasProyecto(modulo.id);
+      const total = requeridas.length;
+      const vistas = Math.max(0, total - antesInfo.faltantes.length);
+      const listaHtml = antesInfo.faltantes
+        .map(function (c) {
+          const urlClase = "modulo.html?id=" + encodeURIComponent(modulo.id) + "&clase=" + encodeURIComponent(c.id);
+          return `<li><a href="${APP.escaparHtml(urlClase)}">${APP.escaparHtml(c.titulo)}</a></li>`;
+        })
+        .join("");
+
+      return `
+        <section class="tarjeta" aria-labelledby="titulo-zona-entrega">
+          <div class="recurso-cabecera" style="margin-bottom: 0.65rem;">
+            <h2 id="titulo-zona-entrega" style="margin-bottom: 0;">Mi entrega</h2>
+            <span class="etiqueta etiqueta-pendiente">${APP.escaparHtml(textoClasesFaltantes(antesInfo.faltantes.length))}</span>
+          </div>
+          <div class="alerta alerta-bloqueo" role="status">
+            <span class="alerta-icono" aria-hidden="true">🔒</span>
+            <div class="alerta-cuerpo">
+              <p class="alerta-titulo">Todavía no puedes entregar este proyecto</p>
+              <p class="alerta-mensaje">Primero termina las clases del módulo: llevas ${vistas} de ${total}.</p>
+              <ul class="lista-clases-faltantes" style="margin-top: 0.65rem;">${listaHtml}</ul>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
     const habilitarEnvio =
       !modoPreviewMentor &&
       PROYECTOS.puedeEntregar({
@@ -711,13 +804,6 @@
             Enviada: ${APP.escaparHtml(formatearFechaCorta(entrega.enviada_en || entrega.actualizado_en))}
           </p>
           ${enlacesBtns ? `<div class="grupo-acciones">${enlacesBtns}</div>` : ""}
-          ${
-            entrega.comentario_mentor && PROYECTOS.puedeVerResultado(entrega)
-              ? `<p class="comentario-mentor-entrega" style="margin-top: 0.65rem;">
-                   <strong>Comentario de tu mentor:</strong> ${APP.formatearTextoSeguro(entrega.comentario_mentor)}
-                 </p>`
-              : ""
-          }
         </div>
       `;
     }
@@ -740,13 +826,11 @@
             : ""
         }
         ${avisoPermiso}
-        ${
-          aprobada
-            ? `<div class="aviso-aprobado-proyecto" role="status">✅ Proyecto aprobado. Tu entrega quedó registrada en solo lectura.</div>`
-            : ""
-        }
+        ${!modoPreviewMentor ? construirAvisoEstadoEntrega(entrega) : ""}
 
         ${antesInfo.html}
+
+        <div id="resumen-errores-entrega"></div>
 
         <form id="formulario-proyecto-entrega" novalidate>
           ${camposHtml}
@@ -1062,6 +1146,47 @@
       return;
     }
 
+    const requeridasTop = PROYECTOS.clasesRequeridasProyecto(modulo.id);
+    const faltantesTop = PROYECTOS.faltantesParaEntregar(modulo.id, estadoMod.clasesVistas);
+    const estadoClaveTop = PROYECTOS.estadoProyecto(entrega);
+    const mostrarBloqueoSuperior =
+      esEstudiante &&
+      estadoClaveTop !== "cambios" &&
+      estadoClaveTop !== "aprobada" &&
+      faltantesTop.length > 0;
+
+    let avisoBloqueoSuperiorHtml = "";
+    if (mostrarBloqueoSuperior) {
+      const totalReq = requeridasTop.length;
+      const vistasReq = Math.max(0, totalReq - faltantesTop.length);
+      const pctReq = totalReq > 0 ? Math.round((vistasReq / totalReq) * 100) : 0;
+      const primeraFaltante = faltantesTop[0];
+      const urlSiguiente =
+        "modulo.html?id=" +
+        encodeURIComponent(modulo.id) +
+        "&clase=" +
+        encodeURIComponent(primeraFaltante.id);
+
+      avisoBloqueoSuperiorHtml = `
+        <div class="alerta alerta-bloqueo" role="status" id="alerta-bloqueo-entrega-superior" style="margin-bottom: 1.25rem;">
+          <span class="alerta-icono" aria-hidden="true">🔒</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">🔒 Todavía no puedes entregar este proyecto. Primero termina las clases del módulo: llevas ${vistasReq} de ${totalReq}.</p>
+            <div class="antes-entregar-avance" style="margin-top: 0.45rem;">
+              <div class="barra-progreso" role="progressbar" aria-valuenow="${pctReq}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de clases requeridas">
+                <div class="barra-progreso-relleno" style="width: ${pctReq}%;"></div>
+              </div>
+            </div>
+            <div class="alerta-acciones">
+              <a class="boton boton-primario" href="${APP.escaparHtml(urlSiguiente)}">
+                Ir a la siguiente clase pendiente →
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     const zonaEnunciado = construirZonaEnunciado(modulo, def, estadoMod, puedeGuardar);
     const zonaEntrega = construirZonaEntrega(modulo, def, entrega, estadoMod, puedeGuardar, estadoSesion, false);
     const zonaResultado = construirZonaResultado(modulo, def, entrega);
@@ -1082,6 +1207,8 @@
         </div>
         <h1 id="titulo-proyecto-detalle">${APP.escaparHtml(modulo.construye.titulo)}</h1>
       </header>
+
+      ${avisoBloqueoSuperiorHtml}
 
       <div class="proyecto-pestanas-movil" role="tablist" aria-label="Secciones del proyecto">
         <button type="button" role="tab" class="pestana-boton${pestanaMovilActiva === "enunciado" ? " pestana-boton-activa" : ""}" data-proy-tab="enunciado" aria-selected="${pestanaMovilActiva === "enunciado" ? "true" : "false"}">Enunciado</button>
@@ -1201,7 +1328,34 @@
           }
         });
 
+        const resumenErrEl = document.getElementById("resumen-errores-entrega");
+        if (resumenErrEl) {
+          resumenErrEl.textContent = "";
+        }
+
         if (!validacion.valida) {
+          if (resumenErrEl && window.ALERTAS) {
+            const listaEnlaces = document.createElement("ul");
+            listaEnlaces.className = "lista-clases-faltantes";
+            (def.campos || []).forEach(function (campo) {
+              const msg = validacion.errores[campo.columna];
+              if (!msg) return;
+              const li = document.createElement("li");
+              const a = document.createElement("a");
+              a.setAttribute("href", "#campo-entrega-" + campo.columna);
+              a.textContent = campo.etiqueta + ": " + msg;
+              li.appendChild(a);
+              listaEnlaces.appendChild(li);
+            });
+            const alertaErr = window.ALERTAS.crear({
+              tipo: "error",
+              titulo: "Revisa los campos marcados",
+              contenidoExtra: listaEnlaces
+            });
+            if (alertaErr) {
+              resumenErrEl.appendChild(alertaErr);
+            }
+          }
           if (estadoEnvio) {
             estadoEnvio.textContent = "Corrige los campos señalados antes de enviar.";
           }
@@ -1227,6 +1381,12 @@
 
         entregasMapa[modulo.id] = res.data;
         confirmacionEntrega = false;
+        if (window.TOASTS) {
+          window.TOASTS.mostrar({
+            tipo: "exito",
+            mensaje: "Entrega enviada (versión " + ((res.data && res.data.version) || 1) + ")"
+          });
+        }
         APP.anunciar("Entrega enviada correctamente.");
         pintarDetalleProyecto();
       });

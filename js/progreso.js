@@ -286,20 +286,18 @@
       bloqueCabecera.hidden = !mostrarProgreso;
     }
 
-    const indicador = document.getElementById("indicador-sincronizacion");
-    if (!indicador) {
-      return;
-    }
-
     let texto = TEXTOS_SYNC.local;
     let claseEstado = "sync-local";
+    let claveDiscreta = "idle";
 
     if (!puedeSincronizarConNube()) {
       texto = TEXTOS_SYNC.local;
       claseEstado = "sync-local";
+      claveDiscreta = "local";
     } else if (estadoClave === "guardando" || operacionesEnCurso > 0) {
       texto = TEXTOS_SYNC.guardando;
       claseEstado = "sync-guardando";
+      claveDiscreta = "guardando";
     } else if (
       estadoClave === "offline" ||
       (typeof navigator !== "undefined" && navigator.onLine === false) ||
@@ -307,9 +305,23 @@
     ) {
       texto = TEXTOS_SYNC.offline;
       claseEstado = "sync-offline";
+      claveDiscreta = "offline";
     } else {
       texto = TEXTOS_SYNC.guardado;
       claseEstado = "sync-guardado";
+      claveDiscreta = estadoClave === "guardado" ? "guardado" : "idle";
+    }
+
+    if (window.CABECERA && typeof window.CABECERA.actualizarEstadoSyncDiscreto === "function") {
+      window.CABECERA.actualizarEstadoSyncDiscreto(claveDiscreta);
+    }
+    if (window.CABECERA && typeof window.CABECERA.actualizarBarraProgresoFina === "function") {
+      window.CABECERA.actualizarBarraProgresoFina();
+    }
+
+    const indicador = document.getElementById("indicador-sincronizacion");
+    if (!indicador) {
+      return;
     }
 
     indicador.textContent = texto;

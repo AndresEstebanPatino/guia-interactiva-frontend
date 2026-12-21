@@ -1,0 +1,268 @@
+/* ==========================================================================
+   SISTEMA DE DISEÑO — TOKENS (css/tokens.css)
+   Cargado SIEMPRE antes de css/estilos.css.
+   Paleta verificada WCAG AA en modo claro y oscuro, tipografía, espaciado
+   en múltiplos de 4 px, radios, 2 niveles de sombra y movimiento accesible.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Colores semánticos — Modo claro */
+  --fondo: #FAF7F2;
+  --superficie: #FFFFFF;
+  --superficie-2: #F3EEE6;
+  --borde: #E2D9CC;
+  --borde-control: #8A8075;
+  --texto: #1C1917;
+  --texto-suave: #5C554D;
+  --primario: #1F5E43;
+  --primario-hover: #174A34;
+  --sobre-primario: #FFFFFF;
+  --acento: #A8441F;
+  --info: #1D4ED8;
+  --exito: #166534;
+  --aviso: #92400E;
+  --error: #B91C1C;
+  --foco: #1D4ED8;
+
+  /* Fondos suaves con color-mix (contraste AA verificado con el color encima) */
+  --primario-suave: color-mix(in srgb, var(--primario) 12%, var(--superficie));
+  --acento-suave: color-mix(in srgb, var(--acento) 12%, var(--superficie));
+  --info-suave: color-mix(in srgb, var(--info) 12%, var(--superficie));
+  --exito-suave: color-mix(in srgb, var(--exito) 12%, var(--superficie));
+  --aviso-suave: color-mix(in srgb, var(--aviso) 12%, var(--superficie));
+  --error-suave: color-mix(in srgb, var(--error) 12%, var(--superficie));
+
+  /* Superficies oscuras de código y botón GitHub */
+  --codigo-cabecera: #262320;
+  --codigo-fondo: #1C1A18;
+  --codigo-texto: #F5F0E6;
+  --codigo-borde: #3A3530;
+  --github-fondo: #24292F;
+  --github-hover: #32383F;
+  --github-texto: #FFFFFF;
+  --github-borde: #24292F;
+
+  /* Tipografía */
+  --fuente-ui: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fuente-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --texto-xs: 0.875rem;   /* 14 px */
+  --texto-base: 1rem;     /* 16 px */
+  --texto-md: 1.125rem;   /* 18 px */
+  --texto-lg: 1.25rem;    /* 20 px */
+  --texto-xl: 1.5rem;     /* 24 px */
+  --texto-2xl: 2rem;      /* 32 px */
+  --texto-3xl: 2.5rem;    /* 40 px */
+
+  --interlineado-texto: 1.6;
+  --interlineado-titulo: 1.2;
+  --medida-lectura: 72ch;
+
+  /* Espaciado (múltiplos de 4 px) */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 20px;
+  --esp-6: 24px;
+  --esp-7: 32px;
+  --esp-8: 40px;
+  --esp-9: 48px;
+  --esp-10: 64px;
+
+  /* Radios */
+  --radio-s: 6px;
+  --radio-m: 10px;
+  --radio-l: 16px;
+  --radio-pastilla: 999px;
+
+  /* Elevación: solo dos niveles suaves en modo claro */
+  --sombra-1: 0 1px 3px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
+  --sombra-2: 0 10px 28px rgba(28, 25, 23, 0.14), 0 4px 10px rgba(28, 25, 23, 0.06);
+
+  /* Movimiento */
+  --transicion-rapida: 150ms ease;
+  --transicion-base: 200ms ease;
+
+  /* Layout */
+  --alto-cabecera: 64px;
+  --ancho-contenedor: 1160px;
+
+  /* Alias temporales de transición (se eliminan en Entrega 2 del rediseño) */
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-superficie-suave: var(--superficie-2);
+  --color-superficie-pendiente: var(--aviso-suave);
+  --color-borde: var(--borde);
+  --color-borde-control: var(--borde-control);
+  --color-texto: var(--texto);
+  --color-texto-secundario: var(--texto-suave);
+  --color-texto-sobre-primario: var(--sobre-primario);
+  --color-texto-sobre-fase: var(--sobre-primario);
+  --color-primario: var(--primario);
+  --color-primario-oscuro: var(--primario-hover);
+  --color-primario-texto: var(--primario);
+  --color-primario-suave: var(--primario-suave);
+  --color-acento: var(--acento);
+  --color-acento-texto: var(--acento);
+  --color-acento-suave: var(--acento-suave);
+  --color-pendiente-fondo: var(--aviso-suave);
+  --color-pendiente-borde: var(--aviso);
+  --color-pendiente-texto: var(--aviso);
+  --color-github-fondo: var(--github-fondo);
+  --color-github-texto: var(--github-texto);
+  --color-github-borde: var(--github-borde);
+  --color-github-hover: var(--github-hover);
+  --color-peligro: var(--error);
+  --color-peligro-texto: var(--error);
+  --color-peligro-suave: var(--error-suave);
+  --color-retador-fondo: var(--info-suave);
+  --color-retador-texto: var(--info);
+  --color-sendero: var(--borde);
+  --color-anillo-pista: var(--superficie-2);
+  --color-foco: var(--foco);
+  --color-codigo-cabecera: var(--codigo-cabecera);
+  --color-codigo-fondo: var(--codigo-fondo);
+  --color-codigo-texto: var(--codigo-texto);
+  --color-codigo-borde: var(--codigo-borde);
+  --alerta-info-fondo: var(--info-suave);
+  --alerta-info-borde: var(--info);
+  --alerta-info-texto: var(--info);
+  --alerta-exito-fondo: var(--exito-suave);
+  --alerta-exito-borde: var(--exito);
+  --alerta-exito-texto: var(--exito);
+  --alerta-aviso-fondo: var(--aviso-suave);
+  --alerta-aviso-borde: var(--aviso);
+  --alerta-aviso-texto: var(--aviso);
+  --alerta-error-fondo: var(--error-suave);
+  --alerta-error-borde: var(--error);
+  --alerta-error-texto: var(--error);
+  --alerta-bloqueo-fondo: var(--aviso-suave);
+  --alerta-bloqueo-borde: var(--aviso);
+  --alerta-bloqueo-texto: var(--aviso);
+  --fase-reto: var(--acento);
+  --fase-reto-texto: var(--acento);
+  --fase-reto-suave: var(--acento-suave);
+  --fase-explora: var(--info);
+  --fase-explora-texto: var(--info);
+  --fase-explora-suave: var(--info-suave);
+  --fase-practica: var(--info);
+  --fase-practica-texto: var(--info);
+  --fase-practica-suave: var(--info-suave);
+  --fase-construye: var(--primario);
+  --fase-construye-texto: var(--primario);
+  --fase-construye-suave: var(--primario-suave);
+  --fase-reflexiona: var(--aviso);
+  --fase-reflexiona-texto: var(--aviso);
+  --fase-reflexiona-suave: var(--aviso-suave);
+  --fase-evalua: var(--error);
+  --fase-evalua-texto: var(--error);
+  --fase-evalua-suave: var(--error-suave);
+  --fuente-base: var(--fuente-ui);
+  --fuente-codigo: var(--fuente-mono);
+  --radio-pequeno: var(--radio-s);
+  --radio-medio: var(--radio-m);
+  --radio-grande: var(--radio-l);
+  --sombra-cuaderno: var(--sombra-1);
+  --sombra-destacada: var(--sombra-2);
+  --ancho-maximo: var(--ancho-contenedor);
+}
+
+/* Modo oscuro explícito (elegido en el menú de usuario o botón de tema) */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --fondo: #121110;
+  --superficie: #1C1A18;
+  --superficie-2: #262320;
+  --borde: #3A3530;
+  --borde-control: #7A7066;
+  --texto: #F5F0E6;
+  --texto-suave: #B8AFA3;
+  --primario: #5FBF8F;
+  --primario-hover: #7BCFA4;
+  --sobre-primario: #0E1F17;
+  --acento: #EE9A6E;
+  --info: #8AB4FF;
+  --exito: #6FD39A;
+  --aviso: #F2B861;
+  --error: #FF8A80;
+  --foco: #8AB4FF;
+
+  --github-fondo: #2D333B;
+  --github-hover: #3B434D;
+  --github-texto: #F5F0E6;
+  --github-borde: #7A7066;
+
+  /* En modo oscuro, la elevación se marca con el color de la superficie, no con sombras */
+  --sombra-1: none;
+  --sombra-2: 0 0 0 1px var(--borde-control);
+}
+
+/* Modo oscuro según el sistema (cuando no hay preferencia explícita de "claro") */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --fondo: #121110;
+    --superficie: #1C1A18;
+    --superficie-2: #262320;
+    --borde: #3A3530;
+    --borde-control: #7A7066;
+    --texto: #F5F0E6;
+    --texto-suave: #B8AFA3;
+    --primario: #5FBF8F;
+    --primario-hover: #7BCFA4;
+    --sobre-primario: #0E1F17;
+    --acento: #EE9A6E;
+    --info: #8AB4FF;
+    --exito: #6FD39A;
+    --aviso: #F2B861;
+    --error: #FF8A80;
+    --foco: #8AB4FF;
+
+    --github-fondo: #2D333B;
+    --github-hover: #3B434D;
+    --github-texto: #F5F0E6;
+    --github-borde: #7A7066;
+
+    --sombra-1: none;
+    --sombra-2: 0 0 0 1px var(--borde-control);
+  }
+}
+
+/* Regla global de ocultación: corrige Bug #0 (evita que display:flex anule [hidden]) */
+[hidden] {
+  display: none !important;
+}
+
+/* Iconos SVG del sprite img/iconos.svg */
+.icono {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  vertical-align: middle;
+}
+
+.icono-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.icono-lg {
+  width: 24px;
+  height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transicion-rapida: 0ms;
+    --transicion-base: 0ms;
+  }
+}

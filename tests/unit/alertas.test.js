@@ -9,11 +9,11 @@ describe("js/alertas.js — componente ALERTAS.crear (accesibilidad, cierre pers
     assert.ok(ALERTAS && typeof ALERTAS.crear === "function", "window.ALERTAS.crear debe existir");
 
     const casos = [
-      { tipo: "info", rol: "status", icono: "ℹ️" },
-      { tipo: "exito", rol: "status", icono: "✅" },
-      { tipo: "aviso", rol: "status", icono: "⚠️" },
-      { tipo: "bloqueo", rol: "status", icono: "🔒" },
-      { tipo: "error", rol: "alert", icono: "❌" }
+      { tipo: "info", rol: "status", iconoId: "info" },
+      { tipo: "exito", rol: "status", iconoId: "check-circle" },
+      { tipo: "aviso", rol: "status", iconoId: "alerta" },
+      { tipo: "bloqueo", rol: "status", iconoId: "candado" },
+      { tipo: "error", rol: "alert", iconoId: "alerta" }
     ];
 
     for (const c of casos) {
@@ -24,7 +24,8 @@ describe("js/alertas.js — componente ALERTAS.crear (accesibilidad, cierre pers
       });
       assert.ok(nodo, `Debe devolver un nodo para tipo ${c.tipo}`);
       assert.equal(nodo.getAttribute("role"), c.rol, `Tipo ${c.tipo} debe tener role=${c.rol}`);
-      assert.ok(nodo.textContent.includes(c.icono), `Tipo ${c.tipo} debe incluir icono ${c.icono}`);
+      const uso = nodo.querySelector("use");
+      assert.ok(uso && uso.getAttribute("href") === `img/iconos.svg#${c.iconoId}`, `Tipo ${c.tipo} debe usar icono SVG #${c.iconoId}`);
       assert.ok(nodo.textContent.includes("Título " + c.tipo), "Debe incluir el título");
       assert.ok(nodo.textContent.includes("Detalle del aviso " + c.tipo), "Debe incluir el mensaje");
     }
@@ -93,6 +94,7 @@ describe("js/alertas.js — componente ALERTAS.crear (accesibilidad, cierre pers
 
     assert.ok(nodo.textContent.includes(payload), "El texto con <script> debe aparecer literal");
     assert.equal(nodo.querySelector("script"), null, "Nunca debe crear nodos <script>");
-    assert.equal(nodo.innerHTML, "", "No debe construir el contenido mediante innerHTML");
+    assert.doesNotMatch(nodo.innerHTML, /<script/i, "El HTML serializado nunca debe contener etiquetas <script> sin escapar");
+    assert.ok(nodo.innerHTML.includes("&lt;script&gt;"), "El texto debe quedar escapado al serializarse");
   });
 });

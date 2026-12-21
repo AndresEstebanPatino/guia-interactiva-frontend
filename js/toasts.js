@@ -18,12 +18,32 @@
   const DURACION_DEFECTO = 4000;
 
   const ICONOS = {
-    info: "ℹ️",
-    exito: "✅",
-    aviso: "⚠️",
-    error: "❌",
-    bloqueo: "🔒"
+    info: "info",
+    exito: "check-circle",
+    aviso: "alerta",
+    error: "alerta",
+    bloqueo: "candado"
   };
+
+  function crearIconoSvg(idIcono, tamano) {
+    const t = String(tamano || 20);
+    const ns = "http://www.w3.org/2000/svg";
+    const svg =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(ns, "svg")
+        : document.createElement("svg");
+    svg.setAttribute("class", "icono" + (tamano === 16 ? " icono-sm" : ""));
+    svg.setAttribute("width", t);
+    svg.setAttribute("height", t);
+    svg.setAttribute("aria-hidden", "true");
+    const use =
+      typeof document.createElementNS === "function"
+        ? document.createElementNS(ns, "use")
+        : document.createElement("use");
+    use.setAttribute("href", "img/iconos.svg#" + idIcono);
+    svg.appendChild(use);
+    return svg;
+  }
 
   let activos = [];
 
@@ -74,7 +94,7 @@
     const iconoEl = document.createElement("span");
     iconoEl.className = "toast-icono";
     iconoEl.setAttribute("aria-hidden", "true");
-    iconoEl.textContent = ICONOS[tipo];
+    iconoEl.appendChild(crearIconoSvg(ICONOS[tipo], 20));
 
     const textoEl = document.createElement("span");
     textoEl.className = "toast-mensaje";
@@ -84,7 +104,7 @@
     btnCerrar.setAttribute("type", "button");
     btnCerrar.className = "toast-cerrar";
     btnCerrar.setAttribute("aria-label", "Cerrar notificación breve");
-    btnCerrar.textContent = "×";
+    btnCerrar.appendChild(crearIconoSvg("x", 16));
 
     nodo.appendChild(iconoEl);
     nodo.appendChild(textoEl);

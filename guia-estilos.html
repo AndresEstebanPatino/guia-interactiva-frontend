@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Guía de estilos · Ruta Frontend</title>
+  <meta name="theme-color" content="#1F5E43">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%8E%A8%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .guia-barra-top {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: var(--superficie);
+      border-bottom: 1px solid var(--borde);
+      padding: var(--esp-3) 0;
+    }
+    .guia-barra-top-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--esp-3);
+    }
+    .guia-seccion {
+      margin-top: var(--esp-8);
+      padding-top: var(--esp-6);
+      border-top: 1px solid var(--borde);
+    }
+    .guia-seccion:first-of-type {
+      border-top: none;
+      margin-top: var(--esp-6);
+      padding-top: 0;
+    }
+    .guia-titulo-sec {
+      margin: 0 0 var(--esp-4);
+      font-size: var(--texto-xl);
+      color: var(--texto);
+    }
+    .guia-grid-colores {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: var(--esp-3);
+    }
+    .muestra-color {
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-m);
+      overflow: hidden;
+      background-color: var(--superficie);
+    }
+    .muestra-color-swatch {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: var(--texto-xs);
+    }
+    .muestra-color-meta {
+      padding: var(--esp-2) var(--esp-3);
+      font-family: var(--fuente-mono);
+      font-size: 0.78rem;
+      color: var(--texto-suave);
+    }
+    .guia-grid-iconos {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+      gap: var(--esp-2);
+    }
+    .muestra-icono {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--esp-2);
+      padding: var(--esp-3);
+      background-color: var(--superficie);
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-m);
+      font-family: var(--fuente-mono);
+      font-size: 0.75rem;
+      color: var(--texto);
+    }
+    .guia-fila {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--esp-3);
+      margin-bottom: var(--esp-4);
+    }
+    .guia-preview-cabecera {
+      position: relative;
+      background-color: var(--superficie);
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-l);
+      margin-bottom: var(--esp-4);
+      overflow: hidden;
+    }
+    .guia-preview-etiqueta {
+      margin: 0 0 var(--esp-2);
+      font-size: var(--texto-xs);
+      font-weight: 700;
+      color: var(--texto-suave);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .guia-escala-fila {
+      display: flex;
+      align-items: baseline;
+      gap: var(--esp-4);
+      padding: var(--esp-2) 0;
+      border-bottom: 1px solid var(--borde);
+    }
+    .guia-escala-meta {
+      min-width: 140px;
+      font-family: var(--fuente-mono);
+      font-size: 0.78rem;
+      color: var(--texto-suave);
+    }
+    .guia-lectura {
+      max-width: var(--medida-lectura);
+      margin-top: var(--esp-4);
+    }
+    .guia-menu-estatico {
+      position: static;
+      display: flex;
+      margin-top: var(--esp-3);
+    }
+  </style>
+</head>
+<body>
+  <header class="guia-barra-top">
+    <div class="contenedor guia-barra-top-inner">
+      <div>
+        <strong style="font-size: var(--texto-lg);">Guía de estilos · Ruta Frontend</strong>
+        <span class="campo-ayuda" style="margin-left: var(--esp-2);">Sistema de diseño (noindex)</span>
+      </div>
+      <div class="selector-tema-tres" role="group" aria-label="Cambiar tema de la guía de estilos" style="width: 280px;">
+        <button type="button" class="boton-tema-opcion" data-guia-tema="claro" aria-pressed="false">
+          <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#sol"></use></svg>
+          <span>Claro</span>
+        </button>
+        <button type="button" class="boton-tema-opcion" data-guia-tema="oscuro" aria-pressed="false">
+          <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#luna"></use></svg>
+          <span>Oscuro</span>
+        </button>
+        <button type="button" class="boton-tema-opcion" data-guia-tema="sistema" aria-pressed="true">
+          <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#monitor"></use></svg>
+          <span>Sistema</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="contenedor" style="padding-top: var(--esp-6); padding-bottom: var(--esp-10);">
+    <h1 style="font-size: var(--texto-3xl); margin: 0 0 var(--esp-2);">Sistema de diseño</h1>
+    <p class="guia-lectura" style="color: var(--texto-suave); margin-top: 0;">
+      Página interna de referencia para verificar tokens de color (contraste WCAG AA en modo claro y oscuro), tipografía, iconos SVG, los 4 estados de la cabecera y todos los componentes de interfaz.
+    </p>
+
+    <!-- 1. COLORES -->
+    <section class="guia-seccion" aria-labelledby="sec-colores">
+      <h2 id="sec-colores" class="guia-titulo-sec">1. Paleta y fondos suaves (color-mix)</h2>
+      <div class="guia-grid-colores" id="grid-colores"></div>
+    </section>
+
+    <!-- 2. TIPOGRAFÍA -->
+    <section class="guia-seccion" aria-labelledby="sec-typo">
+      <h2 id="sec-typo" class="guia-titulo-sec">2. Tipografía (Plus Jakarta Sans + JetBrains Mono)</h2>
+      <div class="tarjeta" style="padding: var(--esp-5);">
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-3xl · 2.5rem</span><span style="font-size: var(--texto-3xl); font-weight: 800; line-height: var(--interlineado-titulo);">Ruta Frontend</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-2xl · 2rem</span><span style="font-size: var(--texto-2xl); font-weight: 800; line-height: var(--interlineado-titulo);">Aprende creando proyectos</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-xl · 1.5rem</span><span style="font-size: var(--texto-xl); font-weight: 700; line-height: var(--interlineado-titulo);">Semana 2 · HTML semántico</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-lg · 1.25rem</span><span style="font-size: var(--texto-lg); font-weight: 700;">Tu proyecto del módulo</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-md · 1.125rem</span><span style="font-size: var(--texto-md); font-weight: 600;">Subtítulo de apoyo</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-base · 1rem</span><span style="font-size: var(--texto-base);">Cuerpo base a 16 px con interlineado 1.6.</span></div>
+        <div class="guia-escala-fila"><span class="guia-escala-meta">--texto-xs · 0.875rem</span><span style="font-size: var(--texto-xs); color: var(--texto-suave);">Metadato secundario o etiqueta a 14 px.</span></div>
+
+        <p class="guia-lectura">
+          <strong>Medida de lectura (máx. 72ch):</strong> Cada módulo empieza con un reto real antes de la teoría para que explores, te equivoques sin miedo y entiendas por qué existe cada herramienta del desarrollo frontend moderno.
+        </p>
+        <pre style="margin-top: var(--esp-4); padding: var(--esp-4); border-radius: var(--radio-m); background: var(--codigo-fondo); color: var(--codigo-texto); border: 1px solid var(--codigo-borde); font-family: var(--fuente-mono); font-size: var(--texto-xs); overflow-x: auto;"><code>const ruta = "Pereira -> GitHub Pages";
+console.log(`Hola, ${ruta}`);</code></pre>
+      </div>
+    </section>
+
+    <!-- 3. ICONOS SVG -->
+    <section class="guia-seccion" aria-labelledby="sec-iconos">
+      <h2 id="sec-iconos" class="guia-titulo-sec">3. Sprite de iconos SVG (img/iconos.svg · trazo 1.75)</h2>
+      <div class="guia-grid-iconos" id="grid-iconos"></div>
+    </section>
+
+    <!-- 4. CABECERA EN LOS 4 ESTADOS + MENÚ DE USUARIO -->
+    <section class="guia-seccion" aria-labelledby="sec-cabeceras">
+      <h2 id="sec-cabeceras" class="guia-titulo-sec">4. Cabecera (64 px) en los 4 estados y menú de usuario</h2>
+
+      <p class="guia-preview-etiqueta">Estado A · Sin sesión (cero % ni guardado; ⋯ local solo en localhost)</p>
+      <div class="guia-preview-cabecera">
+        <div class="contenedor cabecera-contenido">
+          <a class="marca" href="#sec-cabeceras"><span class="marca-icono"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg></span><span class="marca-texto"><strong>Ruta Frontend</strong></span></a>
+          <nav class="nav-principal" style="display: block;" aria-label="Ejemplo sin sesión">
+            <ul class="nav-lista">
+              <li><a class="nav-enlace" href="#sec-cabeceras" aria-current="page">Inicio</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Cómo funciona</a></li>
+            </ul>
+          </nav>
+          <div class="cabecera-derecha">
+            <button type="button" class="boton-github">Entrar con GitHub</button>
+            <button type="button" class="boton-icono" aria-label="Opciones locales"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#elipsis"></use></svg></button>
+            <button type="button" class="boton-icono" aria-label="Cambiar tema"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#luna"></use></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <p class="guia-preview-etiqueta">Estado B · Pendiente de aprobación</p>
+      <div class="guia-preview-cabecera">
+        <div class="contenedor cabecera-contenido">
+          <a class="marca" href="#sec-cabeceras"><span class="marca-icono"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg></span><span class="marca-texto"><strong>Ruta Frontend</strong></span></a>
+          <nav class="nav-principal" style="display: block;" aria-label="Ejemplo pendiente">
+            <ul class="nav-lista">
+              <li><a class="nav-enlace" href="#sec-cabeceras" aria-current="page">Inicio</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Cómo funciona</a></li>
+            </ul>
+          </nav>
+          <div class="cabecera-derecha">
+            <button type="button" class="boton-icono" aria-label="Notificaciones"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#campana"></use></svg></button>
+            <button type="button" class="boton-menu-usuario" style="display: inline-flex;">
+              <span class="sesion-avatar-inicial" aria-hidden="true">S</span>
+              <span class="sesion-handle" style="display: inline;">@salomon</span>
+              <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#chevron-down"></use></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="guia-preview-etiqueta">Estado C · Estudiante (barra fina 3 px al 35 % + indicador sync + campana)</p>
+      <div class="guia-preview-cabecera">
+        <div class="contenedor cabecera-contenido">
+          <a class="marca" href="#sec-cabeceras"><span class="marca-icono"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg></span><span class="marca-texto"><strong>Ruta Frontend</strong></span></a>
+          <nav class="nav-principal" style="display: block;" aria-label="Ejemplo estudiante">
+            <ul class="nav-lista">
+              <li><a class="nav-enlace" href="#sec-cabeceras">Inicio</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras" aria-current="page">Clases</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Proyectos</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Competencias</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Bitácora</a></li>
+            </ul>
+          </nav>
+          <div class="cabecera-derecha">
+            <span class="sync-discreto sync-discreto-ok" aria-label="Guardado"><svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#check-circle"></use></svg></span>
+            <button type="button" class="boton-icono" aria-label="Notificaciones: 2 sin leer"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#campana"></use></svg></button>
+            <button type="button" class="boton-menu-usuario" style="display: inline-flex;">
+              <span class="sesion-avatar-inicial" aria-hidden="true">S</span>
+              <span class="sesion-handle" style="display: inline;">@salomon</span>
+              <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#chevron-down"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="barra-cabecera-fino" role="progressbar" aria-label="Tu progreso en la ruta" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100">
+          <div class="barra-cabecera-fino-relleno" style="width: 35%;"></div>
+        </div>
+      </div>
+
+      <p class="guia-preview-etiqueta">Estado D · Mentor (Panel con insignia 3, sin barra de progreso)</p>
+      <div class="guia-preview-cabecera">
+        <div class="contenedor cabecera-contenido">
+          <a class="marca" href="#sec-cabeceras"><span class="marca-icono"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg></span><span class="marca-texto"><strong>Ruta Frontend</strong></span></a>
+          <nav class="nav-principal" style="display: block;" aria-label="Ejemplo mentor">
+            <ul class="nav-lista">
+              <li><a class="nav-enlace" href="#sec-cabeceras">Inicio</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras" aria-current="page"><span>Panel</span><span class="nav-insignia">3</span></a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Proyectos</a></li>
+              <li><a class="nav-enlace" href="#sec-cabeceras">Clases</a></li>
+            </ul>
+          </nav>
+          <div class="cabecera-derecha">
+            <button type="button" class="boton-icono" aria-label="Notificaciones"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#campana"></use></svg></button>
+            <button type="button" class="boton-menu-usuario" style="display: inline-flex;">
+              <span class="sesion-avatar-inicial" aria-hidden="true">A</span>
+              <span class="sesion-handle" style="display: inline;">@AndresEstebanPatino</span>
+              <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#chevron-down"></use></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="guia-preview-etiqueta">Menú de usuario abierto</p>
+      <div class="popover-menu menu-usuario-panel guia-menu-estatico">
+        <div class="menu-usuario-identidad">
+          <strong>Salomón Patiño</strong>
+          <span class="campo-ayuda">@salomon</span>
+          <span class="sesion-rol-etiqueta rol-estudiante">Estudiante</span>
+        </div>
+        <div class="menu-usuario-progreso">
+          <div class="menu-usuario-progreso-fila"><span>Tu progreso: 35 %</span></div>
+          <div class="barra-progreso" role="progressbar" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100" aria-label="Tu progreso">
+            <div class="barra-progreso-relleno" style="width: 35%;"></div>
+          </div>
+        </div>
+        <div class="menu-usuario-tema">
+          <span class="menu-usuario-subtitulo">Tema</span>
+          <div class="selector-tema-tres">
+            <button type="button" class="boton-tema-opcion boton-tema-opcion-activo" aria-pressed="true"><svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#sol"></use></svg><span>Claro</span></button>
+            <button type="button" class="boton-tema-opcion" aria-pressed="false"><svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#luna"></use></svg><span>Oscuro</span></button>
+            <button type="button" class="boton-tema-opcion" aria-pressed="false"><svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#monitor"></use></svg><span>Sistema</span></button>
+          </div>
+        </div>
+        <div class="menu-usuario-pie">
+          <button type="button" class="boton-menu-salir"><svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#salir"></use></svg><span>Salir</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. BOTONES -->
+    <section class="guia-seccion" aria-labelledby="sec-botones">
+      <h2 id="sec-botones" class="guia-titulo-sec">5. Botones (variantes y tamaños 32 / 40 / 48 px)</h2>
+      <div class="guia-fila">
+        <button type="button" class="boton boton-primario">Primario</button>
+        <button type="button" class="boton boton-secundario">Secundario</button>
+        <button type="button" class="boton-fantasma">Fantasma</button>
+        <button type="button" class="boton boton-peligro">Peligro</button>
+        <button type="button" class="boton-github">GitHub</button>
+        <button type="button" class="boton boton-primario" disabled>Deshabilitado</button>
+      </div>
+      <div class="guia-fila">
+        <button type="button" class="boton boton-primario boton-sm">Pequeño (32 px)</button>
+        <button type="button" class="boton boton-primario">Mediano (40 px)</button>
+        <button type="button" class="boton boton-primario boton-lg">Grande (48 px)</button>
+        <button type="button" class="boton-icono" aria-label="Abrir enlace externo"><svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#external-link"></use></svg></button>
+      </div>
+    </section>
+
+    <!-- 6. TARJETAS, ETIQUETAS Y FORMULARIOS -->
+    <section class="guia-seccion" aria-labelledby="sec-componentes">
+      <h2 id="sec-componentes" class="guia-titulo-sec">6. Etiquetas, formularios, pestañas y estado vacío</h2>
+      <div class="guia-fila">
+        <span class="sesion-rol-etiqueta rol-estudiante">Estudiante</span>
+        <span class="sesion-rol-etiqueta rol-mentor">Mentor</span>
+        <span class="sesion-rol-etiqueta rol-pendiente">Pendiente de aprobación</span>
+        <span class="etiqueta-competencia">C1 · Control de versiones</span>
+      </div>
+
+      <div class="tarjeta" style="padding: var(--esp-5); margin-bottom: var(--esp-4); max-width: 560px;">
+        <div class="campo-grupo" style="margin-bottom: var(--esp-4);">
+          <label for="demo-url-ok" style="font-weight: 700; display: block; margin-bottom: var(--esp-1);">Enlace al repositorio</label>
+          <input id="demo-url-ok" type="url" class="campo-texto" value="https://github.com/salomon/mi-bitacora">
+          <span class="campo-ayuda">Debe ser un enlace público en GitHub.</span>
+        </div>
+        <div class="campo-grupo">
+          <label for="demo-url-err" style="font-weight: 700; display: block; margin-bottom: var(--esp-1);">Enlace a la demo (estado con error)</label>
+          <input id="demo-url-err" type="url" class="campo-texto" value="http://no-seguro" aria-invalid="true" aria-describedby="demo-err-msg">
+          <span id="demo-err-msg" class="error-campo-inline" style="display: inline-flex; align-items: center; gap: 6px; margin-top: 6px;">
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#alerta"></use></svg>
+            <span>La URL debe comenzar por https://</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="pestanas-subrayado" role="tablist" aria-label="Ejemplo de pestañas" style="margin-bottom: var(--esp-4);">
+        <button type="button" class="pestana-subrayado-btn" role="tab" aria-selected="true">Resumen</button>
+        <button type="button" class="pestana-subrayado-btn" role="tab" aria-selected="false">Recursos</button>
+        <button type="button" class="pestana-subrayado-btn" role="tab" aria-selected="false">Mis notas</button>
+      </div>
+
+      <div class="estado-vacio">
+        <span class="estado-vacio-icono"><svg class="icono" width="24" height="24" aria-hidden="true"><use href="img/iconos.svg#bandeja"></use></svg></span>
+        <h3>Todo al día</h3>
+        <p>No tienes entregas pendientes de revisión ni mensajes sin leer en este momento.</p>
+        <button type="button" class="boton boton-secundario">Volver al inicio</button>
+      </div>
+    </section>
+
+    <!-- 7. ALERTAS Y TOASTS -->
+    <section class="guia-seccion" aria-labelledby="sec-alertas">
+      <h2 id="sec-alertas" class="guia-titulo-sec">7. Alertas (5 tipos con SVG) y toasts interactivos</h2>
+      <div id="contenedor-demo-alertas" style="display: flex; flex-direction: column; gap: var(--esp-3); margin-bottom: var(--esp-4);"></div>
+      <div class="guia-fila">
+        <button type="button" class="boton boton-secundario" data-toast-tipo="info">Probar toast info</button>
+        <button type="button" class="boton boton-secundario" data-toast-tipo="exito">Probar toast éxito</button>
+        <button type="button" class="boton boton-secundario" data-toast-tipo="aviso">Probar toast aviso</button>
+        <button type="button" class="boton boton-secundario" data-toast-tipo="error">Probar toast error</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/alertas.js"></script>
+  <script src="js/toasts.js"></script>
+  <script>
+    (function () {
+      // Selector de tema
+      const botonesTema = document.querySelectorAll("[data-guia-tema]");
+      function aplicarTemaGuia(modo) {
+        if (modo === "claro" || modo === "oscuro") {
+          document.documentElement.setAttribute("data-tema", modo);
+        } else {
+          document.documentElement.removeAttribute("data-tema");
+        }
+        botonesTema.forEach(function (b) {
+          const act = b.getAttribute("data-guia-tema") === modo;
+          b.classList.toggle("boton-tema-opcion-activo", act);
+          b.setAttribute("aria-pressed", act ? "true" : "false");
+        });
+      }
+      botonesTema.forEach(function (b) {
+        b.addEventListener("click", function () {
+          aplicarTemaGuia(b.getAttribute("data-guia-tema"));
+        });
+      });
+
+      // Muestras de color
+      const muestras = [
+        { nombre: "--fondo", fondo: "var(--fondo)", texto: "var(--texto)", muestra: "Texto base" },
+        { nombre: "--superficie", fondo: "var(--superficie)", texto: "var(--texto)", muestra: "Tarjeta" },
+        { nombre: "--superficie-2", fondo: "var(--superficie-2)", texto: "var(--texto)", muestra: "Superficie 2" },
+        { nombre: "--primario", fondo: "var(--primario)", texto: "var(--sobre-primario)", muestra: "Primario" },
+        { nombre: "--primario-hover", fondo: "var(--primario-hover)", texto: "var(--sobre-primario)", muestra: "Primario hover" },
+        { nombre: "--acento", fondo: "var(--acento)", texto: "var(--sobre-primario)", muestra: "Acento" },
+        { nombre: "--info / --info-suave", fondo: "var(--info-suave)", texto: "var(--info)", muestra: "Info 12%" },
+        { nombre: "--exito / --exito-suave", fondo: "var(--exito-suave)", texto: "var(--exito)", muestra: "Éxito 12%" },
+        { nombre: "--aviso / --aviso-suave", fondo: "var(--aviso-suave)", texto: "var(--aviso)", muestra: "Aviso 12%" },
+        { nombre: "--error / --error-suave", fondo: "var(--error-suave)", texto: "var(--error)", muestra: "Error 12%" }
+      ];
+      const gridColores = document.getElementById("grid-colores");
+      gridColores.innerHTML = muestras
+        .map(function (m) {
+          return (
+            '<div class="muestra-color">' +
+            '<div class="muestra-color-swatch" style="background:' + m.fondo + ";color:" + m.texto + ';">' + m.muestra + "</div>" +
+            '<div class="muestra-color-meta">' + m.nombre + "</div>" +
+            "</div>"
+          );
+        })
+        .join("");
+
+      // Todos los iconos SVG
+      const iconos = [
+        "inicio", "libro", "play", "gamepad", "birrete", "brujula",
+        "llave-inglesa", "martillo", "bot", "cuaderno", "bandera",
+        "candado", "check-circle", "circulo", "campana", "sol",
+        "luna", "monitor", "salir", "menu", "x", "chevron-down",
+        "elipsis", "external-link", "mensaje", "bandeja", "usuarios",
+        "alerta", "info"
+      ];
+      const gridIconos = document.getElementById("grid-iconos");
+      gridIconos.innerHTML = iconos
+        .map(function (id) {
+          return (
+            '<div class="muestra-icono">' +
+            '<svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#' + id + '"></use></svg>' +
+            "<span>" + id + "</span>" +
+            "</div>"
+          );
+        })
+        .join("");
+
+      // 5 alertas reales usando ALERTAS.crear
+      const contAlertas = document.getElementById("contenedor-demo-alertas");
+      [
+        { tipo: "info", titulo: "Información útil", mensaje: "Esta clase es opcional y no cuenta para tu porcentaje de avance." },
+        { tipo: "exito", titulo: "¡Cuenta aprobada!", mensaje: "Ya puedes avanzar en toda la ruta y enviar tus proyectos.", cerrable: true },
+        { tipo: "aviso", titulo: "Tu mentor te pidió cambios", mensaje: "Revisa los comentarios antes de enviar una nueva versión." },
+        { tipo: "error", titulo: "No se pudo guardar", mensaje: "Revisa tu conexión e intenta de nuevo en unos segundos." },
+        { tipo: "bloqueo", titulo: "Módulo bloqueado", mensaje: "Completa el módulo anterior para desbloquear estas clases." }
+      ].forEach(function (cfg) {
+        contAlertas.appendChild(window.ALERTAS.crear(cfg));
+      });
+
+      // Botones de toast
+      document.querySelectorAll("[data-toast-tipo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const tipo = btn.getAttribute("data-toast-tipo");
+          window.TOASTS.mostrar({
+            tipo: tipo,
+            mensaje: "Ejemplo de notificación breve (" + tipo + ")."
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
