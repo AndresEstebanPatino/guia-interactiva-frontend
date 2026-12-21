@@ -16,7 +16,9 @@ const SCRIPTS_BASE = [
   "js/acceso.js",
   "data/ruta.js",
   "data/clases.js",
+  "data/proyectos.js",
   "js/clases.js",
+  "js/proyectos.js",
   "js/progreso.js",
   "js/app.js"
 ];
@@ -203,12 +205,15 @@ async function crearEntorno(opciones = {}) {
     search = "",
     protocol = "https:",
     origin = "https://andresestebanpatino.github.io",
+    hostname = null,
     localStorageInicial = {},
     tablas = {},
     erroresPorTabla = {},
     errorGlobal = null,
     incluirRenderModulo = false,
     incluirMentor = false,
+    incluirChat = false,
+    incluirVistaProyectos = false,
     scripts = null,
     silenciarConsola = true
   } = opciones;
@@ -251,6 +256,8 @@ async function crearEntorno(opciones = {}) {
 
   const document = {
     readyState: "complete",
+    hidden: false,
+    visibilityState: "visible",
     title: "",
     body,
     documentElement,
@@ -322,6 +329,7 @@ async function crearEntorno(opciones = {}) {
     location: {
       protocol,
       origin,
+      hostname: hostname || (function () { try { return new URL(origin).hostname; } catch (e) { return ""; } })(),
       pathname,
       search,
       hash: "",
@@ -362,10 +370,24 @@ async function crearEntorno(opciones = {}) {
   const contexto = vm.createContext(sandbox);
 
   const listaScripts = scripts ? scripts.slice() : SCRIPTS_BASE.slice();
+  if (!scripts && incluirChat) {
+    listaScripts.push("js/chat-entrega.js");
+  }
   if (!scripts && incluirRenderModulo) {
     listaScripts.push("js/render-modulo.js");
   }
+  if (!scripts && incluirVistaProyectos) {
+    if (!incluirChat) {
+      listaScripts.push("js/chat-entrega.js");
+    }
+    listaScripts.push("js/mentor-datos.js");
+    listaScripts.push("js/vista-proyectos.js");
+  }
   if (!scripts && incluirMentor) {
+    if (!incluirChat) {
+      listaScripts.push("js/chat-entrega.js");
+    }
+    listaScripts.push("js/mentor-datos.js");
     listaScripts.push("js/mentor.js");
   }
 

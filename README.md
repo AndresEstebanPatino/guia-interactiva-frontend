@@ -41,6 +41,14 @@ Desde que la guía usa inicio de sesión con GitHub y Supabase, el login necesit
 - **Recomendado (VS Code):** abre la carpeta del proyecto en Visual Studio Code, haz clic derecho en `index.html` y elige **Open with Live Server** (`http://127.0.0.1:5500/`).
 - Si solo quieres explorar `m0` sin iniciar sesión, la guía sigue mostrando un aviso amable cuando se abre en `file://`.
 
+### Probar sin otra cuenta de GitHub
+Para probar el flujo completo de estudiante (progreso, entregas, chat y evaluación) sin crear una segunda cuenta de GitHub, la guía incluye un acceso de prueba por correo y contraseña que **solo aparece en desarrollo local (`127.0.0.1` o `localhost`)** y nunca existe en GitHub Pages:
+
+1. En **Supabase → Authentication → Providers → Email**, asegúrate de que el proveedor Email esté activado.
+2. En **Supabase → Authentication → Users → Add user → Create new user**, crea un usuario de prueba (por ejemplo `salomon.prueba@ejemplo.co`) marcando **Auto Confirm User**.
+3. Al crearse el usuario, el trigger genera su fila en `public.perfiles` con rol `'pendiente'`. Puedes probar la pantalla de cuenta pendiente y aprobarlo desde tu panel de mentor, o pasar su rol a `'estudiante'` en el SQL Editor (y opcionalmente ponerle `nombre = 'salomon.prueba@ejemplo.co'` para identificarlo fácilmente).
+4. Abre la guía con Live Server (`http://127.0.0.1:5500/`), haz clic en **🧪 Entrar con usuario de prueba** debajo de **Entrar con GitHub** e inicia sesión con ese correo y contraseña. *(La contraseña nunca se guarda en `localStorage` ni se escribe en la consola).*
+
 ---
 
 ## Backend con Supabase y contenido privado del mentor
@@ -64,13 +72,12 @@ npm test
 
 Los tests corren con `node --test` y `node:assert/strict` sobre un cliente falso de Supabase (`tests/helpers/supabase-falso.js`), así que nunca tocan la base de datos real. En cada `push` y `pull_request` hacia `main`, GitHub Actions ejecuta automáticamente `.github/workflows/tests.yml`.
 
-### Tests de seguridad de base de datos (RLS)
-Las políticas Row Level Security (RLS) se verifican manualmente en Supabase con el archivo `supabase/tests/rls.sql`:
-1. Abre **Supabase → SQL Editor → New query**.
-2. Pega el contenido completo de `supabase/tests/rls.sql` y haz clic en **Run**.
-3. Comprueba que las **16 filas** del resultado salgan con `ok = true`.
+### Tests de seguridad de base de datos (SQL en Supabase)
+Las políticas Row Level Security (RLS) y los triggers de entregas se verifican manualmente en Supabase con los archivos en `supabase/tests/`:
+1. **`supabase/tests/rls.sql`**: abre **Supabase → SQL Editor → New query**, pega su contenido, haz clic en **Run** y comprueba que las **16 filas** salgan con `ok = true`.
+2. **`supabase/tests/entregas.sql`**: pega su contenido en el SQL Editor, haz clic en **Run** y comprueba que las **13 filas** de la migración 002 (entregas, chat, validaciones y lecturas) salgan con `ok = true`.
 
-*(No se automatiza contra la base de datos real para no exponer credenciales ni alterar datos de producción).*
+*(Los archivos `.sql` no se ejecutan con `npm test` ni se automatizan contra la base de datos real).*
 
 ---
 

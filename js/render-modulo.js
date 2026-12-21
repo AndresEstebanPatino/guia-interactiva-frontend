@@ -631,110 +631,37 @@
     `;
   }
 
-  function construirBloqueEntregaNube(modulo, estado) {
-    // m0 y m0e no tienen formulario de entrega por Pull Request.
-    if (modulo.id === "m0" || modulo.id === "m0e") {
-      return "";
-    }
-
-    const sesionEstado = window.SESION ? window.SESION.obtenerEstado() : null;
-    const puedeEntregar =
-      sesionEstado &&
-      sesionEstado.sesion &&
-      sesionEstado.perfil &&
-      (sesionEstado.perfil.rol === "estudiante" || sesionEstado.perfil.rol === "mentor");
-
-    const entrega = entregaRemotaModulo;
-    const urlPrActual = (entrega && entrega.url_pr) || estado.enlacePR || "";
-    const urlDemoActual = (entrega && entrega.url_demo) || "";
-
-    let bloqueEstadoHtml = "";
-    if (entrega) {
-      const infoEstado = APP.obtenerEstadoEntregaInfo(entrega.estado);
-      bloqueEstadoHtml = `
-        <div class="caja-estado-entrega">
-          <div class="recurso-cabecera" style="margin-bottom: 0.35rem;">
-            <strong>Estado de tu entrega:</strong>
-            <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}</span>
-          </div>
-          ${
-            entrega.comentario_mentor
-              ? `<p class="comentario-mentor-entrega">
-                   <strong>Comentario de tu mentor:</strong> ${APP.formatearTextoSeguro(entrega.comentario_mentor)}
-                 </p>`
-              : `<p style="margin-bottom: 0; font-size: 0.88rem; color: var(--color-texto-secundario);">
-                   Tu mentor revisará el Pull Request y dejará aquí su comentario.
-                 </p>`
-          }
-        </div>
-      `;
-    }
-
-    const textoBoton =
-      entrega && entrega.estado === "cambios"
-        ? "Reenviar entrega"
-        : entrega
-          ? "Actualizar entrega"
-          : "Entregar proyecto";
-
-    if (!puedeEntregar) {
-      return `
-        <div class="tarjeta" style="margin-top: 1rem;">
-          <h3>Entregar proyecto</h3>
-          <p style="margin-bottom: 0; color: var(--color-texto-secundario);">
-            Inicia sesión con tu cuenta de GitHub aprobada para registrar aquí el enlace de tu Pull Request y tu demo.
-          </p>
-        </div>
-      `;
-    }
+  function construirBloqueEntregaNube(modulo) {
+    const infoEstado = window.PROYECTOS
+      ? window.PROYECTOS.obtenerInfoEstadoProyecto(entregaRemotaModulo)
+      : APP.obtenerEstadoEntregaInfo(entregaRemotaModulo ? entregaRemotaModulo.estado : "sin_entregar");
+    const estadoClave = window.PROYECTOS
+      ? window.PROYECTOS.estadoProyecto(entregaRemotaModulo)
+      : "sin_entregar";
+    const textoVersion =
+      entregaRemotaModulo && entregaRemotaModulo.version
+        ? " · Versión " + entregaRemotaModulo.version
+        : "";
 
     return `
-      <form id="formulario-entrega-modulo" class="tarjeta formulario-entrega" novalidate>
-        <h3>Entregar proyecto</h3>
-        <p style="font-size: 0.9rem; color: var(--color-texto-secundario);">
-          Cuando abras tu Pull Request en GitHub, pega aquí los enlaces para que tu mentor reciba la entrega en su panel.
+      <div class="tarjeta tarjeta-ir-proyecto" style="margin-top: 1rem;">
+        <div class="recurso-cabecera" style="margin-bottom: 0.45rem;">
+          <h3 style="margin-bottom: 0;">Entrega y evaluación del proyecto</h3>
+          <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}${APP.escaparHtml(textoVersion)}</span>
+        </div>
+        <p style="margin-bottom: 0.85rem; color: var(--color-texto-secundario);">
+          ${
+            estadoClave === "aprobada"
+              ? "Tu proyecto ya fue aprobado. Puedes revisar tus competencias validadas y la conversación con tu mentor."
+              : "Desde la página del proyecto puedes enviar tus enlaces, chatear con tu mentor y revisar tus competencias evaluadas."
+          }
         </p>
-
-        ${bloqueEstadoHtml}
-
-        <div class="campo-grupo">
-          <label class="campo-etiqueta" for="entrega-url-pr">
-            Enlace al Pull Request (obligatorio)
-          </label>
-          <span class="campo-ayuda">Debe empezar por <code>https://github.com/</code> y contener <code>/pull/</code>.</span>
-          <input
-            id="entrega-url-pr"
-            name="url_pr"
-            type="url"
-            class="campo-texto"
-            required
-            value="${APP.escaparHtml(urlPrActual)}"
-            placeholder="https://github.com/tu-usuario/tu-repo/pull/1"
-          >
-        </div>
-
-        <div class="campo-grupo">
-          <label class="campo-etiqueta" for="entrega-url-demo">
-            Enlace a la demo en GitHub Pages (opcional)
-          </label>
-          <span class="campo-ayuda">Si publicaste tu proyecto, pega la URL que empieza por <code>https://</code>.</span>
-          <input
-            id="entrega-url-demo"
-            name="url_demo"
-            type="url"
-            class="campo-texto"
-            value="${APP.escaparHtml(urlDemoActual)}"
-            placeholder="https://tu-usuario.github.io/tu-repo/"
-          >
-        </div>
-
         <div class="grupo-acciones">
-          <button type="submit" class="boton boton-primario" id="boton-enviar-entrega">
-            ${APP.escaparHtml(textoBoton)}
-          </button>
+          <a class="boton boton-primario" href="proyecto.html?id=${encodeURIComponent(modulo.id)}">
+            Entregar este proyecto →
+          </a>
         </div>
-        <div id="estado-formulario-entrega" class="estado-guardado" aria-live="polite"></div>
-      </form>
+      </div>
     `;
   }
 
@@ -785,7 +712,7 @@
         `
         : "";
 
-    const entregaHtml = construirBloqueEntregaNube(modulo, estado);
+    const entregaHtml = construirBloqueEntregaNube(modulo);
     const sinPullRequest = modulo.id === "m0" || modulo.id === "m0e";
     const cajaEntregableHtml = sinPullRequest
       ? `
@@ -938,29 +865,7 @@
         const clave = String(indice);
         const seleccionado = estado.rubrica[clave] || "";
         const nombreComp = APP.obtenerNombreCompetencia(criterio.competencia);
-        const evalMentor = evaluacionesMentorModulo[clave] || null;
-
-        let bloqueMentorHtml = "";
-        if (evalMentor && evalMentor.nivel) {
-          const nombreNivelMentor = APP.obtenerNombreNivel(evalMentor.nivel);
-          const comentarioTexto = evalMentor.comentario
-            ? ` — “${APP.escaparHtml(evalMentor.comentario)}”`
-            : "";
-          const hayDiferencia = Boolean(seleccionado) && seleccionado !== evalMentor.nivel;
-
-          bloqueMentorHtml = `
-            <div class="evaluacion-mentor-criterio">
-              <p style="margin: 0; font-size: 0.86rem;">
-                <strong>Tu mentor: ${APP.escaparHtml(nombreNivelMentor)}</strong>${comentarioTexto}
-              </p>
-              ${
-                hayDiferencia
-                  ? `<p class="nota-diferencia-rubrica">Comparen esto en la próxima revisión</p>`
-                  : ""
-              }
-            </div>
-          `;
-        }
+        const bloqueMentorHtml = "";
 
         const celdasNivelesHtml = APP.NIVELES_RUBRICA.map(function (nivel) {
           const activo = seleccionado === nivel.clave;
@@ -2384,16 +2289,9 @@
     }
     ultimoUidRemotoCargado = uid + ":" + moduloActual.id;
 
-    const [resEntregas, resEvals] = await Promise.all([
-      APP.cargarEntregasUsuario(),
-      APP.cargarEvaluacionesMentorModulo(moduloActual.id)
-    ]);
-
+    const resEntregas = await APP.cargarEntregasUsuario();
     if (!resEntregas.error && resEntregas.data) {
       entregaRemotaModulo = resEntregas.data[moduloActual.id] || null;
-    }
-    if (!resEvals.error && resEvals.data) {
-      evaluacionesMentorModulo = resEvals.data;
     }
 
     renderizarSegunAcceso();

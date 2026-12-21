@@ -59,12 +59,15 @@
   ];
 
   const ESTADOS_ENTREGA = {
+    sin_entregar: { texto: "⚪ Sin entregar", clase: "etiqueta-neutra" },
     enviada: { texto: "📤 Enviada", clase: "etiqueta-neutra" },
+    en_revision: { texto: "👀 En revisión", clase: "etiqueta-pendiente" },
     cambios: { texto: "🔧 Cambios pedidos", clase: "etiqueta-pendiente" },
     aprobada: { texto: "✅ Aprobada", clase: "etiqueta-primaria" }
   };
 
   let entregasUsuarioMapa = {};
+  let validacionesUsuarioLista = [];
 
   // Plantilla semanal lista para copiar desde bitacora.html (coincide con plantillas/bitacora-semana.md).
   const PLANTILLA_BITACORA_TEXTO = `# Bitácora — Semana [N]: [Nombre del módulo]
@@ -291,6 +294,28 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       entregasUsuarioMapa[moduloId] = res.data;
     }
 
+    return res;
+  }
+
+  async function cargarValidacionesUsuario() {
+    if (!window.SESION || !window.SESION.obtenerCliente()) {
+      validacionesUsuarioLista = [];
+      return { data: [], error: null };
+    }
+    const estadoSesion = window.SESION.obtenerEstado();
+    if (!estadoSesion || !estadoSesion.sesion || !estadoSesion.perfil) {
+      validacionesUsuarioLista = [];
+      return { data: [], error: null };
+    }
+    const cliente = window.SESION.obtenerCliente();
+    const res = await cliente
+      .from("validaciones_competencia")
+      .select("modulo_id, competencia_id, nivel, validada, comentario, actualizado_en")
+      .eq("estudiante_id", estadoSesion.sesion.user.id);
+
+    if (!res.error && Array.isArray(res.data)) {
+      validacionesUsuarioLista = res.data;
+    }
     return res;
   }
 
@@ -816,17 +841,36 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
   // ===========================================================================
 
   function pintarCompetencias() {
-    const resumenBarras = PROGRESO.calcularResumenCompetencias(RUTA, datosProgreso);
-    const hayEvaluaciones = resumenBarras.some(function (item) {
-      return item.evaluaciones > 0;
+    const balance =
+      window.PROYECTOS && window.RUTA_PROYECTOS
+        ? window.PROYECTOS.balanceCompetencias(
+            validacionesUsuarioLista,
+            window.RUTA_PROYECTOS,
+            RUTA.competencias,
+            entregasUsuarioMapa
+          )
+        : [];
+    const hayValidaciones = balance.some(function (item) {
+      return item.proyectosValidados.length > 0 || item.proyectosSinValidar.length > 0;
     });
 
-    const barrasHtml = resumenBarras
+    const barrasHtml = balance
       .map(function (item) {
-        const textoNivel =
-          item.evaluaciones > 0
-            ? item.nivelNombre + " (" + item.promedio.toFixed(1) + " / 4)"
-            : "Sin evaluar aún";
+        const textoNivel = item.nivelMasAltoValidado
+          ? "Nivel validado: " + item.nivelNombre
+          : "Sin validar aún";
+
+        const chipsValidados = item.proyectosValidados
+          .map(function (p) {
+            return `<a class="etiqueta etiqueta-primaria" style="text-decoration:none;" href="proyecto.html?id=${encodeURIComponent(p.moduloId)}">✅ ${escaparHtml(p.moduloId)} (${escaparHtml(obtenerNombreNivel(p.nivel))})</a>`;
+          })
+          .join("");
+
+        const chipsSinValidar = item.proyectosSinValidar
+          .map(function (p) {
+            return `<a class="etiqueta etiqueta-pendiente" style="text-decoration:none;" href="proyecto.html?id=${encodeURIComponent(p.moduloId)}">⏳ ${escaparHtml(p.moduloId)} (${escaparHtml(obtenerNombreNivel(p.nivel))})</a>`;
+          })
+          .join("");
 
         return `
           <li class="barra-competencia-item">
@@ -834,20 +878,25 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
               <a class="barra-competencia-enlace" href="#${escaparHtml(item.id)}">
                 <strong>${escaparHtml(item.id.toUpperCase())}</strong> · ${escaparHtml(item.nombre)}
               </a>
-              <span class="etiqueta ${item.evaluaciones > 0 ? "etiqueta-primaria" : "etiqueta-neutra"}">
+              <span class="etiqueta ${item.nivelMasAltoValidado ? "etiqueta-primaria" : "etiqueta-neutra"}">
                 ${escaparHtml(textoNivel)}
               </span>
             </div>
             <div
               class="barra-competencia-pista"
               role="progressbar"
-              aria-label="Nivel promedio en ${escaparHtml(item.nombre)}: ${escaparHtml(textoNivel)}"
-              aria-valuenow="${item.promedio}"
+              aria-label="${escaparHtml(item.nombre)}: ${escaparHtml(textoNivel)}"
+              aria-valuenow="${item.indiceNivel}"
               aria-valuemin="0"
               aria-valuemax="4"
             >
               <div class="barra-competencia-relleno" style="width: ${item.porcentaje}%;"></div>
             </div>
+            ${
+              chipsValidados || chipsSinValidar
+                ? `<div class="lista-chips-competencias" style="margin-top: 0.45rem;">${chipsValidados}${chipsSinValidar}</div>`
+                : ""
+            }
           </li>
         `;
       })
@@ -855,7 +904,7 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
 
     const tarjetasHtml = RUTA.competencias
       .map(function (comp) {
-        const resumenComp = resumenBarras.find(function (r) {
+        const resumenComp = balance.find(function (r) {
           return r.id === comp.id;
         });
 
@@ -887,8 +936,8 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
               <span class="etiqueta etiqueta-primaria">${escaparHtml(comp.id.toUpperCase())}</span>
               <h2 style="margin-bottom: 0;">${escaparHtml(comp.nombre)}</h2>
               ${
-                resumenComp && resumenComp.evaluaciones > 0
-                  ? `<span class="etiqueta etiqueta-acento">Tu promedio: ${escaparHtml(resumenComp.nivelNombre)} (${resumenComp.promedio.toFixed(1)}/4)</span>`
+                resumenComp && resumenComp.nivelMasAltoValidado
+                  ? `<span class="etiqueta etiqueta-acento">Validada: ${escaparHtml(resumenComp.nivelNombre)}</span>`
                   : ""
               }
             </div>
@@ -912,20 +961,20 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       </div>
 
       <section class="seccion-bloque" aria-labelledby="titulo-competencias">
-        <h1 id="titulo-competencias">Competencias y niveles de desempeño</h1>
+        <h1 id="titulo-competencias">Mi balance de competencias</h1>
         <p>
-          En esta ruta no presentas exámenes de memoria. Cada competencia se evalúa con 4 niveles
-          (<strong>Inicial</strong>, <strong>En desarrollo</strong>, <strong>Logrado</strong> y
-          <strong>Destacado</strong>) a partir de evidencias reales en tus commits, código, despliegue y bitácora.
+          En esta ruta no presentas exámenes de memoria. Cada competencia se valida con evidencias reales en tus
+          proyectos (<strong>Inicial</strong>, <strong>En desarrollo</strong>, <strong>Logrado</strong> y
+          <strong>Destacado</strong>).
         </p>
 
         <section class="tarjeta" style="margin-bottom: 1.5rem;" aria-labelledby="titulo-resumen-competencias">
-          <h2 id="titulo-resumen-competencias">Tu balance según tus autoevaluaciones</h2>
+          <h2 id="titulo-resumen-competencias">Nivel más alto validado por tu mentor</h2>
           <p style="color: var(--color-texto-secundario);">
             ${
-              hayEvaluaciones
-                ? "Promedio calculado automáticamente con los niveles que marcaste en las rúbricas de tus módulos (escala de 1 = Inicial a 4 = Destacado)."
-                : "Todavía no has marcado criterios en la rúbrica de ningún módulo. Cuando te autoevalúes en la fase Evalúa, verás tus barras crecer aquí."
+              hayValidaciones
+                ? "Este balance se actualiza con las competencias que tu mentor ha evaluado en tus proyectos revisados."
+                : "Todavía no tienes competencias validadas. Entrega tu primer proyecto desde Proyectos para construir tu balance."
             }
           </p>
           <ul class="lista-barras-competencias">
@@ -936,6 +985,9 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
             <span>2 · En desarrollo</span>
             <span>3 · Logrado</span>
             <span>4 · Destacado</span>
+          </div>
+          <div class="grupo-acciones" style="margin-top: 1rem;">
+            <a class="boton boton-primario" href="proyectos.html">Ir a Proyectos →</a>
           </div>
         </section>
 
@@ -1111,13 +1163,14 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     if (window.SESION && typeof window.SESION.suscribirse === "function") {
       window.SESION.suscribirse(function (estado) {
         actualizarCabeceraProgreso();
-        if (pagina === "inicio") {
+        if (pagina === "inicio" || pagina === "competencias") {
           if (estado && estado.sesion && !estado.cargando) {
-            cargarEntregasUsuario().then(function () {
+            Promise.all([cargarEntregasUsuario(), cargarValidacionesUsuario()]).then(function () {
               pintarPaginaActual();
             });
           } else {
             entregasUsuarioMapa = {};
+            validacionesUsuarioLista = [];
             pintarPaginaActual();
           }
         }

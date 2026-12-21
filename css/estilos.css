@@ -517,6 +517,53 @@ img {
   align-items: center;
   min-height: 40px;
   max-width: 100%;
+  position: relative;
+}
+
+.sesion-sin-acceso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  position: relative;
+}
+
+.enlace-login-prueba {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0.1rem 0.25rem;
+  color: var(--color-texto-secundario);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.enlace-login-prueba:hover {
+  color: var(--color-primario-texto);
+}
+
+.form-login-prueba {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  width: min(270px, 88vw);
+  padding: 0.85rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde-control);
+  border-radius: var(--radio-medio);
+  box-shadow: var(--sombra-cuaderno);
+  z-index: 45;
+}
+
+.form-login-prueba-titulo {
+  margin: 0 0 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-texto-secundario);
 }
 
 .boton-github {
@@ -3661,6 +3708,715 @@ a.clase-sidebar-item:hover {
 @media (min-width: 768px) {
   .portada-pilares {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   Módulo de Proyectos, Entregas, Chat en tiempo real y Panel del Mentor
+   ========================================================================== */
+
+.cuadricula-proyectos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.tarjeta-proyecto {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.tarjeta-proyecto-bloqueada {
+  background-color: var(--color-superficie-suave);
+  border-style: dashed;
+}
+
+.proyecto-tarjeta-titulo {
+  font-size: 1.08rem;
+  margin-bottom: 0.45rem;
+}
+
+.proyecto-pestanas-movil {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.proyecto-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.proyecto-col-principal,
+.proyecto-zona-panel {
+  display: none;
+  min-width: 0;
+}
+
+.proyecto-zona-activa {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.proyecto-col-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.lista-competencias-proyecto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.tarjeta-competencia-proyecto {
+  padding: 0.9rem 1rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+}
+
+.proyecto-indicadores {
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--color-borde);
+  font-size: 0.88rem;
+}
+
+.error-campo-inline {
+  margin-top: 0.3rem;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--color-peligro-texto);
+}
+
+.campo-texto[aria-invalid="true"],
+.campo-area[aria-invalid="true"] {
+  border-color: var(--color-peligro);
+}
+
+.aviso-aprobado-proyecto {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-primario-suave);
+  border: 1px solid var(--color-primario);
+  color: var(--color-primario-texto);
+  font-weight: 700;
+}
+
+.aviso-en-revision {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-pendiente-fondo);
+  border: 1px solid var(--color-pendiente-borde);
+  color: var(--color-pendiente-texto);
+  font-weight: 700;
+}
+
+/* Chat en tiempo real por hilo */
+.chat-panel {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-medio);
+  padding: 1.15rem;
+  box-shadow: var(--sombra-cuaderno);
+}
+
+.chat-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.chat-titulo {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.chat-estado-conexion {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-pendiente-texto);
+}
+
+.chat-lista {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.65rem;
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-pequeno);
+}
+
+.chat-vacio {
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.85rem;
+}
+
+.chat-fila {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 92%;
+}
+
+.chat-fila-propia {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.chat-fila-otra {
+  align-self: flex-start;
+}
+
+.chat-avatar-inicial {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--color-primario);
+  color: var(--color-texto-sobre-primario);
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.chat-avatar-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.chat-burbuja {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radio-medio);
+  border: 1px solid var(--color-borde);
+  min-width: 0;
+}
+
+.chat-burbuja-propia {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario);
+  color: var(--color-texto);
+}
+
+.chat-burbuja-otra {
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+}
+
+.chat-burbuja-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.76rem;
+}
+
+.chat-burbuja-autor {
+  color: var(--color-primario-texto);
+}
+
+.chat-burbuja-hora {
+  color: var(--color-texto-secundario);
+}
+
+.chat-burbuja-texto {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-formulario-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.45rem;
+}
+
+.chat-contador {
+  font-size: 0.8rem;
+  color: var(--color-texto-secundario);
+  font-weight: 600;
+}
+
+/* Detalle de entrega del mentor */
+.mentor-detalle-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.controles-comp-mentor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.check-validada-mentor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.caja-decision-mentor {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--color-borde);
+}
+
+.lista-proyectos-est-mentor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.item-proyecto-est-mentor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  font-size: 0.88rem;
+}
+
+@media (min-width: 768px) {
+  .cuadricula-proyectos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .controles-comp-mentor {
+    grid-template-columns: 180px auto minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cuadricula-proyectos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .proyecto-pestanas-movil {
+    display: none;
+  }
+
+  .proyecto-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .proyecto-col-principal,
+  .proyecto-zona-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .mentor-detalle-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
+  }
+}
+
+/* ==========================================================================
+   Bloque "Antes de entregar", vistas mentor de proyectos y ficha de estudiante
+   ========================================================================== */
+
+.bloque-antes-entregar {
+  padding: 0.95rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radio-medio);
+  border: 1.5px solid var(--color-borde);
+  background-color: var(--color-fondo);
+}
+
+.bloque-antes-entregar h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.98rem;
+}
+
+.bloque-antes-entregar-faltan {
+  background-color: var(--color-pendiente-fondo);
+  border-color: var(--color-pendiente-borde);
+}
+
+.bloque-antes-entregar-faltan .antes-entregar-mensaje {
+  color: var(--color-pendiente-texto);
+  font-weight: 700;
+  margin-bottom: 0.55rem;
+}
+
+.bloque-antes-entregar-listo {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario);
+}
+
+.bloque-antes-entregar-listo .antes-entregar-mensaje {
+  color: var(--color-primario-texto);
+  font-weight: 700;
+  margin-bottom: 0.55rem;
+}
+
+.antes-entregar-avance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--color-texto-secundario);
+}
+
+.antes-entregar-avance .barra-progreso {
+  width: 100%;
+  height: 0.5rem;
+}
+
+.lista-clases-faltantes {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.lista-clases-faltantes a {
+  color: var(--color-primario-texto);
+  font-weight: 600;
+}
+
+.check-confirmacion-entrega {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.resumen-entregas-mentor-card {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-texto);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-pequeno);
+  padding: 0.55rem 0.7rem;
+  margin: 0.45rem 0 0.75rem;
+  line-height: 1.5;
+}
+
+.banner-vista-mentor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radio-medio);
+  background-color: var(--color-pendiente-fondo);
+  border: 1.5px solid var(--color-pendiente-borde);
+  color: var(--color-pendiente-texto);
+  font-weight: 700;
+}
+
+.lista-entregas-estudiantes-mentor,
+.lista-pendientes-aprobar,
+.lista-estudiantes-tarjetas,
+.lista-actividad-timeline {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.item-entrega-estudiante-mentor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+}
+
+/* Pendientes de aprobar: tarjeta limpia sin viñetas y avatar de 48 px */
+.item-pendiente-aprobar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--radio-medio);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+}
+
+.pendiente-info {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.pendiente-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.pendiente-nombre {
+  font-size: 1rem;
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
+}
+
+.pendiente-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-texto-secundario);
+}
+
+.pendiente-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.avatar-mentor-48 {
+  width: 48px;
+  height: 48px;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.enlace-github-mentor {
+  color: var(--color-primario-texto);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Tarjetas de la lista de estudiantes ordenadas por necesidad de atención */
+.tarjeta-estudiante-resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radio-medio);
+  background-color: var(--color-fondo);
+  border: 1.5px solid var(--color-borde);
+}
+
+.estudiante-resumen-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.estudiante-resumen-progreso .barra-progreso {
+  width: 100%;
+  height: 0.55rem;
+}
+
+.alerta-inactividad {
+  background-color: var(--color-pendiente-fondo);
+  border-color: var(--color-pendiente-borde);
+  color: var(--color-pendiente-texto);
+}
+
+.texto-alerta-inactividad {
+  color: var(--color-pendiente-texto);
+  font-weight: 700;
+}
+
+.filtro-proyecto-activo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+
+/* Ficha del estudiante */
+.ficha-estudiante-cabecera {
+  margin-bottom: 1.25rem;
+}
+
+.ficha-metricas-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.ficha-metrica-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem;
+  border-radius: var(--radio-medio);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  box-shadow: var(--sombra-cuaderno);
+}
+
+.ficha-metrica-valor {
+  font-size: 1.45rem;
+  line-height: 1.2;
+  color: var(--color-primario-texto);
+}
+
+/* Matriz competencias x proyectos */
+.matriz-competencias th,
+.matriz-competencias td {
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+
+.matriz-competencias th[scope="row"] {
+  white-space: normal;
+  min-width: 210px;
+}
+
+.celda-matriz-na {
+  text-align: center;
+  color: var(--color-texto-secundario);
+}
+
+.celda-matriz-pend {
+  text-align: center;
+  color: var(--color-texto-secundario);
+}
+
+.celda-matriz-ok {
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario-texto);
+  font-weight: 700;
+}
+
+.celda-matriz-eval {
+  background-color: var(--color-pendiente-fondo);
+  color: var(--color-pendiente-texto);
+  font-weight: 600;
+}
+
+/* Línea de tiempo de actividad */
+.item-actividad-timeline {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.25rem 0.65rem;
+  align-items: start;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radio-pequeno);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+}
+
+.actividad-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  font-size: 0.95rem;
+}
+
+.actividad-cuerpo {
+  min-width: 0;
+}
+
+.actividad-detalle {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+
+.actividad-fecha {
+  grid-column: 2;
+  font-size: 0.78rem;
+}
+
+@media (min-width: 640px) {
+  .item-pendiente-aprobar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pendiente-acciones {
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  .ficha-metricas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item-actividad-timeline {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .actividad-fecha {
+    grid-column: auto;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 960px) {
+  .ficha-metricas-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

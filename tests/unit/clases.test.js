@@ -424,6 +424,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       }
     });
     await entMentor.esperarMicrotareas(50);
+    await entMentor.window.PANEL_MENTOR.abrirFichaEstudiante("est-1", "bitacora");
 
     const htmlMentor = entMentor.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlMentor.includes("(" + pctEsperado + "%)"), "Panel del mentor debe usar el mismo % unificado");
@@ -622,6 +623,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       }
     });
     await entMentor.esperarMicrotareas(50);
+    await entMentor.window.PANEL_MENTOR.abrirFichaEstudiante("est-1", "bitacora");
     const htmlMentor = entMentor.document.getElementById("contenido-principal").innerHTML;
     const idxM0 = htmlMentor.indexOf('data-pestana-modulo="m0"');
     const idxM0e = htmlMentor.indexOf('data-pestana-modulo="m0e"');

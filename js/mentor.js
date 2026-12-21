@@ -1,24 +1,34 @@
 /**
- * Panel del mentor conectado a Supabase (mentor.html · solo rol "mentor").
+ * ============================================================================
+ * PANEL DEL MENTOR: BANDEJA, ESTUDIANTES Y FICHA COMPLETA (js/mentor.js)
+ * ============================================================================
  *
- * Funcionalidades:
- * 1. Resumen superior de entregas pendientes de revisar (estado 'enviada'),
- *    ordenadas de la más antigua a la más reciente.
- * 2. Sección "Pendientes de aprobar" con "Aprobar como estudiante" y "Ocultar".
- * 3. Lista de estudiantes con % global de progreso y fecha de última actividad.
- * 4. Vista por estudiante con pestañas m0 a m7:
- *    - Progreso y casillas con nombres legibles desde data/ruta.js
- *    - Reflexiones (tabla respuestas)
- *    - Entrega (PR, demo, estado y comentario -> update en entregas)
- *    - Rúbrica (autoevaluación vs. nivel y comentario del mentor -> upsert en evaluaciones_mentor)
- *    - "Guía del mentor" plegable leída desde la tabla contenido_mentor (código en <pre><code>)
+ * Solo accesible para usuarios con rol "mentor" (protegido por RLS en Supabase).
+ *
+ * Rendimiento (sin problema N+1):
+ * - Al cargar el panel (bandeja y lista de estudiantes) hace exactamente 6
+ *   consultas en paralelo: perfiles, casillas, entregas, mensajes_entrega
+ *   (solo columnas de conteo), lecturas_entrega y validaciones_competencia.
+ * - Las respuestas (reflexiones y notas), el texto completo de mensajes para
+ *   la línea de tiempo, autoevaluaciones y contenido_mentor se cargan bajo
+ *   demanda al abrir la ficha de un estudiante o el detalle de una entrega.
+ *
+ * Rutas soportadas en mentor.html:
+ * - mentor.html                          → Bandeja de entregas o lista de estudiantes
+ * - mentor.html?proyecto=m2              → Bandeja filtrada por el proyecto m2
+ * - mentor.html?estudiante=<uuid>        → Ficha del estudiante (5 pestañas)
+ * - mentor.html?estudiante=<uuid>&proyecto=m2 → Revisión de entrega + chat + competencias
  */
 
 (function () {
   const RUTA = window.RUTA;
+  const RUTA_PROYECTOS = window.RUTA_PROYECTOS || {};
+  const PROYECTOS = window.PROYECTOS;
+  const MENTOR_DATOS = window.MENTOR_DATOS;
   const PROGRESO = window.PROGRESO;
   const APP = window.APP;
   const ACCESO = window.ACCESO;
+  const CHAT = window.CHAT_ENTREGA;
 
   const contenedorPrincipal = document.getElementById("contenido-principal");
 
@@ -26,48 +36,144 @@
     cargandoDatos: false,
     errorCarga: null,
     perfiles: [],
+    perfilesPorId: {},
     casillasPorEst: {},
     respuestasPorEst: {},
     autoPorEst: {},
     entregas: [],
     entregasPorEst: {},
-    evalMentorPorEst: {},
-    contenidoMentor: {}
+    validacionesPorEst: {},
+    mensajesPorHilo: {},
+    mensajesPorEst: {},
+    mensajesCompletosPorEst: {},
+    lecturasMentor: {},
+    contenidoMentor: {},
+    fichaCargada: {},
+    entregaExtraCargada: {}
   };
 
   let ocultosPendientes = {};
-  let estudianteSeleccionadoId = null;
-  let moduloPestanaId = "m0";
+  let pestanaPrincipal = "entregas"; // "entregas" | "estudiantes"
+  let filtroBandeja = "enviada"; // "enviada" | "en_revision" | "cambios" | "aprobada" | "todas"
+  let filtroProyecto = null; // ej. "m2" cuando viene de mentor.html?proyecto=m2
+  let entregaActiva = null; // { estudianteId, moduloId } | null
+  let fichaEstudianteId = null; // uuid | null (mentor.html?estudiante=<uuid>)
+  let pestanaFicha = "resumen"; // "resumen" | "proyectos" | "competencias" | "actividad" | "bitacora"
+  let moduloBitacoraId = "m0";
   let yaCargoConUid = null;
-
-  // ===========================================================================
-  // Helpers de formato y reconstrucción de progreso por estudiante
-  // ===========================================================================
+  let instanciaChatMentor = null;
 
   function formatearFechaCorta(iso) {
     if (!iso) {
       return "Sin actividad aún";
     }
     try {
-      const fecha = new Date(iso);
-      return fecha.toLocaleString("es-CO", {
+      return new Date(iso).toLocaleString("es-CO", {
         day: "2-digit",
         month: "short",
         hour: "2-digit",
         minute: "2-digit"
       });
     } catch (error) {
-      return iso.slice(0, 16).replace("T", " ");
+      return String(iso).slice(0, 16).replace("T", " ");
     }
   }
 
-  function construirAvatarPequeno(perfil) {
-    const inicial = ((perfil.nombre || perfil.usuario_github || "?").trim().charAt(0) || "?").toUpperCase();
-    const tieneUrl = /^https?:\/\/.+/i.test(perfil.avatar_url || "");
-    if (!tieneUrl) {
-      return `<span class="sesion-avatar-inicial" aria-hidden="true">${APP.escaparHtml(inicial)}</span>`;
+  function formatearFechaDia(iso) {
+    if (!iso) {
+      return "Sin fecha";
     }
-    return `<img class="sesion-avatar" src="${APP.escaparHtml(perfil.avatar_url)}" alt="Avatar de @${APP.escaparHtml(perfil.usuario_github || "usuario")}" width="36" height="36" referrerpolicy="no-referrer" data-inicial="${APP.escaparHtml(inicial)}">`;
+    try {
+      return new Date(iso).toLocaleDateString("es-CO", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+    } catch (error) {
+      return String(iso).slice(0, 10);
+    }
+  }
+
+  function desmontarChatMentor() {
+    if (instanciaChatMentor && typeof instanciaChatMentor.desmontar === "function") {
+      instanciaChatMentor.desmontar();
+    }
+    instanciaChatMentor = null;
+  }
+
+  function leerParametrosMentorUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const est = (params.get("estudiante") || "").trim();
+    const proy = (params.get("proyecto") || "").trim();
+    return {
+      estudianteId: est || null,
+      moduloId: proy || null
+    };
+  }
+
+  function actualizarUrlMentor(estId, modId) {
+    if (!window.history || typeof window.history.pushState !== "function") {
+      return;
+    }
+    let url = "mentor.html";
+    if (estId && modId) {
+      url = "mentor.html?estudiante=" + encodeURIComponent(estId) + "&proyecto=" + encodeURIComponent(modId);
+    } else if (estId) {
+      url = "mentor.html?estudiante=" + encodeURIComponent(estId);
+    } else if (modId) {
+      url = "mentor.html?proyecto=" + encodeURIComponent(modId);
+    }
+    try {
+      window.history.pushState({ estudianteId: estId || null, moduloId: modId || null }, "", url);
+    } catch (error) {
+      // Ignoramos en entornos restringidos.
+    }
+  }
+
+  function obtenerHandlePerfil(perfil) {
+    // En vistas del mentor usamos únicamente usuario_github o nombre, nunca el correo.
+    if (window.SESION && typeof window.SESION.obtenerAliasPerfil === "function") {
+      return window.SESION.obtenerAliasPerfil(perfil);
+    }
+    const p = perfil || {};
+    if (typeof p.usuario_github === "string" && p.usuario_github.trim()) {
+      return p.usuario_github.trim();
+    }
+    if (typeof p.nombre === "string" && p.nombre.trim()) {
+      return p.nombre.trim();
+    }
+    return "Estudiante";
+  }
+
+  function construirAvatar(perfil, grande) {
+    const alias = obtenerHandlePerfil(perfil);
+    const inicial = ((alias || "?").trim().charAt(0) || "?").toUpperCase();
+    const tieneUrl = /^https?:\/\/.+/i.test((perfil && perfil.avatar_url) || "");
+    const claseImg = grande ? "sesion-avatar avatar-mentor-48" : "sesion-avatar";
+    const claseIni = grande ? "sesion-avatar-inicial avatar-mentor-48" : "sesion-avatar-inicial";
+    const tam = grande ? 48 : 32;
+    if (!tieneUrl) {
+      return `<span class="${claseIni}" aria-hidden="true">${APP.escaparHtml(inicial)}</span>`;
+    }
+    return `<img class="${claseImg}" src="${APP.escaparHtml(perfil.avatar_url)}" alt="Avatar de @${APP.escaparHtml(alias)}" width="${tam}" height="${tam}" referrerpolicy="no-referrer" data-inicial="${APP.escaparHtml(inicial)}" data-grande="${grande ? "1" : "0"}">`;
+  }
+
+  function construirEnlaceGithub(perfil) {
+    const alias = obtenerHandlePerfil(perfil);
+    if (perfil && typeof perfil.usuario_github === "string" && perfil.usuario_github.trim()) {
+      const user = perfil.usuario_github.trim();
+      const url = "https://github.com/" + encodeURIComponent(user);
+      return `<a class="enlace-github-mentor" href="${url}" target="_blank" rel="noopener noreferrer">@${APP.escaparHtml(user)} ↗</a>`;
+    }
+    return `<span class="campo-ayuda">@${APP.escaparHtml(alias)}</span>`;
+  }
+
+  function obtenerCompetenciaPorId(compId) {
+    return (
+      (RUTA.competencias || []).find(function (c) {
+        return c.id === compId;
+      }) || null
+    );
   }
 
   function construirProgresoLocalDeEstudiante(estudianteId) {
@@ -119,28 +225,6 @@
     return datos;
   }
 
-  function obtenerUltimaActividad(estudianteId) {
-    let maxIso = null;
-    let maxMs = 0;
-
-    function revisar(lista) {
-      (lista || []).forEach(function (item) {
-        if (!item.actualizado_en) {
-          return;
-        }
-        const ms = Date.parse(item.actualizado_en);
-        if (!Number.isNaN(ms) && ms > maxMs) {
-          maxMs = ms;
-          maxIso = item.actualizado_en;
-        }
-      });
-    }
-
-    revisar(datosPanel.casillasPorEst[estudianteId]);
-    revisar(datosPanel.respuestasPorEst[estudianteId]);
-    return maxIso;
-  }
-
   function agruparPorEstudiante(filas) {
     const mapa = {};
     (filas || []).forEach(function (fila) {
@@ -153,13 +237,34 @@
     return mapa;
   }
 
+  function contarNoLeidosDeEstudiante(estId, miUid) {
+    let total = 0;
+    const modulosVistos = {};
+    (datosPanel.mensajesPorEst[estId] || []).forEach(function (m) {
+      if (m && m.modulo_id) {
+        modulosVistos[m.modulo_id] = true;
+      }
+    });
+    Object.keys(modulosVistos).forEach(function (modId) {
+      const key = estId + "::" + modId;
+      total += PROYECTOS.contarNoLeidos(
+        datosPanel.mensajesPorHilo[key] || [],
+        datosPanel.lecturasMentor[key] || null,
+        miUid
+      );
+    });
+    return total;
+  }
+
   // ===========================================================================
-  // Carga de datos desde Supabase (solo para rol mentor)
+  // Carga inicial desde Supabase: MÁXIMO 6 CONSULTAS (sin N+1)
   // ===========================================================================
 
   async function cargarDatosDelPanel() {
     const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
-    if (!cliente) {
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const miUid = estadoSesion && estadoSesion.sesion ? estadoSesion.sesion.user.id : null;
+    if (!cliente || !miUid) {
       return;
     }
 
@@ -168,33 +273,45 @@
     pintarPanel();
 
     try {
-      const [resPerfiles, resCasillas, resRespuestas, resAuto, resEntregas, resEval, resContenido] =
-        await Promise.all([
-          cliente
-            .from("perfiles")
-            .select("id, usuario_github, nombre, avatar_url, rol, creado_en")
-            .order("creado_en", { ascending: true }),
-          cliente.from("casillas").select("estudiante_id, clave, marcada, actualizado_en"),
-          cliente.from("respuestas").select("estudiante_id, clave, texto, actualizado_en"),
-          cliente.from("autoevaluaciones").select("estudiante_id, modulo_id, criterio, nivel, actualizado_en"),
-          cliente
-            .from("entregas")
-            .select("estudiante_id, modulo_id, url_pr, url_demo, estado, comentario_mentor, actualizado_en")
-            .order("actualizado_en", { ascending: true }),
-          cliente
-            .from("evaluaciones_mentor")
-            .select("estudiante_id, modulo_id, criterio, nivel, comentario, actualizado_en"),
-          cliente.from("contenido_mentor").select("modulo_id, datos")
-        ]);
+      // Exactamente 6 consultas en paralelo: una por tabla esencial de la vista general.
+      // Respuestas, autoevaluaciones y contenido_mentor se cargan bajo demanda.
+      const [
+        resPerfiles,
+        resCasillas,
+        resEntregas,
+        resMensajes,
+        resLecturas,
+        resValidaciones
+      ] = await Promise.all([
+        cliente
+          .from("perfiles")
+          .select("id, usuario_github, nombre, avatar_url, rol, creado_en")
+          .order("creado_en", { ascending: true }),
+        cliente.from("casillas").select("estudiante_id, clave, marcada, actualizado_en"),
+        cliente
+          .from("entregas")
+          .select("estudiante_id, modulo_id, url_repo, url_demo, url_pr, mensaje, version, enviada_en, estado, comentario_mentor, actualizado_en")
+          .order("enviada_en", { ascending: true }),
+        cliente
+          .from("mensajes_entrega")
+          .select("id, estudiante_id, modulo_id, autor_id, creado_en")
+          .order("creado_en", { ascending: true }),
+        cliente
+          .from("lecturas_entrega")
+          .select("estudiante_id, modulo_id, leido_hasta")
+          .eq("usuario_id", miUid),
+        cliente
+          .from("validaciones_competencia")
+          .select("estudiante_id, modulo_id, competencia_id, nivel, validada, comentario, actualizado_en")
+      ]);
 
       const errorPrimero =
         resPerfiles.error ||
         resCasillas.error ||
-        resRespuestas.error ||
-        resAuto.error ||
         resEntregas.error ||
-        resEval.error ||
-        resContenido.error;
+        resMensajes.error ||
+        resLecturas.error ||
+        resValidaciones.error;
 
       if (errorPrimero) {
         datosPanel.errorCarga =
@@ -203,10 +320,18 @@
       }
 
       datosPanel.perfiles = resPerfiles.data || [];
+      const perfilesPorId = {};
+      datosPanel.perfiles.forEach(function (p) {
+        perfilesPorId[p.id] = p;
+      });
+      datosPanel.perfilesPorId = perfilesPorId;
+
       datosPanel.casillasPorEst = agruparPorEstudiante(resCasillas.data);
-      datosPanel.respuestasPorEst = agruparPorEstudiante(resRespuestas.data);
-      datosPanel.autoPorEst = agruparPorEstudiante(resAuto.data);
-      datosPanel.entregas = resEntregas.data || [];
+      datosPanel.validacionesPorEst = agruparPorEstudiante(resValidaciones.data);
+
+      datosPanel.entregas = (resEntregas.data || []).slice().sort(function (a, b) {
+        return Date.parse(a.enviada_en || a.actualizado_en || 0) - Date.parse(b.enviada_en || b.actualizado_en || 0);
+      });
 
       const entPorEst = {};
       datosPanel.entregas.forEach(function (ent) {
@@ -217,511 +342,293 @@
       });
       datosPanel.entregasPorEst = entPorEst;
 
-      const evalPorEst = {};
-      (resEval.data || []).forEach(function (ev) {
-        if (!evalPorEst[ev.estudiante_id]) {
-          evalPorEst[ev.estudiante_id] = {};
-        }
-        if (!evalPorEst[ev.estudiante_id][ev.modulo_id]) {
-          evalPorEst[ev.estudiante_id][ev.modulo_id] = {};
-        }
-        evalPorEst[ev.estudiante_id][ev.modulo_id][String(ev.criterio)] = ev;
-      });
-      datosPanel.evalMentorPorEst = evalPorEst;
+      const msgPorHilo = {};
+      const msgPorEst = {};
+      (resMensajes.data || []).forEach(function (m) {
+        const k = m.estudiante_id + "::" + m.modulo_id;
+        if (!msgPorHilo[k]) msgPorHilo[k] = [];
+        msgPorHilo[k].push(m);
 
-      const mapaContenido = {};
-      (resContenido.data || []).forEach(function (fila) {
-        mapaContenido[fila.modulo_id] = fila.datos;
+        if (!msgPorEst[m.estudiante_id]) msgPorEst[m.estudiante_id] = [];
+        msgPorEst[m.estudiante_id].push(m);
       });
-      datosPanel.contenidoMentor = mapaContenido;
+      datosPanel.mensajesPorHilo = msgPorHilo;
+      datosPanel.mensajesPorEst = msgPorEst;
 
-      // Seleccionamos por defecto al primer estudiante aprobado si aún no hay uno seleccionado.
-      const estudiantes = datosPanel.perfiles.filter(function (p) {
-        return p.rol === "estudiante";
+      const lects = {};
+      (resLecturas.data || []).forEach(function (l) {
+        lects[l.estudiante_id + "::" + l.modulo_id] = l.leido_hasta;
       });
-      if (!estudianteSeleccionadoId && estudiantes.length > 0) {
-        estudianteSeleccionadoId = estudiantes[0].id;
+      datosPanel.lecturasMentor = lects;
+
+      // Resolver vista inicial desde la URL
+      const desdeUrl = leerParametrosMentorUrl();
+      if (desdeUrl.estudianteId && desdeUrl.moduloId) {
+        entregaActiva = { estudianteId: desdeUrl.estudianteId, moduloId: desdeUrl.moduloId };
+        fichaEstudianteId = null;
+        pestanaPrincipal = "entregas";
+        await marcarEnRevisionSiAplica(desdeUrl.estudianteId, desdeUrl.moduloId);
+        await cargarDetalleEntregaExtra(desdeUrl.estudianteId, desdeUrl.moduloId);
+      } else if (desdeUrl.estudianteId) {
+        fichaEstudianteId = desdeUrl.estudianteId;
+        entregaActiva = null;
+        pestanaPrincipal = "estudiantes";
+        await cargarDetalleFichaEstudiante(desdeUrl.estudianteId);
+      } else if (desdeUrl.moduloId) {
+        filtroProyecto = desdeUrl.moduloId;
+        filtroBandeja = "todas";
+        pestanaPrincipal = "entregas";
+        entregaActiva = null;
+        fichaEstudianteId = null;
       }
     } catch (error) {
-      datosPanel.errorCarga = "Ocurrió un error al consultar Supabase. Intenta recargar la página.";
+      datosPanel.errorCarga = "Ocurrió un error inesperado al consultar Supabase.";
+      console.warn("[Mentor] Excepción cargando panel:", error);
     } finally {
       datosPanel.cargandoDatos = false;
       pintarPanel();
     }
   }
 
-  // ===========================================================================
-  // Render de las secciones del panel del mentor
-  // ===========================================================================
-
-  function construirResumenEntregasPendientes() {
-    const pendientes = datosPanel.entregas
-      .filter(function (ent) {
-        return ent.estado === "enviada";
-      })
-      .sort(function (a, b) {
-        return Date.parse(a.actualizado_en || 0) - Date.parse(b.actualizado_en || 0);
-      });
-
-    if (pendientes.length === 0) {
-      return `
-        <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-pendientes-revisar">
-          <h2 id="titulo-pendientes-revisar">Entregas pendientes de revisar (0)</h2>
-          <p style="margin-bottom: 0; color: var(--color-texto-secundario);">
-            ¡Al día! No hay entregas con estado <strong>Enviada</strong> esperando revisión.
-          </p>
-        </section>
-      `;
+  /**
+   * Carga bajo demanda las respuestas (reflexiones y notas) y el texto completo
+   * de los mensajes al abrir la ficha de un estudiante concreto.
+   */
+  async function cargarDetalleFichaEstudiante(estId) {
+    const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
+    if (!cliente || !estId || datosPanel.fichaCargada[estId]) {
+      return;
     }
 
-    const itemsHtml = pendientes
-      .map(function (ent) {
-        const perfil = datosPanel.perfiles.find(function (p) {
-          return p.id === ent.estudiante_id;
-        });
-        const modulo = RUTA.modulos.find(function (m) {
-          return m.id === ent.modulo_id;
-        });
-        const usuario = perfil ? "@" + perfil.usuario_github : "Estudiante";
-        const tituloMod = modulo
-          ? "Semana " + modulo.semana + " · " + modulo.titulo
-          : ent.modulo_id;
+    const [resResp, resMsgs] = await Promise.all([
+      cliente
+        .from("respuestas")
+        .select("estudiante_id, clave, texto, actualizado_en")
+        .eq("estudiante_id", estId),
+      cliente
+        .from("mensajes_entrega")
+        .select("id, estudiante_id, modulo_id, autor_id, texto, creado_en")
+        .eq("estudiante_id", estId)
+        .order("creado_en", { ascending: true })
+    ]);
 
+    if (!resResp.error && Array.isArray(resResp.data)) {
+      datosPanel.respuestasPorEst[estId] = resResp.data;
+    }
+    if (!resMsgs.error && Array.isArray(resMsgs.data)) {
+      datosPanel.mensajesCompletosPorEst[estId] = resMsgs.data;
+    }
+    datosPanel.fichaCargada[estId] = true;
+  }
+
+  /**
+   * Carga bajo demanda autoevaluaciones y guía del mentor al abrir una entrega.
+   */
+  async function cargarDetalleEntregaExtra(estId, modId) {
+    const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
+    const clave = estId + "::" + modId;
+    if (!cliente || !estId || !modId) {
+      return;
+    }
+
+    const promesas = [];
+    if (!datosPanel.entregaExtraCargada[clave]) {
+      promesas.push(
+        cliente
+          .from("autoevaluaciones")
+          .select("estudiante_id, modulo_id, criterio, nivel, actualizado_en")
+          .eq("estudiante_id", estId)
+          .eq("modulo_id", modId)
+          .then(function (res) {
+            if (!res.error && Array.isArray(res.data)) {
+              const prev = (datosPanel.autoPorEst[estId] || []).filter(function (a) {
+                return a.modulo_id !== modId;
+              });
+              datosPanel.autoPorEst[estId] = prev.concat(res.data);
+            }
+            datosPanel.entregaExtraCargada[clave] = true;
+          })
+      );
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(datosPanel.contenidoMentor, modId)) {
+      promesas.push(
+        cliente
+          .from("contenido_mentor")
+          .select("modulo_id, datos")
+          .eq("modulo_id", modId)
+          .then(function (res) {
+            if (!res.error && Array.isArray(res.data) && res.data.length > 0) {
+              datosPanel.contenidoMentor[modId] = res.data[0].datos;
+            } else {
+              datosPanel.contenidoMentor[modId] = null;
+            }
+          })
+      );
+    }
+
+    if (promesas.length > 0) {
+      await Promise.all(promesas);
+    }
+  }
+
+  /**
+   * Al abrir una entrega en estado 'enviada', pasa a 'en_revision'.
+   * NUNCA cambia el estado si el mentor está abriendo su propia entrega de prueba
+   * (estudiante_id === miUid).
+   */
+  async function marcarEnRevisionSiAplica(estudianteId, moduloId) {
+    const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const miUid = estadoSesion && estadoSesion.sesion ? estadoSesion.sesion.user.id : null;
+    if (!cliente || !miUid || estudianteId === miUid) {
+      return;
+    }
+
+    const entrega = datosPanel.entregasPorEst[estudianteId] && datosPanel.entregasPorEst[estudianteId][moduloId];
+    if (!entrega || entrega.estado !== "enviada") {
+      return;
+    }
+
+    const res = await cliente
+      .from("entregas")
+      .update({ estado: "en_revision" })
+      .eq("estudiante_id", estudianteId)
+      .eq("modulo_id", moduloId);
+
+    if (!res.error) {
+      entrega.estado = "en_revision";
+    }
+  }
+
+  // ===========================================================================
+  // Render 1: Bandeja de entregas (pestaña principal 1)
+  // ===========================================================================
+
+  function construirBandejaEntregas(miUid) {
+    const baseEntregas = filtroProyecto
+      ? datosPanel.entregas.filter(function (e) {
+          return e.modulo_id === filtroProyecto;
+        })
+      : datosPanel.entregas;
+
+    const filtros = [
+      { id: "enviada", etiqueta: "Por revisar" },
+      { id: "en_revision", etiqueta: "En revisión" },
+      { id: "cambios", etiqueta: "Cambios pedidos" },
+      { id: "aprobada", etiqueta: "Aprobadas" },
+      { id: "todas", etiqueta: "Todas" }
+    ];
+
+    const conteos = { todas: baseEntregas.length, enviada: 0, en_revision: 0, cambios: 0, aprobada: 0 };
+    baseEntregas.forEach(function (e) {
+      if (conteos[e.estado] !== undefined) {
+        conteos[e.estado] += 1;
+      }
+    });
+
+    const botonesFiltroHtml = filtros
+      .map(function (f) {
+        const activo = filtroBandeja === f.id;
         return `
-          <li class="item-cola-revision">
-            <div>
-              <strong>${APP.escaparHtml(usuario)}</strong> · ${APP.escaparHtml(tituloMod)}
-              <div style="font-size: 0.84rem; color: var(--color-texto-secundario);">
-                Enviada: ${APP.escaparHtml(formatearFechaCorta(ent.actualizado_en))}
-              </div>
-            </div>
-            <div class="grupo-acciones">
-              ${
-                APP.esUrlWebValida(ent.url_pr)
-                  ? `<a class="boton boton-sutil" href="${APP.escaparHtml(ent.url_pr)}" target="_blank" rel="noopener noreferrer">Abrir PR</a>`
-                  : ""
-              }
-              <button
-                type="button"
-                class="boton boton-primario"
-                data-revisar-estudiante="${APP.escaparHtml(ent.estudiante_id)}"
-                data-revisar-modulo="${APP.escaparHtml(ent.modulo_id)}"
-              >
-                Revisar
-              </button>
-            </div>
-          </li>
+          <button
+            type="button"
+            class="pestana-modulo-mentor${activo ? " pestana-modulo-activa" : ""}"
+            data-filtro-bandeja="${f.id}"
+            aria-pressed="${activo ? "true" : "false"}"
+          >
+            ${f.etiqueta} (${conteos[f.id] || 0})
+          </button>
         `;
       })
       .join("");
 
-    return `
-      <section class="tarjeta tarjeta-resumen-entregas" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-pendientes-revisar">
-        <h2 id="titulo-pendientes-revisar">Entregas pendientes de revisar (${pendientes.length})</h2>
-        <p style="font-size: 0.9rem; color: var(--color-texto-secundario);">
-          Ordenadas de la más antigua a la más reciente.
-        </p>
-        <ul class="lista-cola-revision">${itemsHtml}</ul>
-      </section>
-    `;
-  }
-
-  function construirSeccionPendientesAprobar() {
-    const todosPendientes = datosPanel.perfiles.filter(function (p) {
-      return p.rol === "pendiente";
+    const filtradas = baseEntregas.filter(function (e) {
+      return filtroBandeja === "todas" ? true : e.estado === filtroBandeja;
     });
-    const visibles = todosPendientes.filter(function (p) {
-      return !ocultosPendientes[p.id];
-    });
-    const cantidadOcultos = todosPendientes.length - visibles.length;
-
-    if (todosPendientes.length === 0) {
-      return "";
-    }
 
     const listaHtml =
-      visibles.length > 0
-        ? `<ul class="lista-personas-mentor">
-            ${visibles
-              .map(function (p) {
+      filtradas.length === 0
+        ? `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">No hay entregas en este filtro.</p>`
+        : `
+          <ul class="lista-entregas-pendientes">
+            ${filtradas
+              .map(function (ent) {
+                const perfil = datosPanel.perfilesPorId[ent.estudiante_id] || { usuario_github: "estudiante" };
+                const mod = RUTA.modulos.find(function (m) {
+                  return m.id === ent.modulo_id;
+                });
+                const infoEstado = PROYECTOS.obtenerInfoEstadoProyecto(ent);
+                const hiloKey = ent.estudiante_id + "::" + ent.modulo_id;
+                const noLeidos = PROYECTOS.contarNoLeidos(
+                  datosPanel.mensajesPorHilo[hiloKey] || [],
+                  datosPanel.lecturasMentor[hiloKey] || null,
+                  miUid
+                );
+                const haceCuanto = PROYECTOS.formatearHaceCuanto(ent.enviada_en || ent.actualizado_en);
+
                 return `
-                  <li class="fila-persona-mentor">
-                    <div class="persona-info">
-                      <span class="sesion-avatar-marco">${construirAvatarPequeno(p)}</span>
+                  <li class="item-entrega-pendiente">
+                    <div class="fila-persona-mentor">
+                      ${construirAvatar(perfil, false)}
                       <div>
-                        <strong>@${APP.escaparHtml(p.usuario_github || "sin-usuario")}</strong>
-                        <div style="font-size: 0.85rem; color: var(--color-texto-secundario);">
-                          ${APP.escaparHtml(p.nombre || "Sin nombre")} · Solicitó acceso ${APP.escaparHtml(formatearFechaCorta(p.creado_en))}
+                        <strong>@${APP.escaparHtml(obtenerHandlePerfil(perfil))}</strong>
+                        · ${APP.escaparHtml(ent.modulo_id)} (${APP.escaparHtml(mod ? mod.construye.titulo : ent.modulo_id)})
+                        <div class="campo-ayuda" style="margin-top: 0.15rem;">
+                          v${ent.version || 1} · ${APP.escaparHtml(haceCuanto || formatearFechaCorta(ent.enviada_en || ent.actualizado_en))}
                         </div>
                       </div>
                     </div>
                     <div class="grupo-acciones">
-                      <button type="button" class="boton boton-primario" data-aprobar-usuario="${APP.escaparHtml(p.id)}">
-                        Aprobar como estudiante
-                      </button>
-                      <button type="button" class="boton boton-sutil" data-ocultar-usuario="${APP.escaparHtml(p.id)}">
-                        Ocultar
+                      <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}</span>
+                      ${
+                        noLeidos > 0
+                          ? `<span class="etiqueta etiqueta-acento">💬 ${noLeidos} ${noLeidos === 1 ? "nuevo" : "nuevos"}</span>`
+                          : ""
+                      }
+                      <button
+                        type="button"
+                        class="boton boton-primario"
+                        data-abrir-entrega-est="${APP.escaparHtml(ent.estudiante_id)}"
+                        data-abrir-entrega-mod="${APP.escaparHtml(ent.modulo_id)}"
+                      >
+                        Revisar →
                       </button>
                     </div>
                   </li>
                 `;
               })
               .join("")}
-          </ul>`
-        : `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">No hay solicitudes visibles ahora mismo.</p>`;
+          </ul>
+        `;
 
-    return `
-      <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-pendientes-aprobar">
-        <div class="recurso-cabecera">
-          <h2 id="titulo-pendientes-aprobar" style="margin-bottom: 0;">Pendientes de aprobar (${visibles.length})</h2>
-          ${
-            cantidadOcultos > 0
-              ? `<button type="button" class="boton boton-sutil" id="boton-mostrar-ocultos">Mostrar ocultos (${cantidadOcultos})</button>`
-              : ""
-          }
+    const chipProyectoHtml = filtroProyecto
+      ? `
+        <div class="filtro-proyecto-activo">
+          <span class="etiqueta etiqueta-acento">Filtrando por proyecto: ${APP.escaparHtml(filtroProyecto)}</span>
+          <button type="button" class="boton boton-sutil" id="boton-quitar-filtro-proyecto">Quitar filtro</button>
         </div>
-        ${listaHtml}
-        <div id="estado-aprobacion-mentor" class="estado-guardado" aria-live="polite"></div>
-      </section>
-    `;
-  }
-
-  function construirListaEstudiantes() {
-    const estudiantes = datosPanel.perfiles.filter(function (p) {
-      return p.rol === "estudiante";
-    });
-
-    if (estudiantes.length === 0) {
-      return `
-        <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-lista-estudiantes">
-          <h2 id="titulo-lista-estudiantes">Estudiantes</h2>
-          <p style="margin-bottom: 0; color: var(--color-texto-secundario);">
-            Todavía no hay estudiantes aprobados. Cuando Salomón entre con GitHub, aparecerá arriba en "Pendientes de aprobar".
-          </p>
-        </section>
-      `;
-    }
-
-    const tarjetasHtml = estudiantes
-      .map(function (est) {
-        const datosLocalesEst = construirProgresoLocalDeEstudiante(est.id);
-        const global = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosLocalesEst);
-        const ultimaActividad = obtenerUltimaActividad(est.id);
-        const activo = est.id === estudianteSeleccionadoId;
-
-        return `
-          <li>
-            <button
-              type="button"
-              class="tarjeta-estudiante-selector${activo ? " tarjeta-estudiante-activa" : ""}"
-              data-seleccionar-estudiante="${APP.escaparHtml(est.id)}"
-              aria-pressed="${activo ? "true" : "false"}"
-            >
-              <span class="persona-info">
-                <span class="sesion-avatar-marco">${construirAvatarPequeno(est)}</span>
-                <span style="text-align: left;">
-                  <strong>@${APP.escaparHtml(est.usuario_github || "estudiante")}</strong>
-                  <span style="display: block; font-size: 0.84rem; color: var(--color-texto-secundario);">
-                    Última actividad: ${APP.escaparHtml(formatearFechaCorta(ultimaActividad))}
-                  </span>
-                </span>
-              </span>
-              <span class="etiqueta etiqueta-primaria">${global.porcentaje}% global</span>
-            </button>
-          </li>
-        `;
-      })
-      .join("");
-
-    return `
-      <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-lista-estudiantes">
-        <h2 id="titulo-lista-estudiantes">Estudiantes (${estudiantes.length})</h2>
-        <ul class="lista-estudiantes-selector">${tarjetasHtml}</ul>
-      </section>
-    `;
-  }
-
-  function construirDetalleEstudiante() {
-    const est = datosPanel.perfiles.find(function (p) {
-      return p.id === estudianteSeleccionadoId;
-    });
-    if (!est) {
-      return "";
-    }
-
-    const modulo =
-      RUTA.modulos.find(function (m) {
-        return m.id === moduloPestanaId;
-      }) || RUTA.modulos[0];
-
-    const datosEst = construirProgresoLocalDeEstudiante(est.id);
-    const modEstado = PROGRESO.obtenerModulo(datosEst, modulo.id);
-    const avanceMod = PROGRESO.calcularAvanceModulo(modulo, datosEst);
-
-    const pestanasHtml = RUTA.modulos
-      .map(function (m) {
-        const activa = m.id === modulo.id;
-        const entMod = datosPanel.entregasPorEst[est.id] && datosPanel.entregasPorEst[est.id][m.id];
-        const indicadorEnt = entMod ? " · " + APP.obtenerEstadoEntregaInfo(entMod.estado).texto.slice(0, 2) : "";
-        return `
-          <button
-            type="button"
-            role="tab"
-            class="pestana-modulo-mentor${activa ? " pestana-modulo-activa" : ""}"
-            data-pestana-modulo="${APP.escaparHtml(m.id)}"
-            aria-selected="${activa ? "true" : "false"}"
-          >
-            ${APP.escaparHtml(m.id)} · S${APP.escaparHtml(m.semana)}${indicadorEnt}
-          </button>
-        `;
-      })
-      .join("");
-
-    // Mapa de fechas de actualización por clave de casilla (para mostrar cuándo marcó cada clase)
-    const fechasCasillasEst = {};
-    (datosPanel.casillasPorEst[est.id] || []).forEach(function (fila) {
-      if (fila && fila.clave && fila.actualizado_en) {
-        fechasCasillasEst[fila.clave] = fila.actualizado_en;
-      }
-    });
-
-    // 1. Clases y casillas legibles desde data/clases.js y data/ruta.js
-    const clasesModulo =
-      window.CLASES && window.RUTA_CLASES
-        ? window.CLASES.obtenerClasesModulo(modulo.id, window.RUTA_CLASES)
-        : [];
-
-    const clasesItems = clasesModulo
-      .map(function (clase) {
-        const ok = Boolean(modEstado.clasesVistas && modEstado.clasesVistas[clase.id]);
-        const fechaIso = fechasCasillasEst["clase:" + clase.id];
-        const fechaHtml =
-          ok && fechaIso
-            ? `<span class="clase-mentor-fecha">(${APP.escaparHtml(formatearFechaCorta(fechaIso))})</span>`
-            : "";
-        const opcionalHtml = clase.opcional ? ` <span class="etiqueta etiqueta-neutra">Opcional</span>` : "";
-        return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "✗"} <strong>${APP.escaparHtml(clase.id)}</strong> · ${APP.escaparHtml(clase.titulo)}${opcionalHtml}${fechaHtml}</li>`;
-      })
-      .join("");
-
-    const notasClasesHtml = clasesModulo
-      .filter(function (clase) {
-        return Boolean(
-          modEstado.notasClases &&
-            typeof modEstado.notasClases[clase.id] === "string" &&
-            modEstado.notasClases[clase.id].trim().length > 0
-        );
-      })
-      .map(function (clase) {
-        return `
-          <div class="respuesta-mentor-caja">
-            <strong>Nota en ${APP.escaparHtml(clase.id)} · ${APP.escaparHtml(clase.titulo)}:</strong>
-            <p>${APP.formatearTextoSeguro(modEstado.notasClases[clase.id])}</p>
-          </div>
-        `;
-      })
-      .join("");
-
-    const practicaItems = (modulo.practica || [])
-      .map(function (ej) {
-        const ok = Boolean(modEstado.practica[ej.id]);
-        return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "○"} <strong>${APP.escaparHtml(ej.id)}</strong> · ${APP.escaparHtml(ej.titulo)}</li>`;
-      })
-      .join("");
-
-    const reqItems = ((modulo.construye && modulo.construye.requisitos) || [])
-      .map(function (req, idx) {
-        const ok = Boolean(modEstado.construye[String(idx)]);
-        return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "○"} ${APP.formatearTextoSeguro(req)}</li>`;
-      })
-      .join("");
-
-    // 2. Reflexiones desde tabla respuestas
-    const notaRetoHtml = modEstado.notaReto.trim()
-      ? `<div class="respuesta-mentor-caja"><strong>Nota inicial del Reto:</strong><p>${APP.formatearTextoSeguro(modEstado.notaReto)}</p></div>`
+      `
       : "";
 
-    const reflexionesHtml = (modulo.reflexiona || [])
-      .map(function (preg, idx) {
-        const resp = (modEstado.reflexiona[String(idx)] || "").trim();
-        return `
-          <div class="respuesta-mentor-caja">
-            <strong>${idx + 1}. ${APP.formatearTextoSeguro(preg)}</strong>
-            <p>${resp ? APP.formatearTextoSeguro(resp) : "<em>Sin respuesta registrada aún.</em>"}</p>
-          </div>
-        `;
-      })
-      .join("");
-
-    // 3. Entrega del módulo
-    const entrega = datosPanel.entregasPorEst[est.id] && datosPanel.entregasPorEst[est.id][modulo.id];
-    const bloqueEntregaHtml = entrega
-      ? `
-        <form id="form-revision-entrega" class="bloque-mentor">
-          <div class="recurso-cabecera">
-            <h3 style="margin-bottom: 0;">Entrega del proyecto</h3>
-            <span class="etiqueta ${APP.obtenerEstadoEntregaInfo(entrega.estado).clase}">
-              ${APP.escaparHtml(APP.obtenerEstadoEntregaInfo(entrega.estado).texto)}
-            </span>
-          </div>
-          <div class="grupo-acciones" style="margin: 0.65rem 0 0.9rem;">
-            ${
-              APP.esUrlWebValida(entrega.url_pr)
-                ? `<a class="boton boton-secundario" href="${APP.escaparHtml(entrega.url_pr)}" target="_blank" rel="noopener noreferrer">Abrir Pull Request</a>`
-                : `<span class="etiqueta etiqueta-neutra">Sin enlace de PR</span>`
-            }
-            ${
-              APP.esUrlWebValida(entrega.url_demo)
-                ? `<a class="boton boton-sutil" href="${APP.escaparHtml(entrega.url_demo)}" target="_blank" rel="noopener noreferrer">Abrir demo</a>`
-                : ""
-            }
-          </div>
-
-          <div class="campo-grupo">
-            <label class="campo-etiqueta" for="mentor-estado-entrega">Estado de la entrega</label>
-            <select id="mentor-estado-entrega" class="campo-texto">
-              <option value="enviada" ${entrega.estado === "enviada" ? "selected" : ""}>📤 Enviada</option>
-              <option value="cambios" ${entrega.estado === "cambios" ? "selected" : ""}>🔧 Cambios pedidos</option>
-              <option value="aprobada" ${entrega.estado === "aprobada" ? "selected" : ""}>✅ Aprobada</option>
-            </select>
-          </div>
-
-          <div class="campo-grupo">
-            <label class="campo-etiqueta" for="mentor-comentario-entrega">Comentario para el estudiante</label>
-            <textarea id="mentor-comentario-entrega" class="campo-area" placeholder="Deja retroalimentación clara sobre el PR...">${APP.escaparHtml(entrega.comentario_mentor || "")}</textarea>
-          </div>
-
-          <button type="submit" class="boton boton-primario">Guardar revisión de entrega</button>
-          <div id="estado-guardar-entrega-mentor" class="estado-guardado" aria-live="polite"></div>
-        </form>
-      `
-      : `
-        <div class="bloque-mentor">
-          <h3>Entrega del proyecto</h3>
-          <p style="margin-bottom: 0; color: var(--color-texto-secundario);">
-            Este estudiante todavía no ha registrado una entrega en <code>${APP.escaparHtml(modulo.id)}</code>.
-          </p>
-        </div>
-      `;
-
-    // 4. Rúbrica: autoevaluación vs. evaluación del mentor
-    const evalsMod =
-      (datosPanel.evalMentorPorEst[est.id] && datosPanel.evalMentorPorEst[est.id][modulo.id]) || {};
-
-    const filasRubricaMentor = (modulo.rubrica || [])
-      .map(function (crit, idx) {
-        const clave = String(idx);
-        const autoNivel = modEstado.rubrica[clave] || "";
-        const evalActual = evalsMod[clave] || { nivel: "", comentario: "" };
-
-        const opcionesSelect = [
-          `<option value="">— Seleccionar nivel —</option>`
-        ]
-          .concat(
-            APP.NIVELES_RUBRICA.map(function (n) {
-              return `<option value="${n.clave}" ${evalActual.nivel === n.clave ? "selected" : ""}>${APP.escaparHtml(n.nombre)}</option>`;
-            })
-          )
-          .join("");
-
-        return `
-          <div class="fila-rubrica-mentor">
-            <div class="recurso-cabecera">
-              <strong>${APP.escaparHtml(crit.criterio)} (${APP.escaparHtml(crit.competencia.toUpperCase())})</strong>
-              <span class="etiqueta etiqueta-neutra">Autoevaluación: ${APP.escaparHtml(APP.obtenerNombreNivel(autoNivel))}</span>
-            </div>
-            <div class="controles-rubrica-mentor">
-              <div>
-                <label class="campo-ayuda" for="eval-nivel-${clave}">Tu nivel como mentor</label>
-                <select id="eval-nivel-${clave}" class="campo-texto" data-eval-nivel="${clave}">
-                  ${opcionesSelect}
-                </select>
-              </div>
-              <div>
-                <label class="campo-ayuda" for="eval-comentario-${clave}">Comentario breve</label>
-                <input
-                  id="eval-comentario-${clave}"
-                  type="text"
-                  class="campo-texto"
-                  data-eval-comentario="${clave}"
-                  value="${APP.escaparHtml(evalActual.comentario || "")}"
-                  placeholder="Ej. Muy buenos commits atómicos"
-                >
-              </div>
-              <button type="button" class="boton boton-secundario" data-guardar-criterio="${clave}">
-                Guardar
-              </button>
-            </div>
-            <div id="estado-criterio-${clave}" class="estado-guardado" aria-live="polite"></div>
-          </div>
-        `;
-      })
-      .join("");
-
-    // 5. Guía del mentor desde tabla contenido_mentor (Supabase)
-    const guiaRemota = datosPanel.contenidoMentor[modulo.id];
-    const bloqueGuiaMentorHtml = construirBloqueGuiaDesdeSupabase(modulo, guiaRemota);
-
     return `
-      <section class="tarjeta" aria-labelledby="titulo-detalle-estudiante">
+      <section class="tarjeta" aria-labelledby="titulo-bandeja-entregas">
         <div class="recurso-cabecera" style="margin-bottom: 0.75rem;">
-          <h2 id="titulo-detalle-estudiante" style="margin-bottom: 0;">
-            Revisión de @${APP.escaparHtml(est.usuario_github || "estudiante")}
-          </h2>
-          <span class="etiqueta etiqueta-primaria">
-            ${APP.escaparHtml(modulo.id)}: ${avanceMod.casillasMarcadas}/${avanceMod.casillasTotales} casillas (${avanceMod.porcentaje}%)
-          </span>
+          <h2 id="titulo-bandeja-entregas" style="margin-bottom: 0;">📥 Bandeja de entregas</h2>
+          <button type="button" class="boton boton-sutil" id="boton-recargar-panel-mentor">↻ Actualizar</button>
         </div>
-
-        <div class="barra-pestanas-mentor" role="tablist" aria-label="Módulos del estudiante">
-          ${pestanasHtml}
+        ${chipProyectoHtml}
+        <div class="barra-pestanas-mentor" role="group" aria-label="Filtrar entregas por estado" style="margin-bottom: 1rem;">
+          ${botonesFiltroHtml}
         </div>
-
-        <div class="barra-progreso" style="margin: 0.85rem 0 1.25rem;" aria-hidden="true">
-          <div class="barra-progreso-relleno" style="width: ${avanceMod.porcentaje}%;"></div>
-        </div>
-
-        <div class="seccion-bloque">
-          ${bloqueEntregaHtml}
-        </div>
-
-        <div class="seccion-bloque bloque-mentor">
-          <h3>Rúbrica y evaluación del mentor</h3>
-          <p style="font-size: 0.88rem; color: var(--color-texto-secundario);">
-            Lo que guardes aquí le aparecerá al estudiante junto a su autoevaluación en la fase Evalúa.
-          </p>
-          <div class="lista-rubrica-mentor">${filasRubricaMentor}</div>
-        </div>
-
-        <div class="seccion-bloque bloque-mentor">
-          <h3>Clases y casillas en ${APP.escaparHtml(modulo.titulo)}</h3>
-          <div class="cuadricula-mentor">
-            <div>
-              <h4>Clases del módulo</h4>
-              <ul class="lista-casillas-mentor lista-clases-mentor">${clasesItems || '<li class="casilla-mentor-pendiente">Sin clases definidas</li>'}</ul>
-            </div>
-            <div>
-              <h4>Ejercicios (Practica)</h4>
-              <ul class="lista-casillas-mentor">${practicaItems}</ul>
-            </div>
-            <div>
-              <h4>Requisitos (Construye)</h4>
-              <ul class="lista-casillas-mentor">${reqItems}</ul>
-            </div>
-          </div>
-        </div>
-
-        <div class="seccion-bloque bloque-mentor">
-          <h3>Reflexiones y notas por clase</h3>
-          ${notaRetoHtml}
-          ${notasClasesHtml}
-          ${reflexionesHtml}
-        </div>
-
-        ${bloqueGuiaMentorHtml}
+        ${listaHtml}
       </section>
     `;
   }
+
+  // ===========================================================================
+  // Render 2: Detalle de entrega (evaluación por competencias + chat + guía)
+  // ===========================================================================
 
   function construirBloqueGuiaDesdeSupabase(modulo, guiaRemota) {
     if (!guiaRemota || !guiaRemota.mentor) {
@@ -729,8 +636,7 @@
         <details class="detalles-desplegable">
           <summary>Guía del mentor y soluciones (${APP.escaparHtml(modulo.id)})</summary>
           <p style="margin-top: 0.65rem; color: var(--color-texto-secundario);">
-            Todavía no hay datos en la tabla <code>contenido_mentor</code> de Supabase para <code>${APP.escaparHtml(modulo.id)}</code>.
-            Ejecuta <code>supabase/seed-contenido-mentor.sql</code> en el SQL Editor de Supabase para cargar las guías y soluciones.
+            Todavía no hay datos en <code>contenido_mentor</code> para <code>${APP.escaparHtml(modulo.id)}</code>.
           </p>
         </details>
       `;
@@ -755,171 +661,1000 @@
       .join("");
 
     const mapaSoluciones = guiaRemota.soluciones || {};
-    const solucionesHtml = (modulo.practica || [])
-      .map(function (ej) {
-        const sol = String(mapaSoluciones[ej.id] || "");
+    const soluciones = (modulo.practica || [])
+      .map(function (ej, idx) {
+        const sol = mapaSoluciones[ej.id];
         if (!sol) {
           return "";
         }
-        const esCodigo = sol.indexOf("\n") !== -1;
-        const cuerpo = esCodigo
-          ? `<div class="bloque-codigo" style="margin: 0.5rem 0 0;"><pre><code>${APP.escaparHtml(sol)}</code></pre></div>`
-          : `<p>${APP.formatearTextoSeguro(sol)}</p>`;
         return `
-          <li class="item-solucion-mentor">
-            <strong>${APP.escaparHtml(ej.id)} · ${APP.escaparHtml(ej.titulo)} (Nivel ${ej.nivel})</strong>
-            ${cuerpo}
-          </li>
+          <div class="solucion-mentor-item">
+            <h4>${idx + 1}. ${APP.escaparHtml(ej.id)} · ${APP.escaparHtml(ej.titulo)}</h4>
+            <pre><code>${APP.escaparHtml(sol)}</code></pre>
+          </div>
         `;
       })
       .join("");
 
     return `
       <details class="detalles-desplegable">
-        <summary>Guía del mentor para ${APP.escaparHtml(modulo.id)} · ${APP.escaparHtml(modulo.titulo)}</summary>
-        <div class="cuadricula-mentor" style="margin-top: 0.85rem;">
-          <section class="bloque-mentor">
+        <summary>Guía del mentor y soluciones (${APP.escaparHtml(modulo.id)})</summary>
+        <div class="cuerpo-guia-mentor">
+          <div class="bloque-mentor">
             <h4>Qué revisar</h4>
-            <ul class="lista-check-mentor">${revisar}</ul>
-          </section>
-          <section class="bloque-mentor">
-            <h4>Errores comunes</h4>
-            <ul>${errores}</ul>
-          </section>
-          <section class="bloque-mentor">
-            <h4>Preguntas para la revisión</h4>
-            <ul>${preguntas}</ul>
-          </section>
+            <ul class="lista-checks-mentor">${revisar}</ul>
+          </div>
+          <div class="bloque-mentor">
+            <h4>Errores comunes a vigilar</h4>
+            <ul class="lista-reglas">${errores}</ul>
+          </div>
+          <div class="bloque-mentor">
+            <h4>Preguntas para hacerle en la revisión</h4>
+            <ul class="lista-reglas">${preguntas}</ul>
+          </div>
+          <details class="detalles-desplegable detalles-soluciones">
+            <summary>Ver soluciones de referencia (${APP.escaparHtml(modulo.id)})</summary>
+            <div style="margin-top: 0.85rem;">${soluciones || "<p>Sin soluciones cargadas.</p>"}</div>
+          </details>
         </div>
-
-        <details class="detalles-desplegable" style="margin-top: 0.85rem;">
-          <summary>Soluciones de referencia de los ejercicios</summary>
-          <ul class="lista-soluciones-mentor">${solucionesHtml}</ul>
-        </details>
       </details>
     `;
   }
 
+  function construirDetalleEntregaMentor() {
+    const estId = entregaActiva.estudianteId;
+    const modId = entregaActiva.moduloId;
+    const perfil = datosPanel.perfilesPorId[estId] || { id: estId, usuario_github: "estudiante", nombre: "Estudiante" };
+    const modulo = RUTA.modulos.find(function (m) {
+      return m.id === modId;
+    });
+    const defProyecto = RUTA_PROYECTOS[modId];
+    const entrega = datosPanel.entregasPorEst[estId] && datosPanel.entregasPorEst[estId][modId];
+
+    if (!modulo || !defProyecto) {
+      return `<section class="tarjeta"><p>Proyecto no encontrado.</p><button type="button" class="boton boton-sutil" id="boton-volver-bandeja">← Volver a la bandeja</button></section>`;
+    }
+
+    const infoEstado = PROYECTOS.obtenerInfoEstadoProyecto(entrega);
+    const datosEst = construirProgresoLocalDeEstudiante(estId);
+    const modEstado = PROGRESO.obtenerModulo(datosEst, modId);
+    const validacionesEst = datosPanel.validacionesPorEst[estId] || [];
+    const mapaVal = {};
+    validacionesEst.forEach(function (v) {
+      if (v.modulo_id === modId) {
+        mapaVal[v.competencia_id] = v;
+      }
+    });
+
+    const enlacesHtml = entrega
+      ? [
+          { col: "url_repo", texto: "Abrir repositorio ↗" },
+          { col: "url_demo", texto: "Abrir demo ↗" },
+          { col: "url_pr", texto: "Abrir Pull Request ↗" }
+        ]
+          .filter(function (i) {
+            return APP.esUrlWebValida(entrega[i.col]);
+          })
+          .map(function (i) {
+            return `<a class="boton boton-secundario" href="${APP.escaparHtml(entrega[i.col])}" target="_blank" rel="noopener noreferrer">${i.texto}</a>`;
+          })
+          .join("")
+      : "";
+
+    const filasCompetenciasHtml = (defProyecto.competencias || [])
+      .map(function (cDef) {
+        const compInfo = obtenerCompetenciaPorId(cDef.id);
+        const val = mapaVal[cDef.id] || { nivel: "", validada: false, comentario: "" };
+        const esperadoTxt = PROYECTOS.NOMBRES_NIVEL[cDef.nivelEsperado] || cDef.nivelEsperado;
+        const descNivelActual =
+          val.nivel && compInfo && compInfo.niveles ? compInfo.niveles[val.nivel] || "" : "";
+
+        const opcionesSelect = ['<option value="">— Seleccionar nivel —</option>']
+          .concat(
+            APP.NIVELES_RUBRICA.map(function (n) {
+              return `<option value="${n.clave}" ${val.nivel === n.clave ? "selected" : ""}>${APP.escaparHtml(n.nombre)}</option>`;
+            })
+          )
+          .join("");
+
+        const indicadoresHtml = (modulo.rubrica || [])
+          .map(function (crit, idx) {
+            if (crit.competencia !== cDef.id) {
+              return "";
+            }
+            const auto = modEstado.rubrica[String(idx)] || "";
+            return `<li><strong>${APP.escaparHtml(crit.criterio)}:</strong> autoevaluación del estudiante = <em>${APP.escaparHtml(APP.obtenerNombreNivel(auto))}</em></li>`;
+          })
+          .filter(Boolean)
+          .join("");
+
+        return `
+          <div class="fila-rubrica-mentor" data-bloque-comp="${APP.escaparHtml(cDef.id)}">
+            <div class="recurso-cabecera" style="margin-bottom: 0.45rem;">
+              <strong>${APP.escaparHtml(cDef.id.toUpperCase())} · ${APP.escaparHtml(compInfo ? compInfo.nombre : cDef.id)}</strong>
+              <span class="etiqueta etiqueta-primaria">Esperado: ${APP.escaparHtml(esperadoTxt)}</span>
+            </div>
+
+            <div class="controles-comp-mentor">
+              <div>
+                <label class="campo-ayuda" for="comp-nivel-${cDef.id}">Nivel alcanzado</label>
+                <select
+                  id="comp-nivel-${cDef.id}"
+                  class="campo-texto"
+                  data-comp-nivel="${APP.escaparHtml(cDef.id)}"
+                  data-comp-esperado="${APP.escaparHtml(cDef.nivelEsperado)}"
+                >${opcionesSelect}</select>
+              </div>
+              <label class="check-validada-mentor">
+                <input type="checkbox" id="comp-validada-${cDef.id}" data-comp-validada="${APP.escaparHtml(cDef.id)}" ${val.validada ? "checked" : ""}>
+                <span>Validada</span>
+              </label>
+              <div>
+                <label class="campo-ayuda" for="comp-comentario-${cDef.id}">Comentario</label>
+                <input
+                  id="comp-comentario-${cDef.id}"
+                  type="text"
+                  class="campo-texto"
+                  data-comp-comentario="${APP.escaparHtml(cDef.id)}"
+                  value="${APP.escaparHtml(val.comentario || "")}"
+                  placeholder="Observación breve para el estudiante"
+                >
+              </div>
+              <button type="button" class="boton boton-secundario" data-guardar-comp="${APP.escaparHtml(cDef.id)}">Guardar</button>
+            </div>
+
+            <p id="comp-desc-${cDef.id}" class="campo-ayuda" style="margin: 0.4rem 0 0;">
+              ${APP.escaparHtml(descNivelActual)}
+            </p>
+            <div id="estado-comp-${cDef.id}" class="estado-guardado" aria-live="polite"></div>
+
+            ${
+              indicadoresHtml
+                ? `<div class="proyecto-indicadores" style="margin-top: 0.55rem;">
+                     <strong style="font-size: 0.84rem;">Indicadores de la rúbrica:</strong>
+                     <ul class="bienvenida-lista" style="font-size: 0.85rem;">${indicadoresHtml}</ul>
+                   </div>`
+                : ""
+            }
+          </div>
+        `;
+      })
+      .join("");
+
+    const listoParaAprobar = PROYECTOS.puedeAprobar(validacionesEst, modId);
+    const guiaRemota = datosPanel.contenidoMentor[modId];
+
+    return `
+      <div class="miga-pan">
+        <button type="button" class="boton boton-sutil" id="boton-volver-bandeja">← Volver a la bandeja</button>
+        <button type="button" class="boton boton-sutil" data-abrir-ficha-estudiante="${APP.escaparHtml(estId)}">Ver ficha del estudiante</button>
+      </div>
+
+      <section class="tarjeta" style="margin-bottom: 1.25rem;">
+        <div class="recurso-cabecera" style="margin-bottom: 0.6rem;">
+          <div class="fila-persona-mentor">
+            ${construirAvatar(perfil, false)}
+            <div>
+              <h2 style="margin: 0;">@${APP.escaparHtml(obtenerHandlePerfil(perfil))} · ${APP.escaparHtml(modulo.construye.titulo)}</h2>
+              <span class="campo-ayuda">
+                ${APP.escaparHtml(modId)} (Semana ${APP.escaparHtml(modulo.semana)})
+                ${entrega ? " · Versión " + (entrega.version || 1) + " · Enviada " + APP.escaparHtml(formatearFechaCorta(entrega.enviada_en || entrega.actualizado_en)) : " · Sin entrega aún"}
+              </span>
+            </div>
+          </div>
+          <span class="etiqueta ${infoEstado.clase}">${APP.escaparHtml(infoEstado.texto)}</span>
+        </div>
+
+        ${enlacesHtml ? `<div class="grupo-acciones" style="margin-bottom: 0.85rem;">${enlacesHtml}</div>` : ""}
+        ${
+          entrega && entrega.mensaje
+            ? `<div class="respuesta-mentor-caja"><strong>Mensaje del estudiante:</strong><p>${APP.formatearTextoSeguro(entrega.mensaje)}</p></div>`
+            : ""
+        }
+      </section>
+
+      <div class="mentor-detalle-grid">
+        <div class="mentor-detalle-izq">
+          <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-eval-comp">
+            <h3 id="titulo-eval-comp">Evaluación por competencias</h3>
+            <p class="campo-ayuda" style="margin-bottom: 0.9rem;">
+              El estudiante solo verá estas validaciones cuando pidas cambios o apruebes el proyecto.
+            </p>
+            <div class="lista-rubrica-mentor">${filasCompetenciasHtml}</div>
+
+            <div class="caja-decision-mentor">
+              <div class="campo-grupo">
+                <label class="campo-etiqueta" for="mentor-comentario-final">Comentario general (opcional)</label>
+                <textarea id="mentor-comentario-final" class="campo-area" rows="2" placeholder="Resumen o indicaciones si pides cambios…">${APP.escaparHtml((entrega && entrega.comentario_mentor) || "")}</textarea>
+              </div>
+              <div class="grupo-acciones">
+                <button type="button" class="boton boton-secundario" id="boton-pedir-cambios" ${entrega ? "" : "disabled"}>
+                  🔧 Pedir cambios
+                </button>
+                <button type="button" class="boton boton-primario" id="boton-aprobar-proyecto" ${entrega && listoParaAprobar ? "" : "disabled"}>
+                  ✅ Aprobar proyecto
+                </button>
+              </div>
+              ${
+                !listoParaAprobar
+                  ? `<p class="campo-ayuda" style="margin-top: 0.45rem;">Asigna nivel a todas las competencias del proyecto para habilitar "✅ Aprobar proyecto".</p>`
+                  : ""
+              }
+              <div id="estado-decision-mentor" class="estado-guardado" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <div id="contenedor-chat-mentor"></div>
+        </div>
+
+        <aside class="mentor-detalle-der">
+          <div class="tarjeta">
+            ${construirBloqueGuiaDesdeSupabase(modulo, guiaRemota)}
+          </div>
+        </aside>
+      </div>
+    `;
+  }
+
   // ===========================================================================
-  // Render principal del panel del mentor y eventos
+  // Render 3: Pendientes de aprobar + Lista de estudiantes ordenada por atención
+  // ===========================================================================
+
+  function construirSeccionPendientes() {
+    const pendientes = datosPanel.perfiles.filter(function (p) {
+      return p.rol === "pendiente" && !ocultosPendientes[p.id];
+    });
+
+    if (pendientes.length === 0) {
+      return `
+        <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-pendientes-aprobar">
+          <h2 id="titulo-pendientes-aprobar">Pendientes de aprobar</h2>
+          <p style="margin-bottom: 0; color: var(--color-texto-secundario);">No hay cuentas pendientes por aprobar.</p>
+        </section>
+      `;
+    }
+
+    const itemsHtml = pendientes
+      .map(function (p) {
+        const nombreMostrar = (p.nombre && p.nombre.trim()) || obtenerHandlePerfil(p);
+        const haceRegistro = PROYECTOS.formatearHaceCuanto(p.creado_en);
+        const textoRegistro = haceRegistro ? "Se registró " + haceRegistro : "Registro reciente";
+        return `
+          <li class="item-pendiente-aprobar">
+            <div class="pendiente-info">
+              ${construirAvatar(p, true)}
+              <div class="pendiente-datos">
+                <strong class="pendiente-nombre">${APP.escaparHtml(nombreMostrar)}</strong>
+                <div class="pendiente-meta">
+                  ${construirEnlaceGithub(p)}
+                  <span aria-hidden="true">·</span>
+                  <span>${APP.escaparHtml(textoRegistro)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="pendiente-acciones">
+              <button type="button" class="boton boton-primario" data-aprobar-usuario="${APP.escaparHtml(p.id)}">Aprobar como estudiante</button>
+              <button type="button" class="boton boton-sutil" data-ocultar-usuario="${APP.escaparHtml(p.id)}">Ocultar</button>
+            </div>
+          </li>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-pendientes-aprobar">
+        <h2 id="titulo-pendientes-aprobar">Pendientes de aprobar (${pendientes.length})</h2>
+        <ul class="lista-pendientes-aprobar">${itemsHtml}</ul>
+        <div id="estado-aprobacion-mentor" class="estado-guardado" aria-live="polite"></div>
+      </section>
+    `;
+  }
+
+  function construirVistaEstudiantes(miUid) {
+    const estudiantes = datosPanel.perfiles.filter(function (p) {
+      return p.rol === "estudiante";
+    });
+
+    const resumenes = estudiantes
+      .map(function (est) {
+        const datosEst = construirProgresoLocalDeEstudiante(est.id);
+        const avanceGlobal = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosEst);
+        const modActual = MENTOR_DATOS.moduloActual(RUTA.modulos, datosEst, PROGRESO);
+        const entregasEstMap = datosPanel.entregasPorEst[est.id] || {};
+        const entregasEstLista = Object.keys(entregasEstMap).map(function (k) {
+          return entregasEstMap[k];
+        });
+        const porRevisar = entregasEstLista.filter(function (e) {
+          return e.estado === "enviada";
+        }).length;
+        const noLeidos = contarNoLeidosDeEstudiante(est.id, miUid);
+        const balance = PROYECTOS.balanceCompetencias(
+          datosPanel.validacionesPorEst[est.id] || [],
+          RUTA_PROYECTOS,
+          RUTA.competencias
+        );
+        const compValidadas = balance.filter(function (b) {
+          return b.nivelMasAltoValidado !== null;
+        }).length;
+        const actividad = MENTOR_DATOS.ultimaActividad(
+          datosPanel.casillasPorEst[est.id] || [],
+          [],
+          entregasEstLista,
+          datosPanel.mensajesPorEst[est.id] || []
+        );
+
+        return {
+          est: est,
+          avanceGlobal: avanceGlobal,
+          modActual: modActual,
+          porRevisar: porRevisar,
+          noLeidos: noLeidos,
+          compValidadas: compValidadas,
+          actividad: actividad,
+          ultimaMs: actividad.ms
+        };
+      })
+      .sort(MENTOR_DATOS.necesitaAtencion);
+
+    const listaHtml =
+      resumenes.length === 0
+        ? `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">Todavía no hay estudiantes aprobados.</p>`
+        : `
+          <ul class="lista-estudiantes-tarjetas">
+            ${resumenes
+              .map(function (item) {
+                const est = item.est;
+                const nombreMostrar = (est.nombre && est.nombre.trim()) || obtenerHandlePerfil(est);
+                const alias = obtenerHandlePerfil(est);
+                const textoActividad = item.actividad.iso
+                  ? PROYECTOS.formatearHaceCuanto(item.actividad.iso)
+                  : "Sin actividad";
+                const urlFicha = "mentor.html?estudiante=" + encodeURIComponent(est.id);
+
+                return `
+                  <li class="tarjeta-estudiante-resumen">
+                    <div class="estudiante-resumen-cabecera">
+                      <div class="pendiente-info">
+                        ${construirAvatar(est, true)}
+                        <div class="pendiente-datos">
+                          <strong class="pendiente-nombre">${APP.escaparHtml(nombreMostrar)}</strong>
+                          <span class="campo-ayuda">@${APP.escaparHtml(alias)}</span>
+                        </div>
+                      </div>
+                      <a
+                        class="boton boton-primario"
+                        href="${urlFicha}"
+                        data-abrir-ficha-estudiante="${APP.escaparHtml(est.id)}"
+                      >
+                        Abrir ficha →
+                      </a>
+                    </div>
+
+                    <div class="estudiante-resumen-progreso">
+                      <div class="recurso-cabecera" style="margin-bottom: 0.3rem;">
+                        <span class="campo-ayuda">
+                          Módulo actual: <strong>${APP.escaparHtml(item.modActual ? item.modActual.id + " · " + item.modActual.titulo : "Completado")}</strong>
+                        </span>
+                        <strong>${item.avanceGlobal.porcentaje}%</strong>
+                      </div>
+                      <div class="barra-progreso" role="progressbar" aria-valuenow="${item.avanceGlobal.porcentaje}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso global de ${APP.escaparHtml(nombreMostrar)}">
+                        <div class="barra-progreso-relleno" style="width: ${item.avanceGlobal.porcentaje}%;"></div>
+                      </div>
+                    </div>
+
+                    <div class="lista-chips-competencias" aria-label="Resumen de actividad">
+                      <span class="etiqueta ${item.porRevisar > 0 ? "etiqueta-acento" : "etiqueta-neutra"}">📥 ${item.porRevisar} por revisar</span>
+                      <span class="etiqueta ${item.noLeidos > 0 ? "etiqueta-acento" : "etiqueta-neutra"}">💬 ${item.noLeidos} ${item.noLeidos === 1 ? "mensaje nuevo" : "mensajes nuevos"}</span>
+                      <span class="etiqueta etiqueta-primaria">🏁 ${item.compValidadas}/${RUTA.competencias.length} competencias validadas</span>
+                      <span class="etiqueta ${item.actividad.inactivoMasDe3Dias ? "alerta-inactividad" : "etiqueta-neutra"}">
+                        ${item.actividad.inactivoMasDe3Dias ? "⚠️ " : ""}Última actividad: ${APP.escaparHtml(textoActividad)}
+                      </span>
+                    </div>
+                  </li>
+                `;
+              })
+              .join("")}
+          </ul>
+        `;
+
+    return `
+      ${construirSeccionPendientes()}
+      <section class="tarjeta" aria-labelledby="titulo-lista-estudiantes">
+        <div class="recurso-cabecera" style="margin-bottom: 0.85rem;">
+          <h2 id="titulo-lista-estudiantes" style="margin-bottom: 0;">Estudiantes (${resumenes.length})</h2>
+          <button type="button" class="boton boton-sutil" id="boton-recargar-panel-mentor">↻ Actualizar</button>
+        </div>
+        ${listaHtml}
+      </section>
+    `;
+  }
+
+  // ===========================================================================
+  // Render 4: Ficha del estudiante (mentor.html?estudiante=<uuid>) · 5 pestañas
+  // ===========================================================================
+
+  function construirFichaEstudiante() {
+    const est = datosPanel.perfilesPorId[fichaEstudianteId];
+    if (!est) {
+      return `
+        <div class="miga-pan">
+          <button type="button" class="boton boton-sutil" id="boton-volver-estudiantes">← Volver a Estudiantes</button>
+        </div>
+        <section class="tarjeta">
+          <h2>Estudiante no encontrado</h2>
+          <p>No encontramos el perfil solicitado en tu lista de estudiantes.</p>
+        </section>
+      `;
+    }
+
+    const nombreMostrar = (est.nombre && est.nombre.trim()) || obtenerHandlePerfil(est);
+    const datosEst = construirProgresoLocalDeEstudiante(est.id);
+    const avanceGlobal = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosEst);
+    const modActual = MENTOR_DATOS.moduloActual(RUTA.modulos, datosEst, PROGRESO);
+    const entregasEstMap = datosPanel.entregasPorEst[est.id] || {};
+    const entregasEstLista = Object.keys(entregasEstMap).map(function (k) {
+      return entregasEstMap[k];
+    });
+    const proyectosAprobados = entregasEstLista.filter(function (e) {
+      return e.estado === "aprobada";
+    }).length;
+    const validacionesEst = datosPanel.validacionesPorEst[est.id] || [];
+    const balance = PROYECTOS.balanceCompetencias(validacionesEst, RUTA_PROYECTOS, RUTA.competencias);
+    const compValidadas = balance.filter(function (b) {
+      return b.nivelMasAltoValidado !== null;
+    }).length;
+
+    const mensajesParaActividad =
+      datosPanel.mensajesCompletosPorEst[est.id] || datosPanel.mensajesPorEst[est.id] || [];
+    const actividad = MENTOR_DATOS.ultimaActividad(
+      datosPanel.casillasPorEst[est.id] || [],
+      datosPanel.respuestasPorEst[est.id] || [],
+      entregasEstLista,
+      mensajesParaActividad
+    );
+    const textoUltimaAct = actividad.iso ? PROYECTOS.formatearHaceCuanto(actividad.iso) : "Sin actividad aún";
+
+    const pestanas = [
+      { id: "resumen", texto: "Resumen" },
+      { id: "proyectos", texto: "Proyectos" },
+      { id: "competencias", texto: "Competencias" },
+      { id: "actividad", texto: "Actividad" },
+      { id: "bitacora", texto: "Bitácora y notas" }
+    ];
+
+    const barraPestanasHtml = pestanas
+      .map(function (p) {
+        const activa = pestanaFicha === p.id;
+        return `
+          <button
+            type="button"
+            role="tab"
+            class="pestana-modulo-mentor${activa ? " pestana-modulo-activa" : ""}"
+            data-ficha-tab="${p.id}"
+            aria-selected="${activa ? "true" : "false"}"
+          >
+            ${p.texto}
+          </button>
+        `;
+      })
+      .join("");
+
+    let cuerpoTabHtml = "";
+
+    if (pestanaFicha === "resumen") {
+      const proximo = MENTOR_DATOS.proximoPasoEstudiante(
+        RUTA.modulos,
+        window.RUTA_CLASES || {},
+        datosEst,
+        entregasEstMap,
+        PROGRESO
+      );
+
+      const barrasModulosHtml = RUTA.modulos
+        .map(function (m) {
+          const av = PROGRESO.calcularAvanceModulo(m, datosEst);
+          return `
+            <li class="barra-competencia-item">
+              <div class="barra-competencia-cabecera">
+                <span><strong>${APP.escaparHtml(m.id)}</strong> · ${APP.escaparHtml(m.titulo)}</span>
+                <span class="campo-ayuda">${av.casillasMarcadas}/${av.casillasTotales} (${av.porcentaje}%)</span>
+              </div>
+              <div class="barra-competencia-pista" role="progressbar" aria-valuenow="${av.porcentaje}" aria-valuemin="0" aria-valuemax="100" aria-label="Avance en ${APP.escaparHtml(m.id)}">
+                <div class="barra-competencia-relleno" style="width: ${av.porcentaje}%;"></div>
+              </div>
+            </li>
+          `;
+        })
+        .join("");
+
+      cuerpoTabHtml = `
+        <div class="ficha-metricas-grid">
+          <div class="ficha-metrica-card">
+            <span class="campo-ayuda">Avance de la ruta</span>
+            <strong class="ficha-metrica-valor">${avanceGlobal.porcentaje}%</strong>
+          </div>
+          <div class="ficha-metrica-card">
+            <span class="campo-ayuda">Módulo actual</span>
+            <strong class="ficha-metrica-valor">${APP.escaparHtml(modActual ? modActual.id : "—")}</strong>
+            <span class="campo-ayuda">${APP.escaparHtml(modActual ? modActual.titulo : "Completado")}</span>
+          </div>
+          <div class="ficha-metrica-card">
+            <span class="campo-ayuda">Proyectos aprobados</span>
+            <strong class="ficha-metrica-valor">${proyectosAprobados}/${RUTA.modulos.length}</strong>
+          </div>
+          <div class="ficha-metrica-card">
+            <span class="campo-ayuda">Competencias validadas</span>
+            <strong class="ficha-metrica-valor">${compValidadas}/${RUTA.competencias.length}</strong>
+          </div>
+        </div>
+
+        <section class="tarjeta" style="margin-bottom: 1.25rem;" aria-labelledby="titulo-proximo-paso">
+          <h3 id="titulo-proximo-paso">Próximo paso</h3>
+          <p style="margin-bottom: 0.25rem;"><strong>${APP.escaparHtml(proximo.titulo)}</strong></p>
+          <p class="campo-ayuda" style="margin-bottom: 0;">${APP.escaparHtml(proximo.detalle)}</p>
+        </section>
+
+        <section class="tarjeta" aria-labelledby="titulo-avance-modulos-ficha">
+          <h3 id="titulo-avance-modulos-ficha">Avance por módulo</h3>
+          <ul class="lista-barras-competencias">${barrasModulosHtml}</ul>
+        </section>
+      `;
+    } else if (pestanaFicha === "proyectos") {
+      const filasProysHtml = RUTA.modulos
+        .map(function (m) {
+          const ent = entregasEstMap[m.id] || null;
+          const info = PROYECTOS.obtenerInfoEstadoProyecto(ent);
+          const detalleEnt = ent
+            ? "v" + (ent.version || 1) + " · " + formatearFechaCorta(ent.enviada_en || ent.actualizado_en)
+            : "Sin entregar";
+          return `
+            <li class="item-proyecto-est-mentor">
+              <div>
+                <strong>${APP.escaparHtml(m.id)}</strong> · ${APP.escaparHtml(m.construye.titulo)}
+                <span class="campo-ayuda" style="display: block;">${APP.escaparHtml(detalleEnt)}</span>
+              </div>
+              <div class="grupo-acciones">
+                <span class="etiqueta ${info.clase}">${APP.escaparHtml(info.texto)}</span>
+                <button type="button" class="boton boton-primario" data-abrir-entrega-est="${APP.escaparHtml(est.id)}" data-abrir-entrega-mod="${APP.escaparHtml(m.id)}">Revisar →</button>
+              </div>
+            </li>
+          `;
+        })
+        .join("");
+
+      cuerpoTabHtml = `
+        <section class="tarjeta" aria-labelledby="titulo-ficha-proyectos">
+          <h3 id="titulo-ficha-proyectos">Proyectos (${RUTA.modulos.length})</h3>
+          <ul class="lista-proyectos-est-mentor">${filasProysHtml}</ul>
+        </section>
+      `;
+    } else if (pestanaFicha === "competencias") {
+      const mapaVal = {};
+      validacionesEst.forEach(function (v) {
+        if (v && v.modulo_id && v.competencia_id) {
+          mapaVal[v.competencia_id + "::" + v.modulo_id] = v;
+        }
+      });
+
+      const encabezadosMod = RUTA.modulos
+        .map(function (m) {
+          return `<th scope="col">${APP.escaparHtml(m.id)}</th>`;
+        })
+        .join("");
+
+      const filasMatriz = balance
+        .map(function (b) {
+          const celdas = RUTA.modulos
+            .map(function (m) {
+              const defP = RUTA_PROYECTOS[m.id];
+              const aplica =
+                defP &&
+                (defP.competencias || []).some(function (c) {
+                  return c.id === b.id;
+                });
+              if (!aplica) {
+                return `<td class="celda-matriz-na" aria-label="No evaluada en ${APP.escaparHtml(m.id)}">·</td>`;
+              }
+              const val = mapaVal[b.id + "::" + m.id];
+              if (!val || !val.nivel) {
+                return `<td class="celda-matriz-pend">—</td>`;
+              }
+              const nombreN = PROYECTOS.NOMBRES_NIVEL[val.nivel] || val.nivel;
+              return `<td class="${val.validada ? "celda-matriz-ok" : "celda-matriz-eval"}">${APP.escaparHtml(nombreN)}${val.validada ? " ✅" : ""}</td>`;
+            })
+            .join("");
+
+          return `
+            <tr>
+              <th scope="row"><strong>${APP.escaparHtml(b.id.toUpperCase())}</strong> · ${APP.escaparHtml(b.nombre)}</th>
+              <td><span class="etiqueta ${b.nivelMasAltoValidado ? "etiqueta-primaria" : "etiqueta-neutra"}">${APP.escaparHtml(b.nivelNombre)}</span></td>
+              ${celdas}
+            </tr>
+          `;
+        })
+        .join("");
+
+      cuerpoTabHtml = `
+        <section class="tarjeta" aria-labelledby="titulo-ficha-comp">
+          <h3 id="titulo-ficha-comp">Matriz de competencias × proyectos</h3>
+          <p class="campo-ayuda" style="margin-bottom: 0.9rem;">
+            Nivel más alto validado por competencia y detalle por cada proyecto de la ruta.
+          </p>
+          <div class="tabla-responsive">
+            <table class="tabla-descargas matriz-competencias">
+              <caption class="solo-lectores">Matriz de competencias evaluadas por proyecto</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Competencia</th>
+                  <th scope="col">Nivel más alto</th>
+                  ${encabezadosMod}
+                </tr>
+              </thead>
+              <tbody>${filasMatriz}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    } else if (pestanaFicha === "actividad") {
+      const linea = MENTOR_DATOS.construirLineaDeTiempo({
+        casillas: datosPanel.casillasPorEst[est.id] || [],
+        entregas: entregasEstLista,
+        mensajes: mensajesParaActividad,
+        validaciones: validacionesEst,
+        limite: 30,
+        rutaClases: window.RUTA_CLASES || {}
+      });
+
+      const itemsLineaHtml =
+        linea.length === 0
+          ? `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">Todavía no hay actividad registrada.</p>`
+          : `
+            <ul class="lista-actividad-timeline">
+              ${linea
+                .map(function (ev) {
+                  return `
+                    <li class="item-actividad-timeline">
+                      <span class="actividad-icono" aria-hidden="true">${APP.escaparHtml(ev.icono)}</span>
+                      <div class="actividad-cuerpo">
+                        <strong>${APP.escaparHtml(ev.titulo)}</strong>
+                        ${ev.detalle ? `<p class="actividad-detalle">${APP.escaparHtml(ev.detalle)}</p>` : ""}
+                      </div>
+                      <span class="campo-ayuda actividad-fecha">${APP.escaparHtml(formatearFechaCorta(ev.fecha))}</span>
+                    </li>
+                  `;
+                })
+                .join("")}
+            </ul>
+          `;
+
+      cuerpoTabHtml = `
+        <section class="tarjeta" aria-labelledby="titulo-ficha-actividad">
+          <h3 id="titulo-ficha-actividad">Actividad reciente (últimas 30 acciones)</h3>
+          ${itemsLineaHtml}
+        </section>
+      `;
+    } else if (pestanaFicha === "bitacora") {
+      const modulo =
+        RUTA.modulos.find(function (m) {
+          return m.id === moduloBitacoraId;
+        }) || RUTA.modulos[0];
+      const modEstado = PROGRESO.obtenerModulo(datosEst, modulo.id);
+      const avanceMod = PROGRESO.calcularAvanceModulo(modulo, datosEst);
+
+      const pestanasModHtml = RUTA.modulos
+        .map(function (m) {
+          const act = m.id === modulo.id;
+          return `
+            <button type="button" role="tab" class="pestana-modulo-mentor${act ? " pestana-modulo-activa" : ""}" data-pestana-modulo="${APP.escaparHtml(m.id)}" aria-selected="${act ? "true" : "false"}">
+              ${APP.escaparHtml(m.id)} · S${APP.escaparHtml(m.semana)}
+            </button>
+          `;
+        })
+        .join("");
+
+      const fechasCasillasEst = {};
+      (datosPanel.casillasPorEst[est.id] || []).forEach(function (fila) {
+        if (fila && fila.clave && fila.actualizado_en) {
+          fechasCasillasEst[fila.clave] = fila.actualizado_en;
+        }
+      });
+
+      const clasesMod =
+        window.CLASES && window.RUTA_CLASES
+          ? window.CLASES.obtenerClasesModulo(modulo.id, window.RUTA_CLASES)
+          : [];
+
+      const clasesItems = clasesMod
+        .map(function (c) {
+          const ok = Boolean(modEstado.clasesVistas && modEstado.clasesVistas[c.id]);
+          const f = fechasCasillasEst["clase:" + c.id];
+          const fechaHtml = ok && f ? `<span class="clase-mentor-fecha">(${APP.escaparHtml(formatearFechaCorta(f))})</span>` : "";
+          return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "✗"} <strong>${APP.escaparHtml(c.id)}</strong> · ${APP.escaparHtml(c.titulo)}${fechaHtml}</li>`;
+        })
+        .join("");
+
+      const notasClasesHtml = clasesMod
+        .filter(function (c) {
+          return Boolean(modEstado.notasClases && (modEstado.notasClases[c.id] || "").trim());
+        })
+        .map(function (c) {
+          return `<div class="respuesta-mentor-caja"><strong>Nota en ${APP.escaparHtml(c.id)} · ${APP.escaparHtml(c.titulo)}:</strong><p>${APP.formatearTextoSeguro(modEstado.notasClases[c.id])}</p></div>`;
+        })
+        .join("");
+
+      const reflexionesHtml = (modulo.reflexiona || [])
+        .map(function (preg, idx) {
+          const resp = (modEstado.reflexiona[String(idx)] || "").trim();
+          return `<div class="respuesta-mentor-caja"><strong>${idx + 1}. ${APP.formatearTextoSeguro(preg)}</strong><p>${resp ? APP.formatearTextoSeguro(resp) : "<em>Sin respuesta aún.</em>"}</p></div>`;
+        })
+        .join("");
+
+      cuerpoTabHtml = `
+        <section class="tarjeta" aria-labelledby="titulo-ficha-bitacora">
+          <div class="recurso-cabecera" style="margin-bottom: 0.7rem;">
+            <h3 id="titulo-ficha-bitacora" style="margin-bottom: 0;">Bitácora, notas y clases por módulo</h3>
+            <span class="etiqueta etiqueta-primaria">${APP.escaparHtml(modulo.id)}: ${avanceMod.casillasMarcadas}/${avanceMod.casillasTotales} (${avanceMod.porcentaje}%)</span>
+          </div>
+          <div class="barra-pestanas-mentor" role="tablist" style="margin-bottom: 1rem;">${pestanasModHtml}</div>
+          <div class="cuadricula-mentor">
+            <div>
+              <h4>Notas de clases</h4>
+              ${notasClasesHtml || '<p class="campo-ayuda">Sin notas en las clases de este módulo.</p>'}
+              <h4 style="margin-top: 1rem;">Reflexiones de bitácora</h4>
+              ${reflexionesHtml}
+            </div>
+            <div>
+              <h4>Clases del módulo</h4>
+              <ul class="lista-casillas-mentor lista-clases-mentor">${clasesItems}</ul>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    return `
+      <div class="miga-pan">
+        <button type="button" class="boton boton-sutil" id="boton-volver-estudiantes">← Volver a Estudiantes</button>
+      </div>
+
+      <section class="tarjeta ficha-estudiante-cabecera" aria-labelledby="titulo-ficha-estudiante">
+        <div class="pendiente-info">
+          ${construirAvatar(est, true)}
+          <div class="pendiente-datos">
+            <h2 id="titulo-ficha-estudiante" style="margin: 0;">${APP.escaparHtml(nombreMostrar)}</h2>
+            <div class="pendiente-meta">
+              ${construirEnlaceGithub(est)}
+              <span aria-hidden="true">·</span>
+              <span>Alta: ${APP.escaparHtml(formatearFechaDia(est.creado_en))}</span>
+              <span aria-hidden="true">·</span>
+              <span class="${actividad.inactivoMasDe3Dias ? "texto-alerta-inactividad" : ""}">
+                ${actividad.inactivoMasDe3Dias ? "⚠️ " : ""}Última actividad: ${APP.escaparHtml(textoUltimaAct)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="barra-pestanas-mentor" role="tablist" aria-label="Secciones de la ficha del estudiante" style="margin-top: 1rem;">
+          ${barraPestanasHtml}
+        </div>
+      </section>
+
+      ${cuerpoTabHtml}
+    `;
+  }
+
+  // ===========================================================================
+  // Render general y eventos
   // ===========================================================================
 
   function pintarPanel() {
+    desmontarChatMentor();
     const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
 
-    if (ACCESO) {
-      if (estadoSesion && estadoSesion.cargando) {
-        contenedorPrincipal.innerHTML = ACCESO.construirBloqueoMentor(true);
-        return;
-      }
-      if (!ACCESO.esMentor(estadoSesion)) {
-        contenedorPrincipal.innerHTML = ACCESO.construirBloqueoMentor(false);
-        return;
-      }
-    }
-
-    if (datosPanel.cargandoDatos) {
-      contenedorPrincipal.innerHTML = `
-        <div class="miga-pan"><a class="enlace-volver" href="index.html">← Volver al inicio</a></div>
-        <section class="tarjeta" aria-live="polite">
-          <h1>Panel del Mentor</h1>
-          <p style="margin-bottom: 0;">Cargando estudiantes, entregas y soluciones desde Supabase…</p>
-        </section>
-      `;
+    if (!estadoSesion || estadoSesion.cargando) {
+      contenedorPrincipal.innerHTML = ACCESO.construirBloqueoMentor(true);
       return;
     }
 
+    if (!ACCESO.esMentor(estadoSesion)) {
+      contenedorPrincipal.innerHTML = ACCESO.construirBloqueoMentor(false);
+      return;
+    }
+
+    if (datosPanel.cargandoDatos && datosPanel.perfiles.length === 0) {
+      contenedorPrincipal.innerHTML = `<section class="tarjeta" aria-live="polite"><h1>Panel del mentor</h1><p>Cargando entregas, competencias y estudiantes…</p></section>`;
+      return;
+    }
+
+    const miUid = estadoSesion.sesion ? estadoSesion.sesion.user.id : null;
+    const pendientesConteo = datosPanel.entregas.filter(function (e) {
+      return e.estado === "enviada";
+    }).length;
+
+    let cuerpoHtml = "";
+    if (entregaActiva) {
+      cuerpoHtml = construirDetalleEntregaMentor();
+    } else if (fichaEstudianteId) {
+      cuerpoHtml = construirFichaEstudiante();
+    } else if (pestanaPrincipal === "entregas") {
+      cuerpoHtml = construirBandejaEntregas(miUid);
+    } else {
+      cuerpoHtml = construirVistaEstudiantes(miUid);
+    }
+
     contenedorPrincipal.innerHTML = `
-      <div class="miga-pan">
-        <a class="enlace-volver" href="index.html">← Volver al inicio</a>
-        <button type="button" class="boton boton-sutil" id="boton-recargar-panel-mentor">Actualizar datos</button>
-      </div>
-
-      <section class="seccion-bloque" aria-labelledby="titulo-mentor">
-        <h1 id="titulo-mentor">Panel del Mentor</h1>
-        ${
-          datosPanel.errorCarga
-            ? `<div class="aviso-acuerdo-mentor" role="alert">${APP.escaparHtml(datosPanel.errorCarga)}</div>`
-            : ""
-        }
-
-        ${construirResumenEntregasPendientes()}
-        ${construirSeccionPendientesAprobar()}
-        ${construirListaEstudiantes()}
-        ${construirDetalleEstudiante()}
-
-        <details class="detalles-desplegable" style="margin-top: 1.25rem;">
-          <summary>Recordatorio rápido: cómo revisar un PR en GitHub</summary>
-          <ol class="lista-reglas" style="margin-top: 0.75rem;">
-            <li><strong>Comentar una línea:</strong> en <em>Files changed</em>, haz clic en <code>+</code> sobre la línea y elige <strong>Start a review</strong>.</li>
-            <li><strong>Sugerir un cambio:</strong> usa el ícono de sugerencia (<code>±</code> o <code>&#96;&#96;&#96;suggestion</code>) para proponer una mejora exacta.</li>
-            <li><strong>Aprobar o pedir cambios:</strong> en <strong>Finish your review</strong> elige <strong>Approve</strong> o <strong>Request changes</strong>.</li>
-          </ol>
-        </details>
+      <section class="hero" style="padding: 1.35rem 1.5rem;" aria-labelledby="titulo-panel-mentor">
+        <span class="etiqueta etiqueta-acento">🛡️ Panel privado del mentor</span>
+        <h1 id="titulo-panel-mentor" style="margin-top: 0.55rem;">Revisión de entregas y competencias</h1>
+        <p style="margin-bottom: 0.85rem;">
+          Bandeja de proyectos, validación por competencias y seguimiento en vivo de cada estudiante.
+        </p>
+        <div class="barra-pestanas-mentor" role="tablist" aria-label="Secciones del panel del mentor">
+          <button type="button" role="tab" class="pestana-modulo-mentor${pestanaPrincipal === "entregas" && !entregaActiva && !fichaEstudianteId ? " pestana-modulo-activa" : ""}" data-tab-principal="entregas" aria-selected="${pestanaPrincipal === "entregas" ? "true" : "false"}">
+            📥 Entregas (${pendientesConteo} por revisar)
+          </button>
+          <button type="button" role="tab" class="pestana-modulo-mentor${pestanaPrincipal === "estudiantes" && !entregaActiva ? " pestana-modulo-activa" : ""}" data-tab-principal="estudiantes" aria-selected="${pestanaPrincipal === "estudiantes" ? "true" : "false"}">
+            👥 Estudiantes
+          </button>
+        </div>
       </section>
+
+      ${
+        datosPanel.errorCarga
+          ? `<div class="tarjeta aviso-error-sesion" role="alert" style="margin-bottom: 1rem;"><p style="margin:0;">${APP.escaparHtml(datosPanel.errorCarga)}</p></div>`
+          : ""
+      }
+
+      ${cuerpoHtml}
     `;
 
-    conectarEventosPanel();
+    conectarEventosPanel(miUid);
   }
 
-  function conectarEventosPanel() {
+  async function abrirFichaEstudiante(estId, pestanaInicial) {
+    fichaEstudianteId = estId;
+    entregaActiva = null;
+    pestanaPrincipal = "estudiantes";
+    if (pestanaInicial) {
+      pestanaFicha = pestanaInicial;
+    } else {
+      pestanaFicha = "resumen";
+    }
+    actualizarUrlMentor(estId, null);
+    await cargarDetalleFichaEstudiante(estId);
+    pintarPanel();
+  }
+
+  function conectarEventosPanel(miUid) {
     const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
 
-    // Respaldo circular si falla algún avatar
+    // Respaldo de avatares
     contenedorPrincipal.querySelectorAll(".sesion-avatar[data-inicial]").forEach(function (img) {
       img.addEventListener("error", function () {
-        const inicial = img.getAttribute("data-inicial") || "?";
-        const marco = img.parentNode;
-        if (marco) {
-          marco.innerHTML = '<span class="sesion-avatar-inicial" aria-hidden="true">' + APP.escaparHtml(inicial) + "</span>";
+        const span = document.createElement("span");
+        span.className =
+          img.getAttribute("data-grande") === "1"
+            ? "sesion-avatar-inicial avatar-mentor-48"
+            : "sesion-avatar-inicial";
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = img.getAttribute("data-inicial") || "?";
+        if (img.parentNode) {
+          img.parentNode.replaceChild(span, img);
         }
+      });
+    });
+
+    // Pestañas principales (Entregas / Estudiantes)
+    contenedorPrincipal.querySelectorAll("[data-tab-principal]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        pestanaPrincipal = btn.getAttribute("data-tab-principal");
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        actualizarUrlMentor(null, filtroProyecto && pestanaPrincipal === "entregas" ? filtroProyecto : null);
+        pintarPanel();
       });
     });
 
     const btnRecargar = document.getElementById("boton-recargar-panel-mentor");
     if (btnRecargar) {
       btnRecargar.addEventListener("click", function () {
+        datosPanel.fichaCargada = {};
+        datosPanel.entregaExtraCargada = {};
         cargarDatosDelPanel();
       });
     }
 
-    // Revisar entrega desde la cola superior
-    contenedorPrincipal.querySelectorAll("[data-revisar-estudiante]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        estudianteSeleccionadoId = btn.getAttribute("data-revisar-estudiante");
-        moduloPestanaId = btn.getAttribute("data-revisar-modulo") || "m0";
+    const btnQuitarProy = document.getElementById("boton-quitar-filtro-proyecto");
+    if (btnQuitarProy) {
+      btnQuitarProy.addEventListener("click", function () {
+        filtroProyecto = null;
+        actualizarUrlMentor(null, null);
         pintarPanel();
-        const detalle = document.getElementById("titulo-detalle-estudiante");
-        if (detalle) {
-          detalle.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
+      });
+    }
+
+    // Filtros de bandeja
+    contenedorPrincipal.querySelectorAll("[data-filtro-bandeja]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        filtroBandeja = btn.getAttribute("data-filtro-bandeja");
+        pintarPanel();
       });
     });
 
-    // Aprobar pendiente como estudiante
+    // Abrir detalle de entrega
+    contenedorPrincipal.querySelectorAll("[data-abrir-entrega-est]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const estId = btn.getAttribute("data-abrir-entrega-est");
+        const modId = btn.getAttribute("data-abrir-entrega-mod");
+        entregaActiva = { estudianteId: estId, moduloId: modId };
+        fichaEstudianteId = null;
+        actualizarUrlMentor(estId, modId);
+        await marcarEnRevisionSiAplica(estId, modId);
+        await cargarDetalleEntregaExtra(estId, modId);
+        pintarPanel();
+      });
+    });
+
+    // Abrir ficha del estudiante
+    contenedorPrincipal.querySelectorAll("[data-abrir-ficha-estudiante]").forEach(function (el) {
+      el.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        const estId = el.getAttribute("data-abrir-ficha-estudiante");
+        abrirFichaEstudiante(estId);
+      });
+    });
+
+    const btnVolverBandeja = document.getElementById("boton-volver-bandeja");
+    if (btnVolverBandeja) {
+      btnVolverBandeja.addEventListener("click", function () {
+        entregaActiva = null;
+        pestanaPrincipal = "entregas";
+        actualizarUrlMentor(null, filtroProyecto);
+        pintarPanel();
+      });
+    }
+
+    const btnVolverEst = document.getElementById("boton-volver-estudiantes");
+    if (btnVolverEst) {
+      btnVolverEst.addEventListener("click", function () {
+        fichaEstudianteId = null;
+        pestanaPrincipal = "estudiantes";
+        actualizarUrlMentor(null, null);
+        pintarPanel();
+      });
+    }
+
+    // Pestañas dentro de la ficha del estudiante
+    contenedorPrincipal.querySelectorAll("[data-ficha-tab]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        pestanaFicha = btn.getAttribute("data-ficha-tab");
+        pintarPanel();
+      });
+    });
+
+    contenedorPrincipal.querySelectorAll("[data-pestana-modulo]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        moduloBitacoraId = btn.getAttribute("data-pestana-modulo");
+        pintarPanel();
+      });
+    });
+
+    // Pendientes de aprobar
     contenedorPrincipal.querySelectorAll("[data-aprobar-usuario]").forEach(function (btn) {
       btn.addEventListener("click", async function () {
-        if (!cliente) {
-          return;
-        }
-        const uid = btn.getAttribute("data-aprobar-usuario");
+        const id = btn.getAttribute("data-aprobar-usuario");
         btn.disabled = true;
-        const res = await cliente.from("perfiles").update({ rol: "estudiante" }).eq("id", uid);
-        const estadoEl = document.getElementById("estado-aprobacion-mentor");
-        if (res.error) {
+        const res = await cliente.from("perfiles").update({ rol: "estudiante" }).eq("id", id);
+        if (!res.error) {
+          const p = datosPanel.perfilesPorId[id];
+          if (p) p.rol = "estudiante";
+          pintarPanel();
+        } else {
           btn.disabled = false;
-          if (estadoEl) {
-            estadoEl.textContent = "No se pudo aprobar la cuenta. Intenta de nuevo.";
-          }
-          return;
         }
-        estudianteSeleccionadoId = uid;
-        await cargarDatosDelPanel();
-        APP.anunciar("Cuenta aprobada como estudiante.");
       });
     });
 
-    // Ocultar pendiente solo visualmente (no borra nada en Supabase)
     contenedorPrincipal.querySelectorAll("[data-ocultar-usuario]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         ocultosPendientes[btn.getAttribute("data-ocultar-usuario")] = true;
@@ -927,128 +1662,165 @@
       });
     });
 
-    const btnMostrarOcultos = document.getElementById("boton-mostrar-ocultos");
-    if (btnMostrarOcultos) {
-      btnMostrarOcultos.addEventListener("click", function () {
-        ocultosPendientes = {};
-        pintarPanel();
+    // Eventos del detalle de entrega (evaluación por competencias + decisiones + chat)
+    if (entregaActiva) {
+      const estId = entregaActiva.estudianteId;
+      const modId = entregaActiva.moduloId;
+
+      contenedorPrincipal.querySelectorAll("[data-comp-nivel]").forEach(function (sel) {
+        sel.addEventListener("change", function () {
+          const compId = sel.getAttribute("data-comp-nivel");
+          const esperado = sel.getAttribute("data-comp-esperado");
+          const nivel = sel.value;
+          const compInfo = obtenerCompetenciaPorId(compId);
+          const descEl = document.getElementById("comp-desc-" + compId);
+          if (descEl) {
+            descEl.textContent = nivel && compInfo && compInfo.niveles ? compInfo.niveles[nivel] || "" : "";
+          }
+          const check = document.getElementById("comp-validada-" + compId);
+          if (check && nivel) {
+            check.checked = PROYECTOS.validadaPorDefecto(nivel, esperado);
+          }
+        });
       });
-    }
 
-    // Seleccionar estudiante
-    contenedorPrincipal.querySelectorAll("[data-seleccionar-estudiante]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        estudianteSeleccionadoId = btn.getAttribute("data-seleccionar-estudiante");
-        pintarPanel();
+      contenedorPrincipal.querySelectorAll("[data-guardar-comp]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          const compId = btn.getAttribute("data-guardar-comp");
+          const sel = document.getElementById("comp-nivel-" + compId);
+          const check = document.getElementById("comp-validada-" + compId);
+          const inputCom = document.getElementById("comp-comentario-" + compId);
+          const estadoEl = document.getElementById("estado-comp-" + compId);
+
+          const nivel = sel ? sel.value : "";
+          if (!nivel) {
+            if (estadoEl) estadoEl.textContent = "Elige un nivel antes de guardar.";
+            return;
+          }
+
+          const payload = {
+            estudiante_id: estId,
+            modulo_id: modId,
+            competencia_id: compId,
+            nivel: nivel,
+            validada: Boolean(check && check.checked),
+            comentario: inputCom ? inputCom.value.trim() || null : null
+          };
+
+          btn.disabled = true;
+          const res = await cliente
+            .from("validaciones_competencia")
+            .upsert(payload, { onConflict: "estudiante_id,modulo_id,competencia_id" });
+          btn.disabled = false;
+
+          if (res.error) {
+            if (estadoEl) estadoEl.textContent = "No se pudo guardar esta competencia.";
+            return;
+          }
+
+          if (!datosPanel.validacionesPorEst[estId]) {
+            datosPanel.validacionesPorEst[estId] = [];
+          }
+          const lista = datosPanel.validacionesPorEst[estId];
+          const idx = lista.findIndex(function (v) {
+            return v.modulo_id === modId && v.competencia_id === compId;
+          });
+          if (idx >= 0) {
+            lista[idx] = payload;
+          } else {
+            lista.push(payload);
+          }
+
+          if (estadoEl) estadoEl.textContent = "Competencia guardada.";
+          const btnAprobar = document.getElementById("boton-aprobar-proyecto");
+          if (btnAprobar) {
+            btnAprobar.disabled = !PROYECTOS.puedeAprobar(lista, modId);
+          }
+        });
       });
-    });
 
-    // Cambiar pestaña de módulo m0..m7
-    contenedorPrincipal.querySelectorAll("[data-pestana-modulo]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        moduloPestanaId = btn.getAttribute("data-pestana-modulo");
-        pintarPanel();
-      });
-    });
+      const chatHost = document.getElementById("contenedor-chat-mentor");
+      if (chatHost && CHAT && miUid) {
+        instanciaChatMentor = CHAT.montarChat(chatHost, {
+          estudianteId: estId,
+          moduloId: modId,
+          miId: miUid,
+          perfilesMapa: datosPanel.perfilesPorId,
+          puedeEscribir: true
+        });
+      }
 
-    // Guardar revisión de entrega (update en entregas)
-    const formEntrega = document.getElementById("form-revision-entrega");
-    if (formEntrega && cliente && estudianteSeleccionadoId) {
-      formEntrega.addEventListener("submit", async function (evento) {
-        evento.preventDefault();
-        const estadoNuevo = document.getElementById("mentor-estado-entrega").value;
-        const comentario = document.getElementById("mentor-comentario-entrega").value.trim();
-        const estadoEl = document.getElementById("estado-guardar-entrega-mentor");
+      async function aplicarDecision(nuevoEstado) {
+        const comEl = document.getElementById("mentor-comentario-final");
+        const estadoEl = document.getElementById("estado-decision-mentor");
+        const comentario = comEl ? comEl.value.trim() : "";
 
-        if (estadoEl) {
-          estadoEl.textContent = "Guardando revisión…";
+        if (nuevoEstado === "aprobada") {
+          const vals = (datosPanel.validacionesPorEst[estId] || []).filter(function (v) {
+            return v.modulo_id === modId;
+          });
+          if (!PROYECTOS.puedeAprobar(vals, modId)) {
+            if (estadoEl) estadoEl.textContent = "Primero asigna nivel a todas las competencias del proyecto.";
+            return;
+          }
+          const algunaSinValidar = vals.some(function (v) {
+            return !v.validada;
+          });
+          if (
+            algunaSinValidar &&
+            typeof window.confirm === "function" &&
+            !window.confirm("Hay competencias sin validar en este proyecto. ¿Seguro que quieres aprobarlo así?")
+          ) {
+            return;
+          }
         }
 
         const res = await cliente
           .from("entregas")
-          .update({ estado: estadoNuevo, comentario_mentor: comentario || null })
-          .eq("estudiante_id", estudianteSeleccionadoId)
-          .eq("modulo_id", moduloPestanaId);
+          .update({ estado: nuevoEstado, comentario_mentor: comentario || null })
+          .eq("estudiante_id", estId)
+          .eq("modulo_id", modId);
 
         if (res.error) {
-          if (estadoEl) {
-            estadoEl.textContent = "No pudimos guardar la revisión de la entrega. Intenta de nuevo.";
-          }
+          if (estadoEl) estadoEl.textContent = "No pudimos actualizar el estado de la entrega.";
           return;
         }
 
-        await cargarDatosDelPanel();
-        const nuevoEstadoEl = document.getElementById("estado-guardar-entrega-mentor");
-        if (nuevoEstadoEl) {
-          nuevoEstadoEl.textContent = "Revisión guardada correctamente.";
+        const ent = datosPanel.entregasPorEst[estId] && datosPanel.entregasPorEst[estId][modId];
+        if (ent) {
+          ent.estado = nuevoEstado;
+          ent.comentario_mentor = comentario || null;
         }
-        APP.anunciar("Revisión de entrega guardada.");
-      });
+
+        if (instanciaChatMentor && typeof instanciaChatMentor.enviarMensajeAutomatico === "function") {
+          const textoAuto =
+            nuevoEstado === "aprobada"
+              ? "Tu mentor aprobó el proyecto" + (comentario ? ": " + comentario : ".")
+              : "Tu mentor pidió cambios" + (comentario ? ": " + comentario : ".");
+          await instanciaChatMentor.enviarMensajeAutomatico(textoAuto);
+        }
+
+        if (estadoEl) {
+          estadoEl.textContent =
+            nuevoEstado === "aprobada" ? "✅ Proyecto aprobado." : "🔧 Cambios pedidos y notificados en el chat.";
+        }
+        pintarPanel();
+      }
+
+      const btnCambios = document.getElementById("boton-pedir-cambios");
+      if (btnCambios) {
+        btnCambios.addEventListener("click", function () {
+          aplicarDecision("cambios");
+        });
+      }
+
+      const btnAprobar = document.getElementById("boton-aprobar-proyecto");
+      if (btnAprobar) {
+        btnAprobar.addEventListener("click", function () {
+          aplicarDecision("aprobada");
+        });
+      }
     }
-
-    // Guardar evaluación por criterio (upsert en evaluaciones_mentor)
-    contenedorPrincipal.querySelectorAll("[data-guardar-criterio]").forEach(function (btn) {
-      btn.addEventListener("click", async function () {
-        if (!cliente || !estudianteSeleccionadoId) {
-          return;
-        }
-        const clave = btn.getAttribute("data-guardar-criterio");
-        const selNivel = document.getElementById("eval-nivel-" + clave);
-        const inpCom = document.getElementById("eval-comentario-" + clave);
-        const estadoEl = document.getElementById("estado-criterio-" + clave);
-
-        const nivel = selNivel ? selNivel.value : "";
-        const comentario = inpCom ? inpCom.value.trim() : "";
-
-        if (!nivel) {
-          if (estadoEl) {
-            estadoEl.textContent = "Elige un nivel antes de guardar.";
-          }
-          return;
-        }
-
-        if (estadoEl) {
-          estadoEl.textContent = "Guardando evaluación…";
-        }
-
-        const res = await cliente
-          .from("evaluaciones_mentor")
-          .upsert(
-            {
-              estudiante_id: estudianteSeleccionadoId,
-              modulo_id: moduloPestanaId,
-              criterio: Number(clave),
-              nivel: nivel,
-              comentario: comentario || null
-            },
-            { onConflict: "estudiante_id,modulo_id,criterio" }
-          );
-
-        if (res.error) {
-          if (estadoEl) {
-            estadoEl.textContent = "No se pudo guardar esta evaluación. Intenta de nuevo.";
-          }
-          return;
-        }
-
-        if (!datosPanel.evalMentorPorEst[estudianteSeleccionadoId]) {
-          datosPanel.evalMentorPorEst[estudianteSeleccionadoId] = {};
-        }
-        if (!datosPanel.evalMentorPorEst[estudianteSeleccionadoId][moduloPestanaId]) {
-          datosPanel.evalMentorPorEst[estudianteSeleccionadoId][moduloPestanaId] = {};
-        }
-        datosPanel.evalMentorPorEst[estudianteSeleccionadoId][moduloPestanaId][clave] = {
-          criterio: Number(clave),
-          nivel: nivel,
-          comentario: comentario || null
-        };
-
-        if (estadoEl) {
-          estadoEl.textContent = "Evaluación guardada.";
-        }
-        APP.anunciar("Evaluación de criterio guardada.");
-      });
-    });
   }
 
   // ===========================================================================
@@ -1083,6 +1855,24 @@
     }
     sincronizarConEstadoSesion();
 
+    window.addEventListener("popstate", async function () {
+      const p = leerParametrosMentorUrl();
+      if (p.estudianteId && p.moduloId) {
+        entregaActiva = { estudianteId: p.estudianteId, moduloId: p.moduloId };
+        fichaEstudianteId = null;
+        await cargarDetalleEntregaExtra(p.estudianteId, p.moduloId);
+      } else if (p.estudianteId) {
+        fichaEstudianteId = p.estudianteId;
+        entregaActiva = null;
+        await cargarDetalleFichaEstudiante(p.estudianteId);
+      } else {
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        filtroProyecto = p.moduloId || null;
+      }
+      pintarPanel();
+    });
+
     if (window.SESION && typeof window.SESION.suscribirse === "function") {
       window.SESION.suscribirse(function () {
         sincronizarConEstadoSesion();
@@ -1092,7 +1882,16 @@
 
   window.PANEL_MENTOR = {
     iniciar: iniciar,
-    cargarDatosDelPanel: cargarDatosDelPanel
+    cargarDatosDelPanel: cargarDatosDelPanel,
+    abrirFichaEstudiante: abrirFichaEstudiante,
+    cambiarPestanaPrincipal: function (nombre) {
+      if (nombre === "entregas" || nombre === "estudiantes") {
+        pestanaPrincipal = nombre;
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        pintarPanel();
+      }
+    }
   };
 
   iniciar();

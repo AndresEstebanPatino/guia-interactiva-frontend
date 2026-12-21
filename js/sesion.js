@@ -225,6 +225,92 @@
     return respuesta;
   }
 
+  function esEntornoLocal() {
+    if (!window.location) {
+      return false;
+    }
+    const host = window.location.hostname || "";
+    return host === "127.0.0.1" || host === "localhost";
+  }
+
+  function extraerPrefijoCorreo(valor) {
+    if (typeof valor !== "string") {
+      return "";
+    }
+    const limpio = valor.trim();
+    const arroba = limpio.indexOf("@");
+    if (arroba > 0) {
+      return limpio.slice(0, arroba).trim();
+    }
+    return "";
+  }
+
+  /**
+   * Devuelve un alias legible con orden de respaldo:
+   * 1) usuario_github
+   * 2) nombre (migración 003 guarda ahí el prefijo del correo para cuentas sin GitHub)
+   * 3) prefijo del correo (solo cuando se pasa explícitamente para la propia sesión)
+   * 4) "Estudiante"
+   */
+  function obtenerAliasPerfil(perfil, correoPropioOpcional) {
+    const p = perfil || {};
+    if (typeof p.usuario_github === "string" && p.usuario_github.trim()) {
+      return p.usuario_github.trim();
+    }
+    if (typeof p.nombre === "string" && p.nombre.trim()) {
+      return p.nombre.trim();
+    }
+    const desdeCorreoPropio = extraerPrefijoCorreo(correoPropioOpcional);
+    if (desdeCorreoPropio) {
+      return desdeCorreoPropio;
+    }
+    return "Estudiante";
+  }
+
+  /**
+   * Inicio de sesión con correo y contraseña SOLO en desarrollo local
+   * (127.0.0.1 o localhost). Nunca guarda ni registra la contraseña.
+   */
+  async function entrarComoPrueba(correo, contrasena) {
+    if (!esEntornoLocal()) {
+      const msgLocal = "El inicio de sesión de prueba solo está disponible en desarrollo local.";
+      return { data: null, error: new Error(msgLocal) };
+    }
+
+    if (esEntornoFile()) {
+      mostrarAvisoFileSiAplica();
+      return { data: null, error: new Error(MENSAJE_FILE) };
+    }
+
+    if (!clienteSupabase) {
+      return { data: null, error: new Error("Supabase no está configurado.") };
+    }
+
+    const emailLimpio = typeof correo === "string" ? correo.trim() : "";
+    const pass = typeof contrasena === "string" ? contrasena : "";
+    if (!emailLimpio || !pass) {
+      return { data: null, error: new Error("Escribe correo y contraseña para entrar.") };
+    }
+
+    mostrarMensajeSesion("");
+    const respuesta = await clienteSupabase.auth.signInWithPassword({
+      email: emailLimpio,
+      password: pass
+    });
+
+    if (respuesta.error) {
+      const msgError = "Correo o contraseña incorrectos (o el usuario de prueba no existe en Supabase).";
+      mostrarMensajeSesion(msgError);
+      return respuesta;
+    }
+
+    if (respuesta.data && respuesta.data.session) {
+      await actualizarEstadoConSesion(respuesta.data.session);
+    }
+
+    return respuesta;
+  }
+
   async function salir() {
     if (!clienteSupabase) {
       return { error: null };
@@ -294,19 +380,21 @@
     }
 
     const fila = respuesta.data;
-    const usuarioGithub =
-      (fila && fila.usuario_github) ||
-      metadatos.user_name ||
-      metadatos.preferred_username ||
-      "usuario";
-    const nombre = (fila && fila.nombre) || metadatos.full_name || metadatos.name || usuarioGithub;
+    const nombreBase = (fila && fila.nombre) || metadatos.full_name || metadatos.name || "";
+    const usuarioGithubBase =
+      (fila && fila.usuario_github) || metadatos.user_name || metadatos.preferred_username || "";
+    const aliasPropio = obtenerAliasPerfil(
+      { usuario_github: usuarioGithubBase, nombre: nombreBase },
+      usuario.email
+    );
     const avatarUrl = (fila && fila.avatar_url) || metadatos.avatar_url || "";
     const rol = (fila && fila.rol) || "pendiente";
 
     const perfilNormalizado = {
       id: usuario.id,
-      usuario_github: usuarioGithub,
-      nombre: nombre,
+      usuario_github: aliasPropio,
+      nombre: nombreBase || aliasPropio,
+      email: usuario.email || "",
       avatar_url: avatarUrl,
       rol: rol
     };
@@ -354,7 +442,8 @@
   }
 
   function obtenerInicial(perfil) {
-    const fuente = (perfil.nombre || perfil.usuario_github || "?").trim();
+    const alias = obtenerAliasPerfil(perfil, perfil && perfil.email);
+    const fuente = (alias || "?").trim();
     return fuente ? fuente.charAt(0).toUpperCase() : "?";
   }
 
@@ -417,17 +506,87 @@
       return;
     }
 
+    const bloquePruebaLocalHtml = esEntornoLocal()
+      ? `
+        <button
+          type="button"
+          class="enlace-login-prueba"
+          id="boton-toggle-prueba"
+          aria-expanded="false"
+          aria-controls="formulario-login-prueba"
+        >🧪 Entrar con usuario de prueba</button>
+        <form id="formulario-login-prueba" class="form-login-prueba" hidden>
+          <p class="form-login-prueba-titulo">Modo de prueba (solo local)</p>
+          <div class="campo-grupo" style="margin-bottom: 0.5rem;">
+            <label class="campo-ayuda" for="prueba-correo">Correo</label>
+            <input id="prueba-correo" type="email" class="campo-texto" autocomplete="username" required placeholder="estudiante@prueba.co">
+          </div>
+          <div class="campo-grupo" style="margin-bottom: 0.6rem;">
+            <label class="campo-ayuda" for="prueba-contrasena">Contraseña</label>
+            <input id="prueba-contrasena" type="password" class="campo-texto" autocomplete="current-password" required>
+          </div>
+          <div class="grupo-acciones">
+            <button type="submit" class="boton boton-primario" id="boton-enviar-prueba">Entrar</button>
+          </div>
+          <div id="estado-login-prueba" class="error-campo-inline" aria-live="polite"></div>
+        </form>
+      `
+      : "";
+
     contenedor.innerHTML = `
-      <button type="button" class="boton-github" id="boton-entrar-github">
-        ${ICONO_GITHUB_SVG}
-        <span>Entrar con GitHub</span>
-      </button>
+      <div class="sesion-sin-acceso">
+        <button type="button" class="boton-github" id="boton-entrar-github">
+          ${ICONO_GITHUB_SVG}
+          <span>Entrar con GitHub</span>
+        </button>
+        ${bloquePruebaLocalHtml}
+      </div>
     `;
 
     const botonEntrar = document.getElementById("boton-entrar-github");
     if (botonEntrar) {
       botonEntrar.addEventListener("click", function () {
         entrarConGitHub();
+      });
+    }
+
+    const botonTogglePrueba = document.getElementById("boton-toggle-prueba");
+    const formPrueba = document.getElementById("formulario-login-prueba");
+    if (botonTogglePrueba && formPrueba) {
+      botonTogglePrueba.addEventListener("click", function () {
+        const abrir = formPrueba.hidden;
+        formPrueba.hidden = !abrir;
+        botonTogglePrueba.setAttribute("aria-expanded", abrir ? "true" : "false");
+        if (abrir) {
+          const inputCorreo = document.getElementById("prueba-correo");
+          if (inputCorreo && typeof inputCorreo.focus === "function") {
+            inputCorreo.focus();
+          }
+        }
+      });
+
+      formPrueba.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const inputCorreo = document.getElementById("prueba-correo");
+        const inputPass = document.getElementById("prueba-contrasena");
+        const estadoEl = document.getElementById("estado-login-prueba");
+        const btnEnviar = document.getElementById("boton-enviar-prueba");
+
+        const correoVal = inputCorreo ? inputCorreo.value : "";
+        const passVal = inputPass ? inputPass.value : "";
+
+        if (btnEnviar) btnEnviar.disabled = true;
+        if (estadoEl) estadoEl.textContent = "";
+
+        const res = await entrarComoPrueba(correoVal, passVal);
+
+        // Limpiamos el campo de contraseña de la memoria del input tras el intento.
+        if (inputPass) inputPass.value = "";
+        if (btnEnviar) btnEnviar.disabled = false;
+
+        if (res.error && estadoEl) {
+          estadoEl.textContent = res.error.message || "No se pudo iniciar sesión.";
+        }
       });
     }
 
@@ -501,6 +660,9 @@
     MENSAJE_FILE: MENSAJE_FILE,
     obtenerCliente: obtenerCliente,
     entrarConGitHub: entrarConGitHub,
+    entrarComoPrueba: entrarComoPrueba,
+    esEntornoLocal: esEntornoLocal,
+    obtenerAliasPerfil: obtenerAliasPerfil,
     salir: salir,
     obtenerSesion: obtenerSesion,
     obtenerPerfil: obtenerPerfil,

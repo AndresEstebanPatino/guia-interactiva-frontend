@@ -26,7 +26,10 @@ function crearSupabaseFalso(config = {}) {
         autoevaluaciones: [],
         entregas: [],
         evaluaciones_mentor: [],
-        contenido_mentor: []
+        contenido_mentor: [],
+        mensajes_entrega: [],
+        validaciones_competencia: [],
+        lecturas_entrega: []
       },
       clonar(config.tablas || {})
     ),
@@ -47,6 +50,7 @@ function crearSupabaseFalso(config = {}) {
   const llamadas = [];
   const llamadasAuth = [];
   const oyentesAuth = [];
+  const canales = [];
 
   function resolverError(tabla, operacion) {
     const especifico = estado.erroresPorTabla[tabla];
@@ -89,6 +93,11 @@ function crearSupabaseFalso(config = {}) {
         consulta.operacion = "upsert";
         consulta.datos = clonar(datos);
         consulta.opciones = clonar(opciones);
+        return ejecutor;
+      },
+      insert(datos) {
+        consulta.operacion = "insert";
+        consulta.datos = clonar(datos);
         return ejecutor;
       },
       update(datos) {
@@ -144,6 +153,21 @@ function crearSupabaseFalso(config = {}) {
             return { data: filas.length > 0 ? clonar(filas[0]) : null, error: null };
           }
           return { data: clonar(filas), error: null };
+        }
+
+        if (consulta.operacion === "insert") {
+          const fila = Array.isArray(consulta.datos) ? clonar(consulta.datos[0]) : clonar(consulta.datos);
+          if (fila && fila.id === undefined) {
+            fila.id = (estado.tablas[consulta.tabla] || []).length + 1;
+          }
+          if (fila && !fila.creado_en) {
+            fila.creado_en = new Date().toISOString();
+          }
+          if (!estado.tablas[consulta.tabla]) {
+            estado.tablas[consulta.tabla] = [];
+          }
+          estado.tablas[consulta.tabla].push(clonar(fila));
+          return { data: consulta.modoFilaUnica ? fila : [fila], error: null };
         }
 
         if (consulta.operacion === "upsert" || consulta.operacion === "update") {
@@ -202,6 +226,21 @@ function crearSupabaseFalso(config = {}) {
         }
         return { data: { provider: opciones && opciones.provider }, error: null };
       },
+      async signInWithPassword(credenciales) {
+        llamadasAuth.push({
+          metodo: "signInWithPassword",
+          email: credenciales ? credenciales.email : undefined
+        });
+        if (estado.errorAuth) {
+          return { data: { user: null, session: null }, error: clonar(estado.errorAuth) };
+        }
+        const email = credenciales && credenciales.email ? credenciales.email : "prueba@ejemplo.com";
+        const nuevaSesion = estado.sesion || {
+          user: { id: "usr-prueba-email", email, user_metadata: {} }
+        };
+        estado.sesion = clonar(nuevaSesion);
+        return { data: { user: nuevaSesion.user, session: clonar(nuevaSesion) }, error: null };
+      },
       async signOut() {
         llamadasAuth.push({ metodo: "signOut" });
         estado.sesion = null;
@@ -210,6 +249,35 @@ function crearSupabaseFalso(config = {}) {
     },
     from(tabla) {
       return crearConstructorConsulta(tabla);
+    },
+    channel(nombre) {
+      const registro = {
+        nombre,
+        suscripciones: [],
+        estadoCallback: null,
+        removido: false
+      };
+      const canal = {
+        on(evento, filtro, callback) {
+          registro.suscripciones.push({ evento, filtro, callback });
+          return canal;
+        },
+        subscribe(cb) {
+          registro.estadoCallback = cb || null;
+          if (typeof cb === "function") {
+            cb(config.estadoRealtimeInicial || "SUBSCRIBED");
+          }
+          return canal;
+        }
+      };
+      canales.push(registro);
+      return canal;
+    },
+    removeChannel(canal) {
+      canales.forEach((c) => {
+        c.removido = true;
+      });
+      return Promise.resolve("ok");
     }
   };
 
@@ -217,6 +285,7 @@ function crearSupabaseFalso(config = {}) {
     cliente,
     llamadas,
     llamadasAuth,
+    canales,
     crearGlobalSupabase() {
       return {
         createClient() {
