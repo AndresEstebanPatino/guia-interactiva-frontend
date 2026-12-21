@@ -1,20 +1,19 @@
 /**
- * Renderizado completo de modulo.html a partir de window.RUTA y el parámetro ?id=.
+ * ============================================================================
+ * VISTA DE MÓDULO ESTILO PLATAFORMA DE CURSOS (js/render-modulo.js)
+ * ============================================================================
  *
- * Orden de secciones del módulo:
- * 1. Cabecera (semana, título, objetivo, horas estimadas y competencias)
- * 2. RETO (tarjeta destacada, aviso pedagógico y pista oculta en <details>)
- * 3. EXPLORA (recursos con ícono por tipo, casilla "Visto" y soporte PENDIENTE)
- * 4. DESCARGAS (tabla responsive si el módulo incluye herramientas)
- * 5. PRACTICA (ordenada por nivel 1-3 estrellas, casilla "Hecho" y pista; NUNCA muestra solucionMentor)
- * 6. CONSTRUYE (requisitos, extras opcionales, repo sugerido y entrega por PR)
- * 7. USO DE IA (dos columnas: "Puedes pedirle a la IA…" y "Todavía no le pidas…")
- * 8. REFLEXIONA (preguntas de bitácora y botón "Copiar plantilla" con fecha de hoy)
- * 9. EVALÚA (rúbrica de 4 niveles)
+ * Pinta modulo.html?id=mX&clase=mX-cYY usando:
+ * - window.RUTA (objetivos, retos, ejercicios, proyectos, rúbricas, descargas)
+ * - window.RUTA_CLASES (secuencia ordenada de clases de video, recursos y secciones)
+ * - window.CLASES (funciones puras de embed, navegación, 80 % y última clase vista)
+ * - window.PROGRESO (localStorage + sincronización Supabase con claves clase:* y nota:*)
  */
 
 (function () {
   const RUTA = window.RUTA;
+  const RUTA_CLASES = window.RUTA_CLASES || {};
+  const CLASES = window.CLASES;
   const PROGRESO = window.PROGRESO;
   const APP = window.APP;
   const ACCESO = window.ACCESO;
@@ -22,21 +21,36 @@
   const contenedorPrincipal = document.getElementById("contenido-principal");
 
   let moduloActual = null;
-  let faseResaltada = "reto";
-  let indiceMovilAbierto = false;
+  let claseActualId = null;
+  let pestanaActiva = "resumen";
+  let drawerAbierto = false;
   let temporizadorCelebracion = null;
   let entregaRemotaModulo = null;
   let evaluacionesMentorModulo = {};
   let ultimoUidRemotoCargado = null;
 
+  // Registro en memoria de clases desmarcadas manualmente en esta visita:
+  // si el estudiante la desmarca a mano, nunca se vuelve a auto-marcar sola.
+  const clasesDesmarcadasEnVisita = new Set();
+
+  // Estado del reproductor de YouTube IFrame API (para limpiarlo al cambiar de clase)
+  let reproductorYTActual = null;
+  let intervaloYTActual = null;
+  let estadoVisualizacionActual = null;
+  let scriptYTSolicitado = false;
+  let colaCallbacksYT = [];
+  let manejadorTecladoDrawer = null;
+
   // ===========================================================================
-  // Helpers locales cortos y claros
+  // Helpers de URL, fechas y formato
   // ===========================================================================
 
-  function leerIdDesdeUrl() {
-    // URLSearchParams funciona tanto en GitHub Pages como en file:///.../modulo.html?id=m0
-    const parametros = new URLSearchParams(window.location.search);
-    return (parametros.get("id") || "m0").trim();
+  function leerParametrosUrl() {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      id: (params.get("id") || "m0").trim(),
+      clase: (params.get("clase") || "").trim()
+    };
   }
 
   function obtenerInfoFase(faseId) {
@@ -79,10 +93,10 @@
     return anio + "-" + mes + "-" + dia;
   }
 
-  /**
-   * Mantiene el foco de teclado en el control interactuado después de actualizar la UI.
-   */
   function restaurarFoco(selector) {
+    if (!contenedorPrincipal || !selector) {
+      return;
+    }
     const elemento = contenedorPrincipal.querySelector(selector);
     if (elemento && typeof elemento.focus === "function") {
       elemento.focus();
@@ -90,10 +104,251 @@
   }
 
   // ===========================================================================
+  // Validadores puros de entregas (expuestos en window.RENDER_MODULO)
+  // ===========================================================================
+
+  function esUrlPullRequestValida(url) {
+    if (typeof url !== "string") {
+      return false;
+    }
+    const limpia = url.trim();
+    return limpia.indexOf("https://github.com/") === 0 && limpia.indexOf("/pull/") !== -1;
+  }
+
+  function esUrlDemoValida(url) {
+    if (typeof url !== "string" || !url.trim()) {
+      return true;
+    }
+    return url.trim().indexOf("https://") === 0;
+  }
+
+  // ===========================================================================
+  // Limpieza y mejora progresiva con YouTube IFrame Player API (youtube-nocookie)
+  // ===========================================================================
+
+  function destruirReproductorYT() {
+    if (intervaloYTActual) {
+      window.clearInterval(intervaloYTActual);
+      intervaloYTActual = null;
+    }
+    if (reproductorYTActual && typeof reproductorYTActual.destroy === "function") {
+      try {
+        reproductorYTActual.destroy();
+      } catch (error) {
+        // Ignoramos errores al desmontar un iframe ya eliminado del DOM.
+      }
+    }
+    reproductorYTActual = null;
+    estadoVisualizacionActual = null;
+  }
+
+  function asegurarApiYouTube(callback) {
+    if (!window.location || !/^https?:$/i.test(window.location.protocol)) {
+      return;
+    }
+    if (window.YT && typeof window.YT.Player === "function") {
+      callback();
+      return;
+    }
+
+    colaCallbacksYT.push(callback);
+
+    if (scriptYTSolicitado) {
+      return;
+    }
+    scriptYTSolicitado = true;
+
+    const previo = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof previo === "function") {
+        previo();
+      }
+      const pendientes = colaCallbacksYT.slice();
+      colaCallbacksYT = [];
+      pendientes.forEach(function (fn) {
+        try {
+          fn();
+        } catch (error) {
+          // Si falla un reproductor no bloqueamos los demás.
+        }
+      });
+    };
+
+    try {
+      const etiqueta = document.createElement("script");
+      etiqueta.src = "https://www.youtube.com/iframe_api";
+      etiqueta.async = true;
+      const cabeza = document.head || document.getElementsByTagName("head")[0] || document.body;
+      if (cabeza && typeof cabeza.appendChild === "function") {
+        cabeza.appendChild(etiqueta);
+      }
+    } catch (error) {
+      // Si el entorno no soporta inyectar scripts, el iframe estático sigue funcionando.
+    }
+  }
+
+  function actualizarUiTrasAutoMarcado(modulo, clase) {
+    const datosProgreso = APP.obtenerEstadoProgreso();
+    const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
+    const progresoClases = CLASES.calcularProgresoClasesModulo(modulo.id, datosProgreso, RUTA_CLASES);
+
+    const botonMarcar = document.getElementById("boton-marcar-clase");
+    if (botonMarcar) {
+      botonMarcar.textContent = "Vista ✓";
+      botonMarcar.setAttribute("aria-pressed", "true");
+      botonMarcar.classList.add("boton-clase-vista");
+    }
+
+    const itemSidebar = contenedorPrincipal.querySelector('[data-ir-clase="' + clase.id + '"]');
+    if (itemSidebar) {
+      itemSidebar.classList.add("clase-item-vista");
+    }
+
+    const textoProgresoMod = document.getElementById("sidebar-progreso-" + modulo.id);
+    if (textoProgresoMod) {
+      textoProgresoMod.textContent =
+        progresoClases.vistas + " de " + progresoClases.total + " clases · " + avance.porcentaje + " %";
+    }
+    const barraProgresoMod = document.getElementById("sidebar-barra-" + modulo.id);
+    if (barraProgresoMod) {
+      barraProgresoMod.style.width = avance.porcentaje + "%";
+    }
+    const barraCabeceraMod = document.getElementById("modulo-barra-progreso-relleno");
+    if (barraCabeceraMod) {
+      barraCabeceraMod.style.width = avance.porcentaje + "%";
+    }
+    const textoCabeceraMod = document.getElementById("modulo-porcentaje-pill");
+    if (textoCabeceraMod) {
+      textoCabeceraMod.textContent = avance.porcentaje + "% completado";
+    }
+
+    APP.actualizarCabeceraProgreso();
+    APP.anunciar("Clase marcada como vista automáticamente: " + clase.titulo);
+  }
+
+  function conectarReproductorYouTube(modulo, clase) {
+    if (!clase || clase.tipo !== "video" || !clase.video || clase.opcional) {
+      return;
+    }
+
+    const marco = document.getElementById("reproductor-yt-host");
+    if (!marco) {
+      return;
+    }
+
+    const datosProgreso = APP.obtenerEstadoProgreso();
+    const yaVista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
+
+    estadoVisualizacionActual = CLASES.crearEstadoVisualizacion({
+      inicio: clase.video.inicio,
+      fin: clase.video.fin,
+      desmarcadoManualmente: clasesDesmarcadasEnVisita.has(clase.id)
+    });
+    if (yaVista) {
+      estadoVisualizacionActual.autoMarcado = true;
+    }
+
+    asegurarApiYouTube(function () {
+      // Comprobamos que seguimos en la misma clase antes de montar el reproductor.
+      if (!moduloActual || moduloActual.id !== modulo.id || claseActualId !== clase.id) {
+        return;
+      }
+      const contenedorActual = document.getElementById("reproductor-yt-host");
+      if (!contenedorActual || !window.YT || typeof window.YT.Player !== "function") {
+        return;
+      }
+
+      const opcionesYT = CLASES.construirOpcionesPlayerYT(clase.video, window.location.origin);
+      const idObjetivo = "yt-player-activo";
+      contenedorActual.innerHTML = '<div id="' + idObjetivo + '"></div>';
+
+      const claseIdLocal = clase.id;
+
+      function evaluarAutoMarcado(player) {
+        if (!estadoVisualizacionActual || claseActualId !== claseIdLocal) {
+          return;
+        }
+        if (clasesDesmarcadasEnVisita.has(claseIdLocal)) {
+          estadoVisualizacionActual.desmarcadoManualmente = true;
+          return;
+        }
+        const duracion =
+          player && typeof player.getDuration === "function" ? player.getDuration() : 0;
+        if (CLASES.debeAutoMarcarClase(estadoVisualizacionActual, duracion)) {
+          estadoVisualizacionActual.autoMarcado = true;
+          const progreso = APP.obtenerEstadoProgreso();
+          const antes = PROGRESO.calcularAvanceModulo(modulo, progreso).porcentaje;
+          PROGRESO.registrarClaseVista(progreso, modulo.id, claseIdLocal, true);
+          const despues = PROGRESO.calcularAvanceModulo(modulo, progreso).porcentaje;
+          actualizarUiTrasAutoMarcado(modulo, clase);
+          if (antes < 100 && despues === 100) {
+            mostrarCelebracionModulo(modulo);
+          }
+        }
+      }
+
+      reproductorYTActual = new window.YT.Player(idObjetivo, {
+        host: opcionesYT.host,
+        videoId: opcionesYT.videoId,
+        playerVars: opcionesYT.playerVars,
+        events: {
+          onReady: function (ev) {
+            const iframe = ev.target && typeof ev.target.getIframe === "function"
+              ? ev.target.getIframe()
+              : null;
+            if (iframe) {
+              iframe.setAttribute("title", "Video: " + clase.titulo);
+              iframe.setAttribute(
+                "allow",
+                "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              );
+            }
+          },
+          onStateChange: function (ev) {
+            const estados = window.YT && window.YT.PlayerState ? window.YT.PlayerState : {};
+            if (ev.data === estados.PLAYING) {
+              if (!intervaloYTActual) {
+                intervaloYTActual = window.setInterval(function () {
+                  if (!reproductorYTActual || !estadoVisualizacionActual) {
+                    return;
+                  }
+                  try {
+                    const t = reproductorYTActual.getCurrentTime();
+                    const dur = reproductorYTActual.getDuration();
+                    CLASES.registrarAvanceVisualizacion(estadoVisualizacionActual, t, dur);
+                    if (
+                      clase.video.fin !== null &&
+                      typeof t === "number" &&
+                      t >= clase.video.fin - 1
+                    ) {
+                      evaluarAutoMarcado(reproductorYTActual);
+                    }
+                  } catch (err) {
+                    // Si el iframe dejó de responder, detenemos el sondeo.
+                  }
+                }, 2000);
+              }
+            } else {
+              if (intervaloYTActual) {
+                window.clearInterval(intervaloYTActual);
+                intervaloYTActual = null;
+              }
+              if (ev.data === estados.ENDED) {
+                evaluarAutoMarcado(ev.target);
+              }
+            }
+          }
+        }
+      });
+    });
+  }
+
+  // ===========================================================================
   // Vistas especiales: módulo no encontrado o en preparación
   // ===========================================================================
 
   function pintarModuloNoEncontrado(idBuscado) {
+    destruirReproductorYT();
     const listaEnlaces = RUTA.modulos
       .map(function (m) {
         return `
@@ -124,132 +379,10 @@
     `;
   }
 
-  function construirNavegacionEntreModulos(modulo) {
-    const indice = RUTA.modulos.findIndex(function (m) {
-      return m.id === modulo.id;
-    });
-    const anterior = indice > 0 ? RUTA.modulos[indice - 1] : null;
-    const siguiente = indice < RUTA.modulos.length - 1 ? RUTA.modulos[indice + 1] : null;
-
-    const tarjetaAnterior = anterior
-      ? `
-        <a class="tarjeta-nav-modulo" href="modulo.html?id=${encodeURIComponent(anterior.id)}">
-          <span class="tarjeta-nav-etiqueta">← Módulo anterior</span>
-          <span class="tarjeta-nav-titulo">Semana ${APP.escaparHtml(anterior.semana)} · ${APP.escaparHtml(anterior.titulo)}</span>
-        </a>
-      `
-      : `
-        <a class="tarjeta-nav-modulo" href="index.html">
-          <span class="tarjeta-nav-etiqueta">← Inicio de la ruta</span>
-          <span class="tarjeta-nav-titulo">Volver al mapa de las 8 etapas</span>
-        </a>
-      `;
-
-    const tarjetaSiguiente = siguiente
-      ? `
-        <a class="tarjeta-nav-modulo tarjeta-nav-modulo-siguiente" href="modulo.html?id=${encodeURIComponent(siguiente.id)}">
-          <span class="tarjeta-nav-etiqueta">Módulo siguiente →</span>
-          <span class="tarjeta-nav-titulo">Semana ${APP.escaparHtml(siguiente.semana)} · ${APP.escaparHtml(siguiente.titulo)}</span>
-        </a>
-      `
-      : `
-        <a class="tarjeta-nav-modulo tarjeta-nav-modulo-siguiente" href="competencias.html">
-          <span class="tarjeta-nav-etiqueta">Cierre de la ruta →</span>
-          <span class="tarjeta-nav-titulo">Revisar todas las competencias</span>
-        </a>
-      `;
-
-    return `
-      <nav class="nav-entre-modulos" aria-label="Navegación entre módulos">
-        ${tarjetaAnterior}
-        ${tarjetaSiguiente}
-      </nav>
-    `;
-  }
-
-  function pintarModuloEnPreparacion(modulo) {
-    contenedorPrincipal.innerHTML = `
-      <div class="miga-pan">
-        <a class="enlace-volver" href="index.html">← Volver al mapa de ruta</a>
-        <span class="etiqueta etiqueta-pendiente">En preparación</span>
-      </div>
-
-      <section class="encabezado-modulo" aria-labelledby="titulo-modulo">
-        <div class="encabezado-modulo-top">
-          <span class="modulo-semana">Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.id)}</span>
-        </div>
-        <h1 id="titulo-modulo">
-          <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
-          ${APP.escaparHtml(modulo.titulo)}
-        </h1>
-        <p>${APP.escaparHtml(modulo.objetivo)}</p>
-      </section>
-
-      <section class="tarjeta">
-        <h2>Las actividades de esta semana todavía se están preparando</h2>
-        <p>
-          Por ahora ya puedes ver su objetivo dentro del mapa de la ruta. Mientras se completan sus secciones
-          en <code>data/ruta.js</code>, puedes trabajar en la
-          <a class="enlace-accion" href="modulo.html?id=m0">Semana 0 · Bienvenida y entorno</a>.
-        </p>
-      </section>
-
-      ${construirNavegacionEntreModulos(modulo)}
-    `;
-  }
-
   // ===========================================================================
-  // Construcción de las 9 secciones en orden exacto
+  // Renderizadores reutilizables de secciones del módulo (reto, practica, etc.)
   // ===========================================================================
 
-  // 1. Cabecera del módulo
-  function construirSeccionCabecera(modulo, avance) {
-    const chipsCompetencias = (modulo.competencias || [])
-      .map(function (idComp) {
-        return `
-          <a class="etiqueta etiqueta-primaria" style="text-decoration: none;" href="competencias.html#${encodeURIComponent(idComp)}">
-            ${APP.escaparHtml(APP.obtenerNombreCompetencia(idComp))}
-          </a>
-        `;
-      })
-      .join("");
-
-    return `
-      <section class="encabezado-modulo" aria-labelledby="titulo-modulo">
-        <div class="encabezado-modulo-top">
-          <span class="modulo-semana">Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.id)}</span>
-          <span class="etiqueta etiqueta-neutra">${modulo.duracionHoras} horas estimadas</span>
-          <span class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${avance.casillasMarcadas} de ${avance.casillasTotales} casillas (${avance.porcentaje}%)
-          </span>
-        </div>
-        <h1 id="titulo-modulo">
-          <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
-          ${APP.escaparHtml(modulo.titulo)}
-        </h1>
-        <p>${APP.formatearTextoSeguro(modulo.objetivo)}</p>
-
-        ${
-          chipsCompetencias
-            ? `<div class="lista-chips-competencias" aria-label="Competencias que trabaja este módulo">${chipsCompetencias}</div>`
-            : ""
-        }
-
-        <div
-          class="barra-progreso"
-          role="progressbar"
-          aria-label="Progreso de este módulo"
-          aria-valuenow="${avance.porcentaje}"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <div class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
-        </div>
-      </section>
-    `;
-  }
-
-  // 2. RETO
   function construirSeccionReto(modulo, estado, completa) {
     const info = obtenerInfoFase("reto");
     return `
@@ -284,7 +417,7 @@
 
         <div class="campo-grupo">
           <label class="campo-etiqueta" for="nota-reto">Tus notas iniciales (opcional)</label>
-          <span class="campo-ayuda">Anota tu primera idea antes de bajar a Explora. Se guarda automáticamente.</span>
+          <span class="campo-ayuda">Anota tu primera idea antes de ver los videos. Se guarda automáticamente.</span>
           <textarea
             id="nota-reto"
             class="campo-area"
@@ -307,22 +440,20 @@
     `;
   }
 
-  // 3. EXPLORA
-  function construirSeccionExplora(modulo, estado, completa) {
-    const info = obtenerInfoFase("explora");
+  /**
+   * Lista de consulta rápida de recursos y descargas (usada en la pestaña "Recursos").
+   * No incluye casillas duplicadas "Visto" porque cada recurso ya cuenta como clase.
+   */
+  function construirListaRecursosConsulta(modulo) {
     const recursos = Array.isArray(modulo.explora) ? modulo.explora : [];
+    if (recursos.length === 0) {
+      return "";
+    }
 
-    const hayConfirmados = recursos.some(function (rec) {
-      return APP.esUrlWebValida(rec.url);
-    });
-
-    const listaRecursosHtml = recursos
-      .map(function (rec, indice) {
-        const clave = String(indice);
+    const itemsHtml = recursos
+      .map(function (rec) {
         const confirmado = APP.esUrlWebValida(rec.url);
         const tipoInfo = obtenerIconoTipoRecurso(rec.tipo);
-        const visto = Boolean(estado.exploraVistos[clave]);
-
         const badgeOpcional = rec.opcional
           ? `<span class="etiqueta etiqueta-neutra">Opcional</span>`
           : `<span class="etiqueta etiqueta-primaria">Esencial</span>`;
@@ -331,10 +462,7 @@
           return `
             <li class="tarjeta-recurso tarjeta-recurso-pendiente" aria-disabled="true">
               <div class="recurso-cabecera">
-                <strong>
-                  <span aria-hidden="true">${tipoInfo.icono}</span>
-                  ${APP.formatearTextoSeguro(rec.titulo)}
-                </strong>
+                <strong><span aria-hidden="true">${tipoInfo.icono}</span> ${APP.formatearTextoSeguro(rec.titulo)}</strong>
                 <div class="grupo-acciones" style="gap: 0.4rem;">
                   ${badgeOpcional}
                   <span class="etiqueta etiqueta-pendiente">Recurso por confirmar</span>
@@ -344,33 +472,17 @@
                 ${APP.escaparHtml(tipoInfo.etiqueta)} · Autor: ${APP.escaparHtml(rec.autor)} ·
                 Duración: ${APP.escaparHtml(rec.duracion)} · Idioma: ${APP.escaparHtml(rec.idioma)}
               </p>
-              <div class="recurso-pie">
-                <span class="recurso-nota-pendiente">Enlace pendiente por confirmar en <code>data/ruta.js</code>.</span>
-                <label class="check-inline check-inline-deshabilitado">
-                  <input type="checkbox" disabled>
-                  <span>Visto</span>
-                </label>
-              </div>
             </li>
           `;
         }
 
-        const badgeVerificado =
-          rec.verificado === false
-            ? `<span class="etiqueta etiqueta-pendiente">Enlace por verificar</span>`
-            : "";
-
         return `
-          <li class="tarjeta-recurso${visto ? " item-checklist-marcado" : ""}">
+          <li class="tarjeta-recurso">
             <div class="recurso-cabecera">
-              <strong>
-                <span aria-hidden="true">${tipoInfo.icono}</span>
-                ${APP.formatearTextoSeguro(rec.titulo)}
-              </strong>
+              <strong><span aria-hidden="true">${tipoInfo.icono}</span> ${APP.formatearTextoSeguro(rec.titulo)}</strong>
               <div class="grupo-acciones" style="gap: 0.4rem;">
                 ${badgeOpcional}
                 <span class="etiqueta etiqueta-neutra">${APP.escaparHtml(tipoInfo.etiqueta)}</span>
-                ${badgeVerificado}
               </div>
             </div>
             <p class="recurso-meta">
@@ -379,52 +491,22 @@
             </p>
             <div class="recurso-pie">
               <a class="enlace-accion" href="${APP.escaparHtml(rec.url.trim())}" target="_blank" rel="noopener noreferrer">
-                Abrir recurso <span class="solo-lectores">(abre en una pestaña nueva)</span>
+                Abrir recurso ↗ <span class="solo-lectores">(abre en una pestaña nueva)</span>
               </a>
-              <label class="check-inline">
-                <input type="checkbox" data-check-explora-recurso="${clave}" ${visto ? "checked" : ""}>
-                <span>Visto</span>
-              </label>
             </div>
           </li>
         `;
       })
       .join("");
 
-    // Si aún todos los enlaces están en PENDIENTE, permitimos marcar manualmente la fase revisada.
-    const cierrePendienteHtml = !hayConfirmados
-      ? `
-        <div class="item-checklist${estado.exploraListo ? " item-checklist-marcado" : ""}">
-          <label class="etiqueta-checkbox">
-            <input type="checkbox" data-check-explora="true" ${estado.exploraListo ? "checked" : ""}>
-            <span class="texto-checklist">
-              <strong>Ya revisé los temas de esta sección (mientras se confirman los enlaces)</strong>
-              <p>Cuando se agreguen las URLs confirmadas en <code>data/ruta.js</code>, podrás marcar "Visto" en cada recurso.</p>
-            </span>
-          </label>
-        </div>
-      `
-      : "";
-
     return `
-      <section id="sec-explora" class="panel-fase" data-fase-tema="explora" aria-labelledby="titulo-sec-explora">
-        <div class="fase-encabezado">
-          <div>
-            <span class="etiqueta etiqueta-fase"><span aria-hidden="true">${info.icono}</span> 2 · Explora</span>
-            <h2 id="titulo-sec-explora">Recursos para estudiar el tema</h2>
-          </div>
-          <span class="etiqueta ${completa ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${completa ? "Completada" : "Pendiente"}
-          </span>
-        </div>
-
-        <ul class="lista-recursos">${listaRecursosHtml}</ul>
-        ${cierrePendienteHtml}
-      </section>
+      <div class="recursos-consulta-bloque">
+        <h3>Recursos del módulo</h3>
+        <ul class="lista-recursos">${itemsHtml}</ul>
+      </div>
     `;
   }
 
-  // 4. DESCARGAS (solo si el módulo tiene descargas)
   function construirSeccionDescargas(modulo) {
     const descargas = Array.isArray(modulo.descargas) ? modulo.descargas : [];
     if (descargas.length === 0) {
@@ -438,7 +520,7 @@
           ? `<div class="descarga-nombre-celda">
                <strong>${APP.escaparHtml(item.nombre)}</strong>
                <a class="enlace-accion" href="${APP.escaparHtml(item.url.trim())}" target="_blank" rel="noopener noreferrer">
-                 Descargar <span class="solo-lectores">(abre en una pestaña nueva)</span>
+                 Descargar ↗ <span class="solo-lectores">(abre en una pestaña nueva)</span>
                </a>
              </div>`
           : `<div class="descarga-nombre-celda">
@@ -482,37 +564,33 @@
     `;
   }
 
-  // 5. PRACTICA (ordenada por nivel 1..3 estrellas; NUNCA muestra solucionMentor)
   function construirSeccionPractica(modulo, estado, completa) {
     const info = obtenerInfoFase("practica");
-    const ordenados = (Array.isArray(modulo.practica) ? modulo.practica : [])
+    const ejerciciosOrdenados = (modulo.practica || [])
       .slice()
       .sort(function (a, b) {
         return (a.nivel || 1) - (b.nivel || 1);
       });
 
-    const ejerciciosHtml = ordenados
-      .map(function (ej) {
+    const itemsHtml = ejerciciosOrdenados
+      .map(function (ej, idx) {
         const hecho = Boolean(estado.practica[ej.id]);
         return `
-          <li class="item-checklist${hecho ? " item-checklist-marcado" : ""}">
-            <div class="texto-checklist-cabecera">
-              <strong>${APP.escaparHtml(ej.titulo)}</strong>
-              ${construirEstrellasNivel(ej.nivel)}
-            </div>
-            <p style="margin-bottom: 0.75rem;">${APP.formatearTextoSeguro(ej.enunciado)}</p>
-
-            <div class="recurso-pie" style="margin-top: 0;">
-              <label class="check-inline">
-                <input type="checkbox" data-check-practica="${APP.escaparHtml(ej.id)}" ${hecho ? "checked" : ""}>
-                <span>Hecho</span>
-              </label>
-            </div>
-
+          <li class="item-checklist item-ejercicio${hecho ? " item-checklist-marcado" : ""}">
+            <label class="etiqueta-checkbox">
+              <input type="checkbox" data-check-practica="${APP.escaparHtml(ej.id)}" ${hecho ? "checked" : ""}>
+              <span class="texto-checklist">
+                <span class="texto-checklist-cabecera">
+                  <strong>${idx + 1}. ${APP.formatearTextoSeguro(ej.titulo)}</strong>
+                  ${construirEstrellasNivel(ej.nivel)}
+                </span>
+                <p>${APP.formatearTextoSeguro(ej.enunciado)}</p>
+              </span>
+            </label>
             ${
               ej.pista
-                ? `<details class="detalles-desplegable">
-                     <summary>Ver pista</summary>
+                ? `<details class="detalles-desplegable" style="margin-top: 0.65rem;">
+                     <summary>¿Necesitas una pista?</summary>
                      <p>${APP.formatearTextoSeguro(ej.pista)}</p>
                    </details>`
                 : ""
@@ -527,36 +605,20 @@
         <div class="fase-encabezado">
           <div>
             <span class="etiqueta etiqueta-fase"><span aria-hidden="true">${info.icono}</span> 3 · Practica</span>
-            <h2 id="titulo-sec-practica">Ejercicios guiados por nivel</h2>
+            <h2 id="titulo-sec-practica">Ejercicios ordenados por nivel</h2>
           </div>
           <span class="etiqueta ${completa ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${completa ? "Completada" : "Pendiente"}
+            ${completa ? "Todos hechos" : "En progreso"}
           </span>
         </div>
 
-        <p>Avanza desde 1 estrella hasta 3 estrellas antes de arrancar el proyecto. Marca <strong>Hecho</strong> cuando compruebes que te funcionó.</p>
-        <ul class="lista-checklist">${ejerciciosHtml}</ul>
+        <p>Empieza por nivel 1 (★☆☆) y sube poco a poco. Marca "Hecho" solo cuando lo hayas probado tú mismo.</p>
+        <ul class="lista-checklist">${itemsHtml}</ul>
       </section>
     `;
   }
 
-  function esUrlPullRequestValida(url) {
-    if (typeof url !== "string") {
-      return false;
-    }
-    const limpia = url.trim();
-    return limpia.indexOf("https://github.com/") === 0 && limpia.indexOf("/pull/") !== -1;
-  }
-
-  function esUrlDemoValida(url) {
-    if (typeof url !== "string" || !url.trim()) {
-      return true;
-    }
-    return url.trim().indexOf("https://") === 0;
-  }
-
   function construirBloqueEntregaNube(modulo, estado) {
-    // El formulario de entrega a Supabase aplica desde m1 hasta m7.
     if (modulo.id === "m0") {
       return "";
     }
@@ -662,7 +724,6 @@
     `;
   }
 
-  // 6. CONSTRUYE
   function construirSeccionConstruye(modulo, estado, completa) {
     const info = obtenerInfoFase("construye");
     const proyecto = modulo.construye;
@@ -752,7 +813,6 @@
     `;
   }
 
-  // 7. USO DE IA EN ESTE MÓDULO
   function construirSeccionUsoIA(modulo) {
     if (!modulo.usoIA || (!modulo.usoIA.permitido && !modulo.usoIA.prohibido)) {
       return "";
@@ -781,7 +841,6 @@
     `;
   }
 
-  // 8. REFLEXIONA
   function construirSeccionReflexiona(modulo, estado, completa) {
     const info = obtenerInfoFase("reflexiona");
     const preguntasHtml = (modulo.reflexiona || [])
@@ -818,8 +877,8 @@
         </div>
 
         <p>
-          Al terminar tu entrega, guarda tus respuestas en tu repositorio de bitácora. Puedes redactarlas aquí
-          y luego copiar la plantilla en Markdown con la fecha de hoy ya lista.
+          Responder con tus propias palabras fija mucho mejor lo que aprendiste. Puedes escribir un borrador aquí
+          y luego copiarlo listo en formato Markdown para tu repositorio <code>mi-bitacora</code>.
         </p>
 
         ${preguntasHtml}
@@ -828,78 +887,77 @@
           <button type="button" class="boton boton-primario" id="boton-copiar-plantilla-bitacora">
             Copiar plantilla
           </button>
-          <a class="boton boton-sutil" href="bitacora.html">Ver guía de bitácora</a>
+          <a class="boton boton-sutil" href="bitacora.html">Ver guía de la bitácora</a>
         </div>
         <div class="estado-guardado" id="estado-copiar-bitacora" aria-live="polite"></div>
       </section>
     `;
   }
 
-  // 9. EVALÚA (rúbrica en tabla en escritorio y tarjetas apiladas en celular + resumen de PR)
   function construirSeccionEvalua(modulo, estado, completa) {
     const info = obtenerInfoFase("evalua");
 
-    const filasRubricaHtml = (modulo.rubrica || [])
-      .map(function (item, indice) {
-        const claveCrit = String(indice);
-        const seleccionado = estado.rubrica[claveCrit] || "";
-        const nombreActual = APP.obtenerNombreNivel(seleccionado);
+    const filasTablaHtml = (modulo.rubrica || [])
+      .map(function (criterio, indice) {
+        const clave = String(indice);
+        const seleccionado = estado.rubrica[clave] || "";
+        const nombreComp = APP.obtenerNombreCompetencia(criterio.competencia);
+        const evalMentor = evaluacionesMentorModulo[clave] || null;
 
-        const celdasNivelesHtml = APP.NIVELES_RUBRICA.map(function (nivel) {
-          const activo = seleccionado === nivel.clave;
-          return `
-            <td class="rubrica-celda-nivel">
-              <label class="celda-nivel${activo ? " celda-nivel-seleccionada" : ""}">
-                <span class="celda-nivel-cabecera">
-                  <input
-                    type="radio"
-                    name="rubrica-${claveCrit}"
-                    value="${nivel.clave}"
-                    data-rubrica-criterio="${claveCrit}"
-                    ${activo ? "checked" : ""}
-                  >
-                  <span class="celda-nivel-nombre">${APP.escaparHtml(nivel.nombre)}</span>
-                  <span class="celda-nivel-marca">${activo ? "✓ Elegido" : "Elegir"}</span>
-                </span>
-                <span class="celda-nivel-desc">${APP.formatearTextoSeguro(item.niveles[nivel.clave] || "")}</span>
-              </label>
-            </td>
-          `;
-        }).join("");
-
-        const evalMentor = evaluacionesMentorModulo[claveCrit];
-        let bloqueEvalMentorHtml = "";
+        let bloqueMentorHtml = "";
         if (evalMentor && evalMentor.nivel) {
           const nombreNivelMentor = APP.obtenerNombreNivel(evalMentor.nivel);
           const comentarioTexto = evalMentor.comentario
-            ? ' — "' + APP.escaparHtml(evalMentor.comentario) + '"'
+            ? ` — “${APP.escaparHtml(evalMentor.comentario)}”`
             : "";
-          const hayDiferencia = Boolean(seleccionado && seleccionado !== evalMentor.nivel);
-          bloqueEvalMentorHtml = `
-            <div class="eval-mentor-criterio">
-              <span class="eval-mentor-texto">
-                <strong>Tu mentor:</strong> ${APP.escaparHtml(nombreNivelMentor)}${comentarioTexto}
-              </span>
+          const hayDiferencia = Boolean(seleccionado) && seleccionado !== evalMentor.nivel;
+
+          bloqueMentorHtml = `
+            <div class="evaluacion-mentor-criterio">
+              <p style="margin: 0; font-size: 0.86rem;">
+                <strong>Tu mentor: ${APP.escaparHtml(nombreNivelMentor)}</strong>${comentarioTexto}
+              </p>
               ${
                 hayDiferencia
-                  ? `<span class="eval-mentor-diferencia">Comparen esto en la próxima revisión</span>`
+                  ? `<p class="nota-diferencia-rubrica">Comparen esto en la próxima revisión</p>`
                   : ""
               }
             </div>
           `;
         }
 
+        const celdasNivelesHtml = APP.NIVELES_RUBRICA.map(function (nivel) {
+          const activo = seleccionado === nivel.clave;
+          const idInput = "rub-" + modulo.id + "-" + clave + "-" + nivel.clave;
+          return `
+            <td class="celda-nivel-tabla" data-nivel-nombre="${APP.escaparHtml(nivel.nombre)}">
+              <label class="opcion-rubrica-celda${activo ? " opcion-rubrica-celda-activa" : ""}" for="${idInput}">
+                <span class="celda-nivel-cabecera">
+                  <input
+                    id="${idInput}"
+                    type="radio"
+                    name="rubrica-${APP.escaparHtml(modulo.id)}-${clave}"
+                    value="${nivel.clave}"
+                    data-rubrica-criterio="${clave}"
+                    ${activo ? "checked" : ""}
+                  >
+                  <span class="celda-nivel-etiqueta">${APP.escaparHtml(nivel.nombre)}</span>
+                  ${activo ? '<span class="celda-nivel-marca" aria-hidden="true">✓</span>' : ""}
+                </span>
+                <span class="celda-nivel-descripcion">${APP.formatearTextoSeguro(criterio.niveles[nivel.clave])}</span>
+              </label>
+            </td>
+          `;
+        }).join("");
+
         return `
-          <tr class="rubrica-fila">
-            <th scope="row" class="rubrica-celda-criterio">
-              <span class="rubrica-criterio-titulo">${APP.escaparHtml(item.criterio)}</span>
-              <a class="etiqueta etiqueta-primaria" style="text-decoration: none; margin-top: 0.35rem;" href="competencias.html#${encodeURIComponent(item.competencia)}">
-                ${APP.escaparHtml(item.competencia.toUpperCase())}
+          <tr class="fila-rubrica" role="radiogroup" aria-label="Autoevaluación de ${APP.escaparHtml(criterio.criterio)}">
+            <th scope="row" class="celda-criterio-rubrica">
+              <span class="criterio-titulo">${indice + 1}. ${APP.escaparHtml(criterio.criterio)}</span>
+              <a class="etiqueta etiqueta-primaria" style="text-decoration: none;" href="competencias.html#${encodeURIComponent(criterio.competencia)}">
+                ${APP.escaparHtml(criterio.competencia.toUpperCase())} · ${APP.escaparHtml(nombreComp)}
               </a>
-              <span class="rubrica-estado-actual">
-                Tu nivel: <strong>${APP.escaparHtml(nombreActual)}</strong>
-              </span>
-              ${bloqueEvalMentorHtml}
+              ${bloqueMentorHtml}
             </th>
             ${celdasNivelesHtml}
           </tr>
@@ -912,22 +970,21 @@
         <div class="fase-encabezado">
           <div>
             <span class="etiqueta etiqueta-fase"><span aria-hidden="true">${info.icono}</span> 6 · Evalúa</span>
-            <h2 id="titulo-sec-evalua">Rúbrica por competencias</h2>
+            <h2 id="titulo-sec-evalua">Rúbrica de autoevaluación</h2>
           </div>
           <span class="etiqueta ${completa ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${completa ? "Rúbrica completa" : "Pendiente"}
+            ${completa ? "Autoevaluada" : "Pendiente"}
           </span>
         </div>
 
         <p>
-          Haz clic en el nivel que mejor describe tus evidencias reales (commits, código, despliegue y bitácora).
-          Tu elección se guarda automáticamente y actualiza tus barras en
-          <a class="enlace-accion" href="competencias.html">Competencias</a>.
+          Elige el nivel que mejor describa tus evidencias reales (commits, código y despliegue). Tu selección se
+          guarda automáticamente y alimenta tu resumen en <a class="enlace-accion" href="competencias.html">Competencias</a>.
         </p>
 
-        <div class="tabla-responsive">
+        <div class="tabla-rubrica-envoltura">
           <table class="tabla-rubrica">
-            <caption class="solo-lectores">Rúbrica de evaluación con 4 niveles por criterio</caption>
+            <caption class="solo-lectores">Rúbrica de 4 niveles para autoevaluar este módulo</caption>
             <thead>
               <tr>
                 <th scope="col">Criterio</th>
@@ -937,14 +994,17 @@
                 <th scope="col">Destacado</th>
               </tr>
             </thead>
-            <tbody>${filasRubricaHtml}</tbody>
+            <tbody>
+              ${filasTablaHtml}
+            </tbody>
           </table>
         </div>
 
-        <div class="resumen-rubrica">
-          <h3>Listo para entregar en GitHub</h3>
-          <p style="margin-bottom: 0.85rem; font-size: 0.92rem; color: var(--color-texto-secundario);">
-            Genera un bloque Markdown con tu autoevaluación y cópialo directo en la descripción de tu Pull Request.
+        <div class="caja-resumen-pr">
+          <h3>Resumen listo para tu Pull Request</h3>
+          <p>
+            Genera un bloque Markdown con el proyecto, tu autoevaluación en cada criterio y los espacios para contar
+            qué fue lo más difícil y qué le preguntaste a la IA.
           </p>
           <div class="grupo-acciones">
             <button type="button" class="boton boton-primario" id="boton-generar-resumen-pr">
@@ -965,108 +1025,547 @@
   }
 
   // ===========================================================================
-  // Render principal con índice pegajoso (escritorio) / plegable (celular)
+  // Barra lateral tipo Platzi (acordeón de 8 módulos + drawer accesible en móvil)
   // ===========================================================================
 
-  function dibujarModulo() {
-    const modulo = moduloActual;
-    const datosProgreso = APP.obtenerEstadoProgreso();
-    const estado = PROGRESO.obtenerModulo(datosProgreso, modulo.id);
-    const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
-    const faseInfoActual = obtenerInfoFase(faseResaltada);
+  function construirSidebarCurso(moduloActivo, claseActiva, datosProgreso, estadoSesion) {
+    const modulosHtml = RUTA.modulos
+      .map(function (mod) {
+        const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(mod.id, estadoSesion) : true;
+        const esModuloActual = mod.id === moduloActivo.id;
+        const avanceUnificado = PROGRESO.calcularAvanceModulo(mod, datosProgreso);
+        const progresoClases = CLASES.calcularProgresoClasesModulo(mod.id, datosProgreso, RUTA_CLASES);
+        const clasesMod = CLASES.obtenerClasesModulo(mod.id, RUTA_CLASES);
 
-    const itemsIndiceHtml = APP.CICLO_FASES.map(function (fase, indice) {
-      const completa = avance.estadoFases[fase.id];
-      const activa = fase.id === faseResaltada;
-      const clases = [
-        "boton-fase",
-        activa ? "boton-fase-activa" : "",
-        completa ? "boton-fase-completa" : ""
-      ]
-        .filter(Boolean)
-        .join(" ");
+        const listaClasesHtml = clasesMod
+          .map(function (clase) {
+            const vista = CLASES.estaClaseVista(mod.id, clase.id, datosProgreso);
+            const esActual = esModuloActual && claseActiva && clase.id === claseActiva.id;
+            const iconoTipo = CLASES.obtenerIconoClase(clase);
 
-      return `
-        <li>
-          <a
-            href="#sec-${fase.id}"
-            class="${clases}"
-            data-enlace-fase="${fase.id}"
-            data-fase-tema="${fase.id}"
-            aria-current="${activa ? "location" : "false"}"
-          >
-            <span class="boton-fase-izq">
-              <span aria-hidden="true">${fase.icono}</span>
-              <span>${indice + 1}. ${APP.escaparHtml(fase.nombre)}</span>
-            </span>
-            <span aria-hidden="true">${completa ? "✓" : ""}</span>
-            <span class="solo-lectores">${completa ? "(completada)" : "(pendiente)"}</span>
-          </a>
-        </li>
-      `;
-    }).join("");
+            let estadoIcono = "○";
+            let estadoTexto = "Pendiente";
+            if (!desbloqueado) {
+              estadoIcono = "🔒";
+              estadoTexto = "Bloqueada";
+            } else if (esActual) {
+              estadoIcono = "●";
+              estadoTexto = vista ? "Actual (vista)" : "Actual";
+            } else if (vista) {
+              estadoIcono = "✓";
+              estadoTexto = "Vista";
+            }
 
-    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
-    const bloqueDesbloqueoM0 =
-      modulo.id === "m0" && ACCESO ? ACCESO.construirBloqueDesbloqueoM0(estadoSesion) : "";
+            const clasesCss = [
+              "clase-sidebar-item",
+              esActual ? "clase-item-actual" : "",
+              vista ? "clase-item-vista" : "",
+              !desbloqueado ? "clase-item-bloqueada" : ""
+            ]
+              .filter(Boolean)
+              .join(" ");
 
-    contenedorPrincipal.innerHTML = `
-      <div class="miga-pan">
-        <a class="enlace-volver" href="index.html">← Volver al mapa de ruta</a>
-      </div>
+            const duracionHtml = clase.duracionMin
+              ? `<span class="clase-sidebar-duracion">${clase.duracionMin} min</span>`
+              : "";
+            const opcionalHtml = clase.opcional
+              ? `<span class="clase-sidebar-opcional">Opcional</span>`
+              : "";
 
-      ${construirSeccionCabecera(modulo, avance)}
+            if (!desbloqueado) {
+              return `
+                <li>
+                  <div class="${clasesCss}" aria-disabled="true">
+                    <span class="clase-sidebar-estado" aria-hidden="true">${estadoIcono}</span>
+                    <span class="clase-sidebar-icono" aria-hidden="true">${iconoTipo}</span>
+                    <span class="clase-sidebar-cuerpo">
+                      <span class="clase-sidebar-titulo">${APP.escaparHtml(clase.titulo)}</span>
+                      <span class="clase-sidebar-meta">${duracionHtml}${opcionalHtml}</span>
+                    </span>
+                    <span class="solo-lectores">(${estadoTexto})</span>
+                  </div>
+                </li>
+              `;
+            }
 
-      <div class="modulo-layout">
-        <aside class="indice-fases-caja" aria-label="Índice de las 6 fases del módulo">
+            return `
+              <li>
+                <a
+                  href="modulo.html?id=${encodeURIComponent(mod.id)}&clase=${encodeURIComponent(clase.id)}"
+                  class="${clasesCss}"
+                  data-ir-modulo="${APP.escaparHtml(mod.id)}"
+                  data-ir-clase="${APP.escaparHtml(clase.id)}"
+                  ${esActual ? 'aria-current="page"' : ""}
+                >
+                  <span class="clase-sidebar-estado" aria-hidden="true">${estadoIcono}</span>
+                  <span class="clase-sidebar-icono" aria-hidden="true">${iconoTipo}</span>
+                  <span class="clase-sidebar-cuerpo">
+                    <span class="clase-sidebar-titulo">${APP.escaparHtml(clase.titulo)}</span>
+                    <span class="clase-sidebar-meta">${duracionHtml}${opcionalHtml}</span>
+                  </span>
+                  <span class="solo-lectores">(${estadoTexto})</span>
+                </a>
+              </li>
+            `;
+          })
+          .join("");
+
+        return `
+          <details class="acordeon-modulo-sidebar${!desbloqueado ? " acordeon-modulo-bloqueado" : ""}" ${esModuloActual ? "open" : ""}>
+            <summary class="acordeon-modulo-resumen">
+              <div class="acordeon-modulo-cabecera">
+                <span class="acordeon-modulo-semana">
+                  <span aria-hidden="true">${desbloqueado ? APP.escaparHtml(mod.emoji) : "🔒"}</span>
+                  Semana ${APP.escaparHtml(mod.semana)}
+                </span>
+                <span class="acordeon-modulo-pct">${avanceUnificado.porcentaje}%</span>
+              </div>
+              <span class="acordeon-modulo-titulo">${APP.escaparHtml(mod.titulo)}</span>
+            </summary>
+
+            <div class="acordeon-modulo-cuerpo">
+              <div class="sidebar-progreso-modulo">
+                <span id="sidebar-progreso-${APP.escaparHtml(mod.id)}" class="sidebar-progreso-texto">
+                  ${progresoClases.vistas} de ${progresoClases.total} clases · ${avanceUnificado.porcentaje} %
+                </span>
+                <div class="barra-progreso barra-progreso-compacta" aria-hidden="true">
+                  <div id="sidebar-barra-${APP.escaparHtml(mod.id)}" class="barra-progreso-relleno" style="width: ${avanceUnificado.porcentaje}%;"></div>
+                </div>
+              </div>
+              ${
+                !desbloqueado
+                  ? `<p class="sidebar-nota-bloqueo">Se desbloquea al completar el reto de GitHub.</p>`
+                  : ""
+              }
+              <ol class="lista-clases-sidebar">${listaClasesHtml}</ol>
+            </div>
+          </details>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="curso-backdrop${drawerAbierto ? " curso-backdrop-visible" : ""}" id="curso-backdrop" ${drawerAbierto ? "" : "hidden"}></div>
+      <aside
+        id="panel-sidebar-clases"
+        class="curso-sidebar${drawerAbierto ? " curso-drawer-abierto" : ""}"
+        aria-label="Temario y clases de los 8 módulos"
+      >
+        <div class="curso-sidebar-cabecera">
+          <div>
+            <h2 class="curso-sidebar-titulo">Temario de la ruta</h2>
+            <p class="curso-sidebar-subtitulo">8 módulos · orden sugerido</p>
+          </div>
           <button
             type="button"
-            class="indice-toggle-movil"
-            id="boton-toggle-indice"
-            data-fase-tema="${faseInfoActual.id}"
-            aria-expanded="${indiceMovilAbierto ? "true" : "false"}"
-            aria-controls="lista-indice-fases"
-          >
-            <span class="indice-toggle-resumen">
-              <span aria-hidden="true">${faseInfoActual.icono}</span>
-              <span>Ir a una fase (${avance.completadas}/${avance.total})</span>
-            </span>
-            <span aria-hidden="true">${indiceMovilAbierto ? "Ocultar ▴" : "Abrir ▾"}</span>
-          </button>
+            class="boton-cerrar-drawer"
+            id="boton-cerrar-drawer"
+            aria-label="Cerrar panel de clases"
+          >✕</button>
+        </div>
+        <div class="curso-sidebar-scroll">
+          ${modulosHtml}
+        </div>
+      </aside>
+    `;
+  }
 
-          <div class="indice-titulo-escritorio">
-            <h2>Fases del módulo</h2>
-            <p>${avance.completadas} de ${avance.total} completadas</p>
-          </div>
+  // ===========================================================================
+  // Zona principal: barra de acciones, pestañas accesibles y tipos de clase
+  // ===========================================================================
 
-          <nav id="lista-indice-fases" class="indice-lista-contenedor" aria-label="Saltar a una fase" ${indiceMovilAbierto ? "" : "hidden"}>
-            <ol class="indice-fases-lista">${itemsIndiceHtml}</ol>
-          </nav>
-        </aside>
+  function construirBarraAccionesClase(modulo, clase, datosProgreso, estadoSesion) {
+    const vista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
+    const prev = CLASES.claseAnterior(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
+    const next = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
 
-        <div class="modulo-columna-contenido">
-          ${construirSeccionReto(modulo, estado, avance.estadoFases.reto)}
-          ${construirSeccionExplora(modulo, estado, avance.estadoFases.explora)}
-          ${construirSeccionDescargas(modulo)}
-          ${construirSeccionPractica(modulo, estado, avance.estadoFases.practica)}
-          ${construirSeccionConstruye(modulo, estado, avance.estadoFases.construye)}
-          ${construirSeccionUsoIA(modulo)}
-          ${construirSeccionReflexiona(modulo, estado, avance.estadoFases.reflexiona)}
-          ${construirSeccionEvalua(modulo, estado, avance.estadoFases.evalua)}
-          ${bloqueDesbloqueoM0}
-          ${construirNavegacionEntreModulos(modulo)}
+    const prevBloqueado = prev && ACCESO && !ACCESO.puedeVerModulo(prev.moduloId, estadoSesion);
+    const nextBloqueado = next && ACCESO && !ACCESO.puedeVerModulo(next.moduloId, estadoSesion);
+
+    const botonAnteriorHtml = prev
+      ? `<button
+           type="button"
+           class="boton boton-sutil"
+           id="boton-clase-anterior"
+           data-nav-modulo="${APP.escaparHtml(prev.moduloId)}"
+           data-nav-clase="${APP.escaparHtml(prev.claseId)}"
+           ${prevBloqueado ? "disabled" : ""}
+         >← Anterior</button>`
+      : `<button type="button" class="boton boton-sutil" disabled>← Anterior</button>`;
+
+    const botonMarcarHtml = `
+      <button
+        type="button"
+        class="boton ${vista ? "boton-clase-vista" : "boton-primario"}"
+        id="boton-marcar-clase"
+        aria-pressed="${vista ? "true" : "false"}"
+      >
+        ${vista ? "Vista ✓" : "✓ Marcar como vista"}
+      </button>
+    `;
+
+    const etiquetaSiguiente = nextBloqueado
+      ? "🔒 Siguiente módulo"
+      : next && next.moduloId !== modulo.id
+        ? "Siguiente módulo →"
+        : "Siguiente →";
+
+    const botonSiguienteHtml = next
+      ? `<button
+           type="button"
+           class="boton boton-secundario"
+           id="boton-clase-siguiente"
+           data-nav-modulo="${APP.escaparHtml(next.moduloId)}"
+           data-nav-clase="${APP.escaparHtml(next.claseId)}"
+         >${etiquetaSiguiente}</button>`
+      : `<a class="boton boton-secundario" href="competencias.html">Ver competencias →</a>`;
+
+    return `
+      <div class="barra-acciones-clase" role="group" aria-label="Navegación y estado de la clase">
+        ${botonAnteriorHtml}
+        ${botonMarcarHtml}
+        ${botonSiguienteHtml}
+      </div>
+    `;
+  }
+
+  function construirPestanasClaseHtml(modulo, clase, estado) {
+    const pestanas = CLASES.obtenerPestanasClase(clase);
+    const idsValidos = pestanas.map(function (p) {
+      return p.id;
+    });
+    if (idsValidos.indexOf(pestanaActiva) === -1) {
+      pestanaActiva = "resumen";
+    }
+
+    const botonesHtml = pestanas
+      .map(function (p) {
+        const activa = p.id === pestanaActiva;
+        return `
+          <button
+            type="button"
+            role="tab"
+            id="tab-${p.id}"
+            class="pestana-boton${activa ? " pestana-boton-activa" : ""}"
+            aria-selected="${activa ? "true" : "false"}"
+            aria-controls="panel-${p.id}"
+            tabindex="${activa ? "0" : "-1"}"
+            data-tab-id="${p.id}"
+          >${APP.escaparHtml(p.etiqueta)}</button>
+        `;
+      })
+      .join("");
+
+    const notaValor = (estado.notasClases && estado.notasClases[clase.id]) || "";
+    const chipsCompetencias = (modulo.competencias || [])
+      .map(function (idComp) {
+        return `<a class="etiqueta etiqueta-primaria" style="text-decoration: none;" href="competencias.html#${encodeURIComponent(idComp)}">${APP.escaparHtml(APP.obtenerNombreCompetencia(idComp))}</a>`;
+      })
+      .join("");
+
+    const panelResumenHtml = `
+      <div role="tabpanel" id="panel-resumen" aria-labelledby="tab-resumen" class="pestana-panel" ${pestanaActiva === "resumen" ? "" : "hidden"}>
+        <p>${APP.formatearTextoSeguro(clase.descripcion || modulo.objetivo)}</p>
+        ${
+          chipsCompetencias
+            ? `<div class="lista-chips-competencias" aria-label="Competencias de este módulo">${chipsCompetencias}</div>`
+            : ""
+        }
+      </div>
+    `;
+
+    const recursosHtml = construirListaRecursosConsulta(modulo);
+    const descargasHtml = construirSeccionDescargas(modulo);
+    const panelRecursosHtml = `
+      <div role="tabpanel" id="panel-recursos" aria-labelledby="tab-recursos" class="pestana-panel" ${pestanaActiva === "recursos" ? "" : "hidden"}>
+        ${recursosHtml || "<p>Este módulo no tiene enlaces adicionales en Explora.</p>"}
+        ${descargasHtml}
+      </div>
+    `;
+
+    const panelNotasHtml = `
+      <div role="tabpanel" id="panel-notas" aria-labelledby="tab-notas" class="pestana-panel" ${pestanaActiva === "notas" ? "" : "hidden"}>
+        <div class="campo-grupo" style="margin-bottom: 0;">
+          <label class="campo-etiqueta" for="nota-clase-actual">Mis notas sobre "${APP.escaparHtml(clase.titulo)}"</label>
+          <span class="campo-ayuda">Se guarda automáticamente en este navegador y en tu cuenta de Supabase (clave <code>nota:${APP.escaparHtml(clase.id)}</code>).</span>
+          <textarea
+            id="nota-clase-actual"
+            class="campo-area"
+            data-nota-clase="${APP.escaparHtml(clase.id)}"
+            placeholder="Anota comandos, ideas clave o dudas para preguntarle a tu mentor..."
+          >${APP.escaparHtml(notaValor)}</textarea>
+          <div class="estado-guardado" id="guardado-nota-clase" aria-live="polite"></div>
         </div>
       </div>
     `;
 
-    conectarEventos(modulo);
+    let panelAlternativasHtml = "";
+    if (Array.isArray(clase.alternativas) && clase.alternativas.length > 0) {
+      const videosAltHtml = clase.alternativas
+        .map(function (alt) {
+          const urlAlt = CLASES.construirUrlEmbed(alt.video);
+          return `
+            <article class="tarjeta-video-alternativo">
+              <h3>${APP.escaparHtml(alt.titulo)}</h3>
+              <div class="reproductor-marco">
+                <iframe
+                  src="${APP.escaparHtml(urlAlt)}"
+                  title="Video alternativo: ${APP.escaparHtml(alt.titulo)}"
+                  loading="lazy"
+                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowfullscreen
+                ></iframe>
+              </div>
+              <div class="video-creditos">
+                <span>Por <strong>${APP.escaparHtml(alt.video.autor)}</strong></span>
+                <a class="enlace-accion" href="${APP.escaparHtml(alt.video.fuente)}" target="_blank" rel="noopener noreferrer">
+                  Ver el curso completo ↗
+                </a>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+
+      panelAlternativasHtml = `
+        <div role="tabpanel" id="panel-alternativas" aria-labelledby="tab-alternativas" class="pestana-panel" ${pestanaActiva === "alternativas" ? "" : "hidden"}>
+          <p class="campo-ayuda" style="margin-bottom: 1rem;">
+            Otra forma de ver el mismo tema. Estos videos son opcionales y no cuentan para el porcentaje del módulo.
+          </p>
+          <div class="lista-videos-alternativos">${videosAltHtml}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <section class="pestanas-clase" aria-label="Información complementaria de la clase">
+        <div class="pestanas-lista" role="tablist" aria-label="Secciones de la clase">
+          ${botonesHtml}
+        </div>
+        ${panelResumenHtml}
+        ${panelRecursosHtml}
+        ${panelNotasHtml}
+        ${panelAlternativasHtml}
+      </section>
+    `;
+  }
+
+  function construirContenidoClasePrincipal(modulo, clase, estado, avance, datosProgreso, estadoSesion) {
+    const barraAcciones = construirBarraAccionesClase(modulo, clase, datosProgreso, estadoSesion);
+    const badgeOpcional = clase.opcional
+      ? `<span class="etiqueta etiqueta-neutra">Opcional</span>`
+      : "";
+    const bloqueDesbloqueoM0 =
+      modulo.id === "m0" && ACCESO ? ACCESO.construirBloqueDesbloqueoM0(estadoSesion) : "";
+
+    // 1. CLASE DE VIDEO INCRUSTADO
+    if (clase.tipo === "video" && clase.video) {
+      const urlEmbed = CLASES.construirUrlEmbed(clase.video);
+      const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min" : "";
+
+      return `
+        <article class="clase-escenario-video">
+          <div class="reproductor-marco" id="reproductor-yt-host">
+            <iframe
+              src="${APP.escaparHtml(urlEmbed)}"
+              title="Video: ${APP.escaparHtml(clase.titulo)}"
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowfullscreen
+            ></iframe>
+          </div>
+
+          <header class="clase-cabecera">
+            <div class="clase-cabecera-etiquetas">
+              <span class="etiqueta etiqueta-primaria">▶ Video</span>
+              ${badgeOpcional}
+            </div>
+            <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
+            <div class="video-creditos">
+              <span>Por <strong>${APP.escaparHtml(clase.video.autor)}</strong>${APP.escaparHtml(textoDuracion)}</span>
+              <a
+                class="enlace-accion"
+                href="${APP.escaparHtml(clase.video.fuente)}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver el curso completo ↗ <span class="solo-lectores">(abre en una pestaña nueva)</span>
+              </a>
+            </div>
+          </header>
+
+          ${barraAcciones}
+          ${construirPestanasClaseHtml(modulo, clase, estado)}
+        </article>
+      `;
+    }
+
+    // 2. CLASE DE RECURSO EXTERNO (lectura, documentacion, curso, juego, video-enlace)
+    if (clase.tipo !== "seccion") {
+      const icono = CLASES.obtenerIconoClase(clase);
+      const etiquetaTipo = CLASES.obtenerEtiquetaTipoClase(clase);
+      const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min" : "";
+      const enlaceValido = APP.esUrlWebValida(clase.enlace);
+
+      return `
+        <article class="clase-escenario-recurso">
+          <div class="tarjeta tarjeta-recurso-clase">
+            <div class="clase-cabecera-etiquetas">
+              <span class="etiqueta etiqueta-primaria"><span aria-hidden="true">${icono}</span> ${APP.escaparHtml(etiquetaTipo)}</span>
+              ${badgeOpcional}
+            </div>
+            <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
+            <p class="recurso-clase-meta">
+              Por <strong>${APP.escaparHtml(clase.autor || "Recurso recomendado")}</strong>${APP.escaparHtml(textoDuracion)}
+            </p>
+            <p class="recurso-clase-descripcion">${APP.formatearTextoSeguro(clase.descripcion || "")}</p>
+            <div class="grupo-acciones">
+              ${
+                enlaceValido
+                  ? `<a class="boton boton-primario" href="${APP.escaparHtml(clase.enlace.trim())}" target="_blank" rel="noopener noreferrer">
+                       Abrir recurso ↗ <span class="solo-lectores">(abre en una pestaña nueva)</span>
+                     </a>`
+                  : `<span class="etiqueta etiqueta-pendiente">Recurso por confirmar</span>`
+              }
+            </div>
+          </div>
+
+          ${barraAcciones}
+          ${construirPestanasClaseHtml(modulo, clase, estado)}
+        </article>
+      `;
+    }
+
+    // 3. CLASE DE SECCIÓN EXISTENTE (reto, practica, construye, usoIA, reflexiona, evalua)
+    let seccionHtml = "";
+    if (clase.seccion === "reto") {
+      seccionHtml =
+        construirSeccionReto(modulo, estado, avance.estadoFases.reto) +
+        (modulo.id === "m0" ? construirSeccionDescargas(modulo) : "");
+    } else if (clase.seccion === "practica") {
+      seccionHtml = construirSeccionPractica(modulo, estado, avance.estadoFases.practica);
+    } else if (clase.seccion === "construye") {
+      seccionHtml =
+        construirSeccionConstruye(modulo, estado, avance.estadoFases.construye) +
+        bloqueDesbloqueoM0;
+    } else if (clase.seccion === "usoIA") {
+      seccionHtml = construirSeccionUsoIA(modulo);
+    } else if (clase.seccion === "reflexiona") {
+      seccionHtml = construirSeccionReflexiona(modulo, estado, avance.estadoFases.reflexiona);
+    } else if (clase.seccion === "evalua") {
+      seccionHtml =
+        construirSeccionEvalua(modulo, estado, avance.estadoFases.evalua) +
+        bloqueDesbloqueoM0;
+    }
+
+    return `
+      <article class="clase-escenario-seccion">
+        <header class="clase-cabecera clase-cabecera-seccion">
+          <div class="clase-cabecera-etiquetas">
+            <span class="etiqueta etiqueta-neutra">
+              <span aria-hidden="true">${CLASES.obtenerIconoClase(clase)}</span>
+              Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
+            </span>
+            ${badgeOpcional}
+          </div>
+          <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
+          ${clase.descripcion ? `<p style="margin-bottom: 0; color: var(--color-texto-secundario);">${APP.formatearTextoSeguro(clase.descripcion)}</p>` : ""}
+        </header>
+
+        ${seccionHtml}
+        ${barraAcciones}
+      </article>
+    `;
+  }
+
+  // ===========================================================================
+  // Render principal de la vista de curso
+  // ===========================================================================
+
+  function dibujarModulo(opciones) {
+    const opts = opciones || {};
+    destruirReproductorYT();
+    limpiarTrampaFocoDrawer();
+
+    const modulo = moduloActual;
+    const datosProgreso = APP.obtenerEstadoProgreso();
+    const estado = PROGRESO.obtenerModulo(datosProgreso, modulo.id);
+    const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+
+    let clase = CLASES.buscarClasePorId(modulo.id, claseActualId, RUTA_CLASES);
+    if (!clase) {
+      clase = CLASES.obtenerPrimeraClaseNoVista(modulo.id, datosProgreso, RUTA_CLASES);
+      claseActualId = clase ? clase.id : null;
+    }
+
+    if (!clase) {
+      pintarModuloNoEncontrado(modulo.id);
+      return;
+    }
+
+    CLASES.guardarUltimaClaseVista(modulo.id, clase.id);
+    document.title =
+      clase.titulo + " · Semana " + modulo.semana + " — " + RUTA.meta.titulo;
+
+    contenedorPrincipal.innerHTML = `
+      <div class="curso-barra-superior">
+        <div class="curso-barra-izq">
+          <a class="enlace-volver" href="index.html">← Mapa de la ruta</a>
+          <span class="curso-modulo-resumen-top">
+            <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
+            Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
+          </span>
+        </div>
+        <div class="curso-barra-der">
+          <span id="modulo-porcentaje-pill" class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
+            ${avance.porcentaje}% completado
+          </span>
+          <button
+            type="button"
+            class="boton boton-sutil boton-abrir-clases"
+            id="boton-abrir-clases"
+            aria-expanded="${drawerAbierto ? "true" : "false"}"
+            aria-controls="panel-sidebar-clases"
+          >☰ Clases del módulo</button>
+        </div>
+        <div
+          class="barra-progreso curso-barra-progreso-top"
+          role="progressbar"
+          aria-label="Progreso de Semana ${APP.escaparHtml(modulo.semana)}"
+          aria-valuenow="${avance.porcentaje}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div id="modulo-barra-progreso-relleno" class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
+        </div>
+      </div>
+
+      <div class="curso-layout">
+        ${construirSidebarCurso(modulo, clase, datosProgreso, estadoSesion)}
+        <div class="curso-escenario">
+          ${construirContenidoClasePrincipal(modulo, clase, estado, avance, datosProgreso, estadoSesion)}
+        </div>
+      </div>
+    `;
+
+    conectarEventos(modulo, clase);
     if (ACCESO) {
       ACCESO.conectarAccionesAcceso(contenedorPrincipal);
+    }
+    conectarReproductorYouTube(modulo, clase);
+
+    if (opts.moverFocoTitulo) {
+      const tituloEl = document.getElementById("titulo-clase-actual");
+      if (tituloEl && typeof tituloEl.focus === "function") {
+        tituloEl.focus();
+      }
+      APP.anunciar("Clase abierta: " + clase.titulo);
     }
   }
 
   // ===========================================================================
-  // Generador de plantilla Markdown de bitácora (sección 8: REFLEXIONA)
+  // Generadores Markdown (bitácora y Pull Request) y celebración
   // ===========================================================================
 
   function construirPlantillaBitacoraMarkdown(modulo, estado) {
@@ -1092,9 +1591,6 @@
     return lineas.join("\n").trim() + "\n";
   }
 
-  /**
-   * Genera el bloque Markdown listo para pegar en la descripción del Pull Request.
-   */
   function construirResumenPullRequestMarkdown(modulo, estado) {
     const lineas = [];
     lineas.push("## Entrega — Semana " + modulo.semana + ": " + modulo.titulo + " (" + modulo.id + ")");
@@ -1121,14 +1617,6 @@
     return lineas.join("\n");
   }
 
-  // ===========================================================================
-  // Eventos interactivos
-  // ===========================================================================
-
-  /**
-   * Muestra una celebración breve cuando el estudiante alcanza el 100 % de las casillas del módulo.
-   * Las animaciones visuales se desactivan automáticamente si prefers-reduced-motion está activo.
-   */
   function mostrarCelebracionModulo(modulo) {
     const existente = document.getElementById("banner-celebracion");
     if (existente && existente.parentNode) {
@@ -1201,47 +1689,287 @@
     }
   }
 
-  function guardarConAviso(idElemento) {
-    const ok = APP.guardarEstadoProgreso();
-    mostrarAvisoGuardado(idElemento, ok);
+  // ===========================================================================
+  // Drawer móvil/tablet (< 1024 px): Esc y trampa de foco accesible
+  // ===========================================================================
+
+  function limpiarTrampaFocoDrawer() {
+    if (manejadorTecladoDrawer) {
+      document.removeEventListener("keydown", manejadorTecladoDrawer);
+      manejadorTecladoDrawer = null;
+    }
   }
 
-  function conectarEventos(modulo) {
+  function abrirOCerrarDrawer(abrir) {
+    drawerAbierto = Boolean(abrir);
+    const sidebar = document.getElementById("panel-sidebar-clases");
+    const backdrop = document.getElementById("curso-backdrop");
+    const botonAbrir = document.getElementById("boton-abrir-clases");
+
+    if (sidebar) {
+      sidebar.classList.toggle("curso-drawer-abierto", drawerAbierto);
+    }
+    if (backdrop) {
+      backdrop.classList.toggle("curso-backdrop-visible", drawerAbierto);
+      backdrop.hidden = !drawerAbierto;
+    }
+    if (botonAbrir) {
+      botonAbrir.setAttribute("aria-expanded", drawerAbierto ? "true" : "false");
+    }
+
+    limpiarTrampaFocoDrawer();
+
+    if (drawerAbierto && sidebar) {
+      const botonCerrar = document.getElementById("boton-cerrar-drawer");
+      if (botonCerrar && typeof botonCerrar.focus === "function") {
+        botonCerrar.focus();
+      }
+
+      manejadorTecladoDrawer = function (ev) {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          abrirOCerrarDrawer(false);
+          if (botonAbrir && typeof botonAbrir.focus === "function") {
+            botonAbrir.focus();
+          }
+          return;
+        }
+
+        if (ev.key === "Tab") {
+          const enfocables = Array.from(
+            sidebar.querySelectorAll(
+              'button:not([disabled]), a[href], summary, input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter(function (el) {
+            return !el.hidden && el.offsetParent !== null;
+          });
+
+          if (enfocables.length === 0) {
+            return;
+          }
+          const primero = enfocables[0];
+          const ultimo = enfocables[enfocables.length - 1];
+
+          if (ev.shiftKey && document.activeElement === primero) {
+            ev.preventDefault();
+            ultimo.focus();
+          } else if (!ev.shiftKey && document.activeElement === ultimo) {
+            ev.preventDefault();
+            primero.focus();
+          }
+        }
+      };
+
+      document.addEventListener("keydown", manejadorTecladoDrawer);
+    }
+  }
+
+  // ===========================================================================
+  // Navegación SPA entre clases (history.pushState + popstate)
+  // ===========================================================================
+
+  function irAClase(nuevoModuloId, nuevaClaseId, opciones) {
+    const opts = opciones || {};
+    const encontrado = RUTA.modulos.find(function (m) {
+      return m.id === nuevoModuloId;
+    });
+    if (!encontrado) {
+      pintarModuloNoEncontrado(nuevoModuloId);
+      return;
+    }
+
+    const cambioDeModulo = !moduloActual || moduloActual.id !== encontrado.id;
+    moduloActual = encontrado;
+    claseActualId = nuevaClaseId || null;
+    pestanaActiva = "resumen";
+    drawerAbierto = false;
+
+    if (opts.actualizarHistorial !== false && window.history && typeof window.history.pushState === "function") {
+      const datosProgreso = APP.obtenerEstadoProgreso();
+      const claseResuelta =
+        CLASES.buscarClasePorId(encontrado.id, claseActualId, RUTA_CLASES) ||
+        CLASES.obtenerPrimeraClaseNoVista(encontrado.id, datosProgreso, RUTA_CLASES);
+      const idFinalClase = claseResuelta ? claseResuelta.id : "";
+      claseActualId = idFinalClase;
+
+      const nuevaUrl =
+        "modulo.html?id=" +
+        encodeURIComponent(encontrado.id) +
+        (idFinalClase ? "&clase=" + encodeURIComponent(idFinalClase) : "");
+
+      try {
+        window.history.pushState({ id: encontrado.id, clase: idFinalClase }, "", nuevaUrl);
+      } catch (error) {
+        // En entornos restringidos (ej. file:// en algunos navegadores), ignoramos pushState.
+      }
+    }
+
+    if (cambioDeModulo) {
+      entregaRemotaModulo = null;
+      evaluacionesMentorModulo = {};
+      ultimoUidRemotoCargado = null;
+      cargarDatosRemotosDelModulo();
+    }
+
+    renderizarSegunAcceso({ moverFocoTitulo: opts.moverFocoTitulo !== false });
+  }
+
+  // ===========================================================================
+  // Conexión de eventos de toda la vista
+  // ===========================================================================
+
+  function conectarEventos(modulo, clase) {
     const datosProgreso = APP.obtenerEstadoProgreso();
     const estado = PROGRESO.obtenerModulo(datosProgreso, modulo.id);
 
-    // Toggle del índice plegable en celular/tablet
-    const botonToggle = document.getElementById("boton-toggle-indice");
-    if (botonToggle) {
-      botonToggle.addEventListener("click", function () {
-        indiceMovilAbierto = !indiceMovilAbierto;
-        dibujarModulo();
-        restaurarFoco("#boton-toggle-indice");
+    // Drawer móvil
+    const botonAbrir = document.getElementById("boton-abrir-clases");
+    if (botonAbrir) {
+      botonAbrir.addEventListener("click", function () {
+        abrirOCerrarDrawer(!drawerAbierto);
+      });
+    }
+    const botonCerrarDrawer = document.getElementById("boton-cerrar-drawer");
+    if (botonCerrarDrawer) {
+      botonCerrarDrawer.addEventListener("click", function () {
+        abrirOCerrarDrawer(false);
+        if (botonAbrir && typeof botonAbrir.focus === "function") {
+          botonAbrir.focus();
+        }
+      });
+    }
+    const backdrop = document.getElementById("curso-backdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", function () {
+        abrirOCerrarDrawer(false);
+        if (botonAbrir && typeof botonAbrir.focus === "function") {
+          botonAbrir.focus();
+        }
       });
     }
 
-    // Enlaces del índice: actualizan fase resaltada y cierran menú en celular
-    contenedorPrincipal.querySelectorAll("[data-enlace-fase]").forEach(function (enlace) {
-      enlace.addEventListener("click", function () {
-        faseResaltada = enlace.getAttribute("data-enlace-fase");
-        indiceMovilAbierto = false;
-        const lista = document.getElementById("lista-indice-fases");
-        const toggle = document.getElementById("boton-toggle-indice");
-        if (lista && window.innerWidth < 920) {
-          lista.hidden = true;
+    // Enlaces del temario lateral (pushState sin recargar)
+    contenedorPrincipal.querySelectorAll("[data-ir-clase]").forEach(function (enlace) {
+      enlace.addEventListener("click", function (ev) {
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+          return;
         }
-        if (toggle) {
-          toggle.setAttribute("aria-expanded", "false");
-        }
-        contenedorPrincipal.querySelectorAll("[data-enlace-fase]").forEach(function (item) {
-          const coincide = item.getAttribute("data-enlace-fase") === faseResaltada;
-          item.classList.toggle("boton-fase-activa", coincide);
-          item.setAttribute("aria-current", coincide ? "location" : "false");
-        });
+        ev.preventDefault();
+        irAClase(
+          enlace.getAttribute("data-ir-modulo"),
+          enlace.getAttribute("data-ir-clase"),
+          { actualizarHistorial: true, moverFocoTitulo: true }
+        );
       });
     });
 
-    // Notas y casilla de RETO
+    // Barra de acciones: Anterior, Marcar como vista, Siguiente
+    const botonAnt = document.getElementById("boton-clase-anterior");
+    if (botonAnt) {
+      botonAnt.addEventListener("click", function () {
+        irAClase(
+          botonAnt.getAttribute("data-nav-modulo"),
+          botonAnt.getAttribute("data-nav-clase"),
+          { actualizarHistorial: true, moverFocoTitulo: true }
+        );
+      });
+    }
+
+    const botonSig = document.getElementById("boton-clase-siguiente");
+    if (botonSig) {
+      botonSig.addEventListener("click", function () {
+        irAClase(
+          botonSig.getAttribute("data-nav-modulo"),
+          botonSig.getAttribute("data-nav-clase"),
+          { actualizarHistorial: true, moverFocoTitulo: true }
+        );
+      });
+    }
+
+    const botonMarcar = document.getElementById("boton-marcar-clase");
+    if (botonMarcar) {
+      botonMarcar.addEventListener("click", function () {
+        const actualmenteVista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
+        const nuevoValor = !actualmenteVista;
+
+        if (!nuevoValor) {
+          // Desmarcado manual: no volver a auto-marcar esta clase en la presente visita.
+          clasesDesmarcadasEnVisita.add(clase.id);
+          if (estadoVisualizacionActual) {
+            estadoVisualizacionActual.desmarcadoManualmente = true;
+          }
+        } else {
+          clasesDesmarcadasEnVisita.delete(clase.id);
+        }
+
+        actualizarCasillaYComprobarCien(
+          modulo,
+          function () {
+            PROGRESO.registrarClaseVista(datosProgreso, modulo.id, clase.id, nuevoValor);
+          },
+          "#boton-marcar-clase"
+        );
+        APP.anunciar(
+          nuevoValor
+            ? "Clase marcada como vista: " + clase.titulo
+            : "Clase marcada como pendiente: " + clase.titulo
+        );
+      });
+    }
+
+    // Pestañas accesibles (click + flechas izquierda/derecha/Home/End)
+    const botonesTabs = Array.from(contenedorPrincipal.querySelectorAll('[role="tab"]'));
+    function activarTab(idTab, enfocar) {
+      pestanaActiva = idTab;
+      botonesTabs.forEach(function (btn) {
+        const activa = btn.getAttribute("data-tab-id") === idTab;
+        btn.setAttribute("aria-selected", activa ? "true" : "false");
+        btn.setAttribute("tabindex", activa ? "0" : "-1");
+        btn.classList.toggle("pestana-boton-activa", activa);
+        const panel = document.getElementById("panel-" + btn.getAttribute("data-tab-id"));
+        if (panel) {
+          panel.hidden = !activa;
+        }
+        if (activa && enfocar && typeof btn.focus === "function") {
+          btn.focus();
+        }
+      });
+    }
+
+    botonesTabs.forEach(function (btn, indice) {
+      btn.addEventListener("click", function () {
+        activarTab(btn.getAttribute("data-tab-id"), false);
+      });
+
+      btn.addEventListener("keydown", function (ev) {
+        let nuevoIndice = indice;
+        if (ev.key === "ArrowRight") {
+          nuevoIndice = (indice + 1) % botonesTabs.length;
+        } else if (ev.key === "ArrowLeft") {
+          nuevoIndice = (indice - 1 + botonesTabs.length) % botonesTabs.length;
+        } else if (ev.key === "Home") {
+          nuevoIndice = 0;
+        } else if (ev.key === "End") {
+          nuevoIndice = botonesTabs.length - 1;
+        } else {
+          return;
+        }
+        ev.preventDefault();
+        activarTab(botonesTabs[nuevoIndice].getAttribute("data-tab-id"), true);
+      });
+    });
+
+    // Notas de la clase (clave nota:{idClase}, debounce 800 ms + Supabase)
+    const areaNotaClase = contenedorPrincipal.querySelector("[data-nota-clase]");
+    if (areaNotaClase) {
+      areaNotaClase.addEventListener("input", function () {
+        const idClaseNota = areaNotaClase.getAttribute("data-nota-clase");
+        const ok = PROGRESO.registrarNotaClase(datosProgreso, modulo.id, idClaseNota, areaNotaClase.value);
+        mostrarAvisoGuardado("guardado-nota-clase", ok);
+      });
+    }
+
+    // Eventos de las secciones reutilizadas (Reto, Practica, Construye, Reflexiona, Evalua)
     const campoReto = contenedorPrincipal.querySelector("[data-campo-reto]");
     if (campoReto) {
       campoReto.addEventListener("input", function () {
@@ -1260,31 +1988,6 @@
       });
     }
 
-    // Casillas "Visto" por recurso en EXPLORA
-    contenedorPrincipal.querySelectorAll("[data-check-explora-recurso]").forEach(function (input) {
-      input.addEventListener("change", function () {
-        const clave = input.getAttribute("data-check-explora-recurso");
-        actualizarCasillaYComprobarCien(
-          modulo,
-          function () {
-            PROGRESO.registrarCasilla(datosProgreso, modulo.id, "exploraVistos", clave, input.checked);
-          },
-          '[data-check-explora-recurso="' + clave + '"]'
-        );
-      });
-    });
-
-    const checkExploraFallback = contenedorPrincipal.querySelector("[data-check-explora]");
-    if (checkExploraFallback) {
-      checkExploraFallback.addEventListener("change", function () {
-        PROGRESO.registrarCasilla(datosProgreso, modulo.id, "exploraListo", "", checkExploraFallback.checked);
-        APP.actualizarCabeceraProgreso();
-        dibujarModulo();
-        restaurarFoco("[data-check-explora]");
-      });
-    }
-
-    // Casillas "Hecho" en PRACTICA
     contenedorPrincipal.querySelectorAll("[data-check-practica]").forEach(function (input) {
       input.addEventListener("change", function () {
         const idEj = input.getAttribute("data-check-practica");
@@ -1298,27 +2001,26 @@
       });
     });
 
-    // Requisitos y extras en CONSTRUYE
     contenedorPrincipal.querySelectorAll("[data-check-construye]").forEach(function (input) {
       input.addEventListener("change", function () {
-        const clave = input.getAttribute("data-check-construye");
+        const claveReq = input.getAttribute("data-check-construye");
         actualizarCasillaYComprobarCien(
           modulo,
           function () {
-            PROGRESO.registrarCasilla(datosProgreso, modulo.id, "construye", clave, input.checked);
+            PROGRESO.registrarCasilla(datosProgreso, modulo.id, "construye", claveReq, input.checked);
           },
-          '[data-check-construye="' + clave + '"]'
+          '[data-check-construye="' + claveReq + '"]'
         );
       });
     });
 
     contenedorPrincipal.querySelectorAll("[data-check-extra]").forEach(function (input) {
       input.addEventListener("change", function () {
-        const clave = input.getAttribute("data-check-extra");
-        PROGRESO.registrarCasilla(datosProgreso, modulo.id, "extras", clave, input.checked);
+        const claveExtra = input.getAttribute("data-check-extra");
+        PROGRESO.registrarCasilla(datosProgreso, modulo.id, "extras", claveExtra, input.checked);
         APP.actualizarCabeceraProgreso();
         dibujarModulo();
-        restaurarFoco('[data-check-extra="' + clave + '"]');
+        restaurarFoco('[data-check-extra="' + claveExtra + '"]');
       });
     });
 
@@ -1387,12 +2089,11 @@
       });
     }
 
-    // Reflexiona + botón "Copiar plantilla"
     contenedorPrincipal.querySelectorAll("[data-campo-reflexion]").forEach(function (area) {
       area.addEventListener("input", function () {
-        const clave = area.getAttribute("data-campo-reflexion");
-        const ok = PROGRESO.registrarRespuesta(datosProgreso, modulo.id, "reflexiona", clave, area.value);
-        mostrarAvisoGuardado("guardado-reflexion-" + clave, ok);
+        const claveRef = area.getAttribute("data-campo-reflexion");
+        const ok = PROGRESO.registrarRespuesta(datosProgreso, modulo.id, "reflexiona", claveRef, area.value);
+        mostrarAvisoGuardado("guardado-reflexion-" + claveRef, ok);
       });
     });
 
@@ -1418,15 +2119,14 @@
       });
     }
 
-    // Evalúa: rúbrica de 4 niveles + generador de resumen para PR
     contenedorPrincipal.querySelectorAll("[data-rubrica-criterio]").forEach(function (radio) {
       radio.addEventListener("change", function () {
-        const clave = radio.getAttribute("data-rubrica-criterio");
+        const claveRub = radio.getAttribute("data-rubrica-criterio");
         const valor = radio.value;
-        PROGRESO.registrarAutoevaluacion(datosProgreso, modulo.id, clave, valor);
+        PROGRESO.registrarAutoevaluacion(datosProgreso, modulo.id, claveRub, valor);
         APP.actualizarCabeceraProgreso();
         dibujarModulo();
-        restaurarFoco('[data-rubrica-criterio="' + clave + '"][value="' + valor + '"]');
+        restaurarFoco('[data-rubrica-criterio="' + claveRub + '"][value="' + valor + '"]');
       });
     });
 
@@ -1464,10 +2164,10 @@
   }
 
   // ===========================================================================
-  // Arranque
+  // Control de acceso, carga remota y arranque
   // ===========================================================================
 
-  function renderizarSegunAcceso() {
+  function renderizarSegunAcceso(opciones) {
     if (!moduloActual) {
       return;
     }
@@ -1476,6 +2176,7 @@
     const permitido = ACCESO ? ACCESO.puedeVerModulo(moduloActual.id, estadoSesion) : true;
 
     if (!permitido) {
+      destruirReproductorYT();
       if (estadoSesion && estadoSesion.cargando) {
         contenedorPrincipal.innerHTML =
           '<section class="tarjeta" aria-live="polite"><h1>Verificando acceso…</h1><p style="margin-bottom:0;color:var(--color-texto-secundario);">Un momento mientras comprobamos tu sesión.</p></section>';
@@ -1486,12 +2187,7 @@
       return;
     }
 
-    if (!PROGRESO.moduloTieneContenido(moduloActual)) {
-      pintarModuloEnPreparacion(moduloActual);
-      return;
-    }
-
-    dibujarModulo();
+    dibujarModulo(opciones);
   }
 
   async function cargarDatosRemotosDelModulo() {
@@ -1536,23 +2232,28 @@
       return;
     }
 
-    const idBuscado = leerIdDesdeUrl();
+    const params = leerParametrosUrl();
     const encontrado = RUTA.modulos.find(function (m) {
-      return m.id === idBuscado;
+      return m.id === params.id;
     });
 
     if (!encontrado) {
       document.title = "Módulo no encontrado — " + RUTA.meta.titulo;
-      pintarModuloNoEncontrado(idBuscado);
+      pintarModuloNoEncontrado(params.id);
       return;
     }
 
     moduloActual = encontrado;
-    document.title = "Semana " + encontrado.semana + " · " + encontrado.titulo + " — " + RUTA.meta.titulo;
-    faseResaltada = "reto";
+    claseActualId = params.clase || null;
 
-    renderizarSegunAcceso();
+    renderizarSegunAcceso({ moverFocoTitulo: false });
     cargarDatosRemotosDelModulo();
+
+    // Escuchar botón "Atrás" y "Adelante" del navegador
+    window.addEventListener("popstate", function () {
+      const nuevos = leerParametrosUrl();
+      irAClase(nuevos.id, nuevos.clase, { actualizarHistorial: false, moverFocoTitulo: true });
+    });
 
     if (window.SESION && typeof window.SESION.suscribirse === "function") {
       window.SESION.suscribirse(function (estado) {
@@ -1576,7 +2277,9 @@
   }
 
   window.RENDER_MODULO = {
-    iniciar: iniciar
+    iniciar: iniciar,
+    esUrlPullRequestValida: esUrlPullRequestValida,
+    esUrlDemoValida: esUrlDemoValida
   };
 
   iniciar();

@@ -1,0 +1,403 @@
+/**
+ * Entorno mínimo de navegador sobre `node:vm` para cargar los scripts reales de la guía
+ * (`js/` y `data/`) en el mismo orden que las páginas HTML, sin navegador ni build.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { crearSupabaseFalso } = require("./supabase-falso");
+
+const RAIZ_PROYECTO = path.resolve(__dirname, "..", "..");
+
+const SCRIPTS_BASE = [
+  "js/config.js",
+  "js/sesion.js",
+  "js/acceso.js",
+  "data/ruta.js",
+  "data/clases.js",
+  "js/clases.js",
+  "js/progreso.js",
+  "js/app.js"
+];
+
+function crearElementoMinimo(tag = "div", id = "") {
+  const attrs = {};
+  const listeners = {};
+  let clases = [];
+
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    id,
+    innerHTML: "",
+    textContent: "",
+    value: "",
+    checked: false,
+    disabled: false,
+    hidden: false,
+    style: {},
+    dataset: {},
+    children: [],
+    parentNode: null,
+    get className() {
+      return clases.join(" ");
+    },
+    set className(valor) {
+      clases = String(valor || "")
+        .split(/\s+/)
+        .filter(Boolean);
+    },
+    classList: {
+      add(...nuevas) {
+        nuevas.forEach((c) => {
+          if (c && !clases.includes(c)) {
+            clases.push(c);
+          }
+        });
+      },
+      remove(...quitar) {
+        clases = clases.filter((c) => !quitar.includes(c));
+      },
+      contains(c) {
+        return clases.includes(c);
+      },
+      toggle(c, forzar) {
+        if (forzar === true) {
+          this.add(c);
+          return true;
+        }
+        if (forzar === false) {
+          this.remove(c);
+          return false;
+        }
+        if (this.contains(c)) {
+          this.remove(c);
+          return false;
+        }
+        this.add(c);
+        return true;
+      }
+    },
+    setAttribute(nombre, valor) {
+      attrs[nombre] = String(valor);
+      if (nombre === "id") {
+        el.id = String(valor);
+      }
+      if (nombre === "class") {
+        el.className = String(valor);
+      }
+    },
+    getAttribute(nombre) {
+      if (nombre === "id") return el.id || null;
+      if (nombre === "class") return el.className || null;
+      return Object.prototype.hasOwnProperty.call(attrs, nombre) ? attrs[nombre] : null;
+    },
+    removeAttribute(nombre) {
+      delete attrs[nombre];
+    },
+    appendChild(hijo) {
+      if (hijo) {
+        hijo.parentNode = el;
+        el.children.push(hijo);
+      }
+      return hijo;
+    },
+    removeChild(hijo) {
+      const idx = el.children.indexOf(hijo);
+      if (idx >= 0) {
+        el.children.splice(idx, 1);
+        hijo.parentNode = null;
+      }
+      return hijo;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener(tipo, fn) {
+      if (!listeners[tipo]) listeners[tipo] = [];
+      listeners[tipo].push(fn);
+    },
+    dispatchEvent(evento) {
+      const lista = listeners[evento.type] || [];
+      lista.forEach((fn) => fn(evento));
+      return true;
+    },
+    focus() {},
+    select() {}
+  };
+
+  return el;
+}
+
+function crearLocalStorageMemoria(inicial = {}) {
+  const mapa = new Map();
+  Object.keys(inicial).forEach((k) => {
+    mapa.set(k, String(inicial[k]));
+  });
+
+  return {
+    get length() {
+      return mapa.size;
+    },
+    key(i) {
+      return Array.from(mapa.keys())[i] || null;
+    },
+    getItem(clave) {
+      return mapa.has(clave) ? mapa.get(clave) : null;
+    },
+    setItem(clave, valor) {
+      mapa.set(clave, String(valor));
+    },
+    removeItem(clave) {
+      mapa.delete(clave);
+    },
+    clear() {
+      mapa.clear();
+    },
+    _dump() {
+      const obj = {};
+      mapa.forEach((v, k) => {
+        obj[k] = v;
+      });
+      return obj;
+    }
+  };
+}
+
+function crearSesionPerfil(rol, uid = "usr-prueba-1", usuarioGithub = "salomon-dev") {
+  if (!rol || rol === "sin_sesion") {
+    return { sesion: null, perfil: null };
+  }
+  return {
+    sesion: {
+      user: {
+        id: uid,
+        user_metadata: {
+          user_name: usuarioGithub,
+          full_name: usuarioGithub,
+          avatar_url: "https://avatars.githubusercontent.com/u/12345"
+        }
+      }
+    },
+    perfil: {
+      id: uid,
+      usuario_github: usuarioGithub,
+      nombre: usuarioGithub,
+      avatar_url: "https://avatars.githubusercontent.com/u/12345",
+      rol
+    }
+  };
+}
+
+async function crearEntorno(opciones = {}) {
+  const {
+    rol = null,
+    uid = "usr-prueba-1",
+    usuarioGithub = "salomon-dev",
+    online = true,
+    pagina = "portada",
+    pathname = "/ruta-frontend/index.html",
+    search = "",
+    protocol = "https:",
+    origin = "https://andresestebanpatino.github.io",
+    localStorageInicial = {},
+    tablas = {},
+    erroresPorTabla = {},
+    errorGlobal = null,
+    incluirRenderModulo = false,
+    incluirMentor = false,
+    scripts = null,
+    silenciarConsola = true
+  } = opciones;
+
+  const { sesion, perfil } = crearSesionPerfil(rol, uid, usuarioGithub);
+  const supabaseFalso = crearSupabaseFalso({
+    sesion: opciones.sesion !== undefined ? opciones.sesion : sesion,
+    perfil: opciones.perfil !== undefined ? opciones.perfil : perfil,
+    tablas,
+    erroresPorTabla,
+    errorGlobal
+  });
+
+  const localStorage = crearLocalStorageMemoria(localStorageInicial);
+  const listenersWindow = {};
+  const elementosPorId = {};
+
+  const idsEstandar = [
+    "contenido-principal",
+    "contenedor-sesion",
+    "indicador-sincronizacion",
+    "resumen-avance-cabecera",
+    "barra-avance-cabecera",
+    "aviso-almacenamiento",
+    "aviso-file-protocolo",
+    "aviso-sesion",
+    "anuncio-accesible",
+    "boton-tema"
+  ];
+  idsEstandar.forEach((id) => {
+    elementosPorId[id] = crearElementoMinimo("div", id);
+  });
+  elementosPorId["contenido-principal"].setAttribute("data-pagina", pagina);
+  elementosPorId["contenido-principal"].dataset.pagina = pagina;
+
+  const body = crearElementoMinimo("body");
+  body.setAttribute("data-pagina", pagina);
+  body.dataset.pagina = pagina;
+  const documentElement = crearElementoMinimo("html");
+
+  const document = {
+    readyState: "complete",
+    title: "",
+    body,
+    documentElement,
+    getElementById(id) {
+      return elementosPorId[id] || null;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    createElement(tag) {
+      return crearElementoMinimo(tag);
+    },
+    addEventListener(tipo, fn) {
+      if (tipo === "DOMContentLoaded") {
+        fn();
+      }
+    },
+    execCommand() {
+      return true;
+    }
+  };
+
+  let estadoOnline = online;
+  const navigator = {
+    get onLine() {
+      return estadoOnline;
+    },
+    clipboard: {
+      async writeText() {}
+    }
+  };
+
+  const consolaSilenciosa = {
+    log: silenciarConsola ? () => {} : console.log.bind(console),
+    warn: silenciarConsola ? () => {} : console.warn.bind(console),
+    error: silenciarConsola ? () => {} : console.error.bind(console),
+    info: silenciarConsola ? () => {} : console.info.bind(console)
+  };
+
+  const sandbox = {
+    console: consolaSilenciosa,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    TypeError,
+    Promise,
+    encodeURIComponent,
+    decodeURIComponent,
+    document,
+    navigator,
+    localStorage,
+    supabase: supabaseFalso.crearGlobalSupabase(),
+    location: {
+      protocol,
+      origin,
+      pathname,
+      search,
+      hash: "",
+      href: origin + pathname + search
+    },
+    history: {
+      replaceState() {}
+    },
+    matchMedia() {
+      return { matches: false, addEventListener() {}, removeEventListener() {} };
+    },
+    CustomEvent: function CustomEvent(type, opts) {
+      this.type = type;
+      this.detail = opts ? opts.detail : null;
+    },
+    Event: function Event(type) {
+      this.type = type;
+    },
+    addEventListener(tipo, fn) {
+      if (!listenersWindow[tipo]) listenersWindow[tipo] = [];
+      listenersWindow[tipo].push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      if (!listenersWindow[tipo]) return;
+      listenersWindow[tipo] = listenersWindow[tipo].filter((f) => f !== fn);
+    },
+    dispatchEvent(evento) {
+      const lista = listenersWindow[evento.type] || [];
+      lista.forEach((fn) => fn(evento));
+      return true;
+    }
+  };
+
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+
+  const contexto = vm.createContext(sandbox);
+
+  const listaScripts = scripts ? scripts.slice() : SCRIPTS_BASE.slice();
+  if (!scripts && incluirRenderModulo) {
+    listaScripts.push("js/render-modulo.js");
+  }
+  if (!scripts && incluirMentor) {
+    listaScripts.push("js/mentor.js");
+  }
+
+  for (const rel of listaScripts) {
+    const abs = path.join(RAIZ_PROYECTO, rel);
+    const codigo = fs.readFileSync(abs, "utf8");
+    vm.runInContext(codigo, contexto, { filename: rel });
+  }
+
+  async function esperarMicrotareas(ms = 30) {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // Esperamos a que sesion.js termine su arranque asíncrono (getSession + obtenerPerfil)
+  // y que progreso.js complete la hidratación inicial si corresponde.
+  await esperarMicrotareas(35);
+
+  return {
+    window: sandbox,
+    document,
+    localStorage,
+    supabaseFalso,
+    establecerOnline(valor) {
+      estadoOnline = Boolean(valor);
+    },
+    esperarMicrotareas
+  };
+}
+
+module.exports = {
+  RAIZ_PROYECTO,
+  SCRIPTS_BASE,
+  crearEntorno,
+  crearSesionPerfil
+};

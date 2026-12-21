@@ -16,7 +16,8 @@
  *  - Los recursos con `verificado: true` se comprobaron en diciembre de 2026.
  *  - `tipo` de recurso: "video" | "curso" | "documentacion" | "lectura" | "juego"
  *  - `nivel` de ejercicio: 1 (básico), 2 (intermedio), 3 (reto)
- *  - `solucionMentor` NUNCA se muestra en la página del estudiante.
+ *  - Las guías de revisión y las soluciones de referencia viven en Supabase
+ *    (tabla `contenido_mentor`, protegida por RLS solo para el rol mentor).
  *  - Los enlaces de YouTube apuntan a la página del curso o al canal,
  *    no a un video suelto, porque los IDs de los videos a veces cambian.
  * =====================================================================
@@ -173,35 +174,27 @@ window.RUTA = {
         {
           id: "m0-p1", titulo: "Comprueba tus instalaciones", nivel: 1,
           enunciado: "Abre Git Bash y escribe estos tres comandos, uno por uno: git --version, node --version y code --version. Haz una captura de pantalla con las tres respuestas.",
-          pista: "Si alguno dice 'command not found', cierra Git Bash, ábrelo otra vez y repite. Si sigue fallando, reinstala ese programa.",
-          solucionMentor: "Deben aparecer tres números de versión. Si 'code' falla, en la instalación de VS Code no marcó 'Agregar a PATH'."
+          pista: "Si alguno dice 'command not found', cierra Git Bash, ábrelo otra vez y repite. Si sigue fallando, reinstala ese programa."
         },
         {
           id: "m0-p2", titulo: "Preséntate ante Git", nivel: 1,
           enunciado: "Configura tu nombre y tu correo en Git. Usa el MISMO correo con el que vas a crear la cuenta de GitHub.",
-          pista: "Los comandos empiezan por git config --global user.name y git config --global user.email. Para comprobarlo: git config --list.",
-          solucionMentor: `git config --global user.name "Nombre Apellido"
-git config --global user.email "correo@ejemplo.com"
-git config --global init.defaultBranch main
-git config --list`
+          pista: "Los comandos empiezan por git config --global user.name y git config --global user.email. Para comprobarlo: git config --list."
         },
         {
           id: "m0-p3", titulo: "Crea tu cuenta de GitHub", nivel: 1,
           enunciado: "Crea tu cuenta en github.com con un nombre de usuario profesional (piensa que un día se lo vas a mostrar a una empresa). Activa la verificación en dos pasos y sigue al mentor.",
-          pista: "Evita los números de año y los apodos que no te gustaría ver en una hoja de vida. 'juanperez-dev' está mejor que 'xXjuanchoXx2010'.",
-          solucionMentor: "Revisar que el nombre de usuario sea presentable y que tenga foto o avatar. Recordarle que nunca comparta su contraseña ni sus códigos 2FA."
+          pista: "Evita los números de año y los apodos que no te gustaría ver en una hoja de vida. 'juanperez-dev' está mejor que 'xXjuanchoXx2010'."
         },
         {
           id: "m0-p4", titulo: "Markdown en 15 minutos", nivel: 2,
           enunciado: "Crea en tu computador un archivo prueba.md y practica: un título, un subtítulo, una lista, una palabra en negrita, un enlace y un bloque de código. Usa la vista previa de VS Code (Ctrl+Shift+V) para ver el resultado.",
-          pista: "# para títulos, ## para subtítulos, - para listas, **texto** para negrita, [texto](url) para enlaces y tres comillas invertidas (```) para bloques de código.",
-          solucionMentor: "Comprobar que el archivo se ve bien con la vista previa. Es la base del README de su perfil."
+          pista: "# para títulos, ## para subtítulos, - para listas, **texto** para negrita, [texto](url) para enlaces y tres comillas invertidas (```) para bloques de código."
         },
         {
           id: "m0-p5", titulo: "Haz el curso 'Introduction to GitHub'", nivel: 2,
           enunciado: "Completa el curso interactivo de GitHub Skills. Está en inglés: usa el traductor del navegador si lo necesitas. Al final habrás creado una rama, un commit y tu primer Pull Request.",
-          pista: "El curso funciona con un bot que te deja instrucciones en tu propio repositorio. Espera unos segundos después de cada paso para que aparezca la siguiente instrucción.",
-          solucionMentor: "Verificar en su perfil que existe el repositorio del curso con el PR fusionado."
+          pista: "El curso funciona con un bot que te deja instrucciones en tu propio repositorio. Espera unos segundos después de cada paso para que aparezca la siguiente instrucción."
         }
       ],
       construye: {
@@ -232,25 +225,6 @@ git config --list`
         { criterio: "Perfil de GitHub", competencia: "c1", niveles: { inicial: "Cuenta creada, sin foto ni README.", enDesarrollo: "README de perfil creado, pero muy básico.", logrado: "README completo con todas las secciones pedidas.", destacado: "README con personalidad, bien organizado y con extras." } },
         { criterio: "Markdown", competencia: "c8", niveles: { inicial: "Texto plano, sin formato.", enDesarrollo: "Usa títulos y listas.", logrado: "Usa títulos, listas, negrita y enlaces correctamente.", destacado: "Usa además bloques de código, imágenes o tablas con intención." } }
       ],
-      mentor: {
-        revisar: [
-          "Que git --version, node --version y code --version funcionen (pídele la captura).",
-          "Que el correo de git config sea el mismo de GitHub (si no, sus commits no se asocian a su perfil).",
-          "Que el README de perfil se vea en github.com/USUARIO.",
-          "Que tenga activada la verificación en dos pasos."
-        ],
-        erroresComunes: [
-          "Crear el repo de perfil con un nombre distinto (mayúsculas o guiones diferentes).",
-          "Dejar el repo como privado.",
-          "Instalar VS Code sin marcar 'Agregar a PATH'.",
-          "Elegir Vim como editor de Git y quedarse atrapado (para salir: Esc, luego :q! y Enter)."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué diferencia hay entre Git y GitHub?",
-          "¿Para qué crees que sirve guardar el historial de un proyecto?",
-          "Muéstrame cómo abres una carpeta en VS Code desde la terminal."
-        ]
-      },
       usoIA: {
         permitido: "Pedirle que te explique un error de instalación que no entiendes (copia el mensaje de error, nunca tus contraseñas).",
         prohibido: "Pedirle que te escriba el README de perfil. Tiene que sonar a ti, no a un robot."
@@ -283,48 +257,32 @@ git config --list`
         {
           id: "m1-p1", titulo: "Supervivencia en la terminal", nivel: 1,
           enunciado: "Sin usar el mouse, desde Git Bash: crea una carpeta 'practicas-git', entra en ella, crea un archivo hola.txt, lista el contenido de la carpeta, vuelve a la carpeta anterior y muestra en qué ruta estás.",
-          pista: "Comandos: mkdir, cd, touch, ls, cd .. y pwd.",
-          solucionMentor: `mkdir practicas-git
-cd practicas-git
-touch hola.txt
-ls
-cd ..
-pwd`
+          pista: "Comandos: mkdir, cd, touch, ls, cd .. y pwd."
         },
         {
           id: "m1-p2", titulo: "Tus primeros 5 commits", nivel: 1,
           enunciado: "En la carpeta 'practicas-git', inicia un repositorio y haz 5 commits: en cada uno añade una línea a hola.txt. Los mensajes tienen que describir el cambio. Termina mostrando el historial en una línea por commit.",
-          pista: "git init, git add, git commit -m \"...\" y git log --oneline.",
-          solucionMentor: "Comprobar con git log --oneline que hay 5 commits con mensajes descriptivos (no 'cambio', 'asdf' ni 'update')."
+          pista: "git init, git add, git commit -m \"...\" y git log --oneline."
         },
         {
           id: "m1-p3", titulo: "Resuelve el reto de la máquina del tiempo", nivel: 2,
           enunciado: "Resuelve el reto del módulo y anota en tu bitácora los comandos que usaste para viajar entre versiones y para volver al presente.",
-          pista: "Para volver al presente después de un checkout a un commit antiguo: git switch main (o git checkout main).",
-          solucionMentor: "Ideal: git log --oneline, git checkout <hash> para ver la versión antigua y git switch main para volver. Si usa git restore o git revert, también vale: preguntarle la diferencia."
+          pista: "Para volver al presente después de un checkout a un commit antiguo: git switch main (o git checkout main)."
         },
         {
           id: "m1-p4", titulo: "Ramas: universo paralelo", nivel: 2,
           enunciado: "Crea una rama 'final-alternativo', cambia el final del cuento, haz commit, vuelve a main y comprueba que allí el final original sigue intacto. Después, fusiona la rama en main.",
-          pista: "git switch -c final-alternativo crea la rama y te mueve a ella. Para fusionar: desde main, git merge final-alternativo.",
-          solucionMentor: `git switch -c final-alternativo
-# editar cuento.txt
-git add cuento.txt
-git commit -m "Cambia el final del cuento"
-git switch main
-git merge final-alternativo`
+          pista: "git switch -c final-alternativo crea la rama y te mueve a ella. Para fusionar: desde main, git merge final-alternativo."
         },
         {
           id: "m1-p5", titulo: "Provoca y resuelve un conflicto", nivel: 3,
           enunciado: "Crea dos ramas que modifiquen LA MISMA línea de cuento.txt de forma distinta. Fusiona las dos en main y resuelve el conflicto que aparece. Explica en la bitácora qué significan <<<<<<<, ======= y >>>>>>>.",
-          pista: "VS Code te muestra botones para 'Aceptar cambio actual', 'Aceptar cambio entrante' o 'Aceptar ambos'. Después de resolverlo: git add y git commit.",
-          solucionMentor: "Que entienda que el conflicto no es un error grave: Git solo le pregunta qué versión quiere conservar. Revisar que no queden marcadores <<<<<<< en el archivo final."
+          pista: "VS Code te muestra botones para 'Aceptar cambio actual', 'Aceptar cambio entrante' o 'Aceptar ambos'. Después de resolverlo: git add y git commit."
         },
         {
           id: "m1-p6", titulo: "Learn Git Branching", nivel: 2,
           enunciado: "Completa los niveles de la sección 'Introducción' del juego Learn Git Branching y haz una captura del mapa de niveles con los que superaste.",
-          pista: "Si no entiendes un nivel, escribe 'hint' en la consola del juego.",
-          solucionMentor: "Captura con los niveles de introducción completados."
+          pista: "Si no entiendes un nivel, escribe 'hint' en la consola del juego."
         }
       ],
       construye: {
@@ -358,27 +316,6 @@ git merge final-alternativo`
         { criterio: "Publicación", competencia: "c1", niveles: { inicial: "No activó GitHub Pages.", enDesarrollo: "Pages activado, pero la página no carga bien.", logrado: "La bitácora se ve en USUARIO.github.io/mi-bitacora.", destacado: "Además tiene un índice navegable entre semanas." } },
         { criterio: "Bitácora", competencia: "c7", niveles: { inicial: "Vacía o con una sola línea.", enDesarrollo: "Responde a las preguntas de forma muy breve.", logrado: "Responde a todas las preguntas con ejemplos concretos.", destacado: "Reflexiona sobre cómo aprende y qué va a cambiar la próxima semana." } }
       ],
-      mentor: {
-        revisar: [
-          "Historial del repo (pestaña Commits): número y calidad de los mensajes.",
-          "Que el PR venga de una rama, no de main.",
-          "Que la descripción del PR siga la plantilla.",
-          "Que GitHub Pages funcione.",
-          "Haz al menos 2 comentarios en líneas concretas del PR, uno de ellos con 'Request changes', para que practique responder a una revisión."
-        ],
-        erroresComunes: [
-          "Hacer git init dentro de una carpeta que ya es un repositorio (repos anidados).",
-          "Olvidar el git push y decir que 'ya lo subió'.",
-          "Hacer merge del PR él mismo antes de la revisión.",
-          "Confundir git clone (copiar un repo remoto) con git init (crear uno nuevo).",
-          "Que Git pida usuario y contraseña al hacer push: GitHub ya no acepta la contraseña; hay que iniciar sesión con el navegador (Git Credential Manager) cuando lo pida."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué pasa si haces commit pero no haces push?",
-          "Muéstrame en tu historial el commit donde hiciste X. ¿Cómo lo encontraste?",
-          "¿Por qué crees que trabajamos en ramas y no directamente en main?"
-        ]
-      },
       usoIA: {
         permitido: "Preguntarle qué significa un mensaje de error de Git y pedirle que te explique un comando ANTES de ejecutarlo.",
         prohibido: "Ejecutar comandos que te dé la IA sin entender qué hacen (sobre todo los que llevan --force, reset --hard o rm -rf)."
@@ -411,54 +348,37 @@ git merge final-alternativo`
         {
           id: "m2-p1", titulo: "El esqueleto mínimo", nivel: 1,
           enunciado: "Crea index.html con la estructura mínima de un documento HTML5: doctype, html con lang='es', head con meta charset, meta viewport y title, y un body con un h1. Ábrelo con Live Server.",
-          pista: "En VS Code, escribe ! y presiona Tab: genera el esqueleto. Pero primero intenta escribirlo tú a mano una vez para entender cada línea.",
-          solucionMentor: `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mi primera página</title>
-</head>
-<body>
-  <h1>Hola, Pereira</h1>
-</body>
-</html>`
+          pista: "En VS Code, escribe ! y presiona Tab: genera el esqueleto. Pero primero intenta escribirlo tú a mano una vez para entender cada línea."
         },
         {
           id: "m2-p2", titulo: "Texto con significado", nivel: 1,
           enunciado: "Escribe una receta (por ejemplo, de arepas o de un plato típico del Eje Cafetero) con: título h1, secciones h2 para 'Ingredientes' y 'Preparación', una lista desordenada para los ingredientes, una lista ordenada para los pasos y un consejo final dentro de <strong>.",
-          pista: "ul = lista sin orden (viñetas), ol = lista con orden (números), li = cada elemento.",
-          solucionMentor: "Comprobar que no use <br> para separar líneas, que respete h1 → h2 y que use ol para los pasos."
+          pista: "ul = lista sin orden (viñetas), ol = lista con orden (números), li = cada elemento."
         },
         {
           id: "m2-p3", titulo: "Enlaces e imágenes", nivel: 1,
           enunciado: "Añade a la receta: una imagen con un texto alt que describa lo que se ve, un enlace externo que se abra en otra pestaña y un enlace interno que lleve a la sección 'Preparación' de la misma página.",
-          pista: "Para el enlace interno: pon id='preparacion' al h2 y usa href='#preparacion'. Para abrir en otra pestaña: target='_blank' y rel='noopener'.",
-          solucionMentor: "Revisar que el alt describa la imagen ('Arepas doradas en un plato') y no diga 'imagen' ni 'foto1.jpg'."
+          pista: "Para el enlace interno: pon id='preparacion' al h2 y usa href='#preparacion'. Para abrir en otra pestaña: target='_blank' y rel='noopener'."
         },
         {
           id: "m2-p4", titulo: "Una página con estructura semántica", nivel: 2,
           enunciado: "Maqueta una página con header (logo y nav con 3 enlaces), main (con 2 section y un article) y footer (con © y tu nombre). Sin CSS: solo estructura.",
-          pista: "Pregúntate en cada caja: ¿esto es la cabecera?, ¿es contenido principal?, ¿es una pieza independiente (article)?, ¿es un grupo temático (section)?",
-          solucionMentor: "Un solo main, un solo h1. nav dentro de header. Que cada section tenga su propio encabezado h2."
+          pista: "Pregúntate en cada caja: ¿esto es la cabecera?, ¿es contenido principal?, ¿es una pieza independiente (article)?, ¿es un grupo temático (section)?"
         },
         {
           id: "m2-p5", titulo: "Formulario de inscripción", nivel: 2,
           enunciado: "Crea un formulario para inscribirse a un torneo de microfútbol del barrio: nombre, edad (número), correo, posición (select con 4 opciones), si tiene uniforme (radio sí/no), comentarios (textarea) y botón de enviar. Todos los campos con su label.",
-          pista: "El for del label tiene que coincidir con el id del input. Prueba los atributos required, min y max.",
-          solucionMentor: "Cada input con label asociado (for/id), type correctos (email, number), name en cada campo y radios con el mismo name."
+          pista: "El for del label tiene que coincidir con el id del input. Prueba los atributos required, min y max."
         },
         {
           id: "m2-p6", titulo: "Tabla de posiciones", nivel: 2,
           enunciado: "Haz una tabla con la clasificación de 5 equipos de fútbol colombiano (inventa los datos si quieres): posición, equipo, partidos jugados y puntos. Usa thead, tbody y caption.",
-          pista: "th para los encabezados, td para los datos, caption para el título de la tabla.",
-          solucionMentor: "Que use la tabla solo para datos tabulares (no para maquetar) y que tenga thead/tbody/caption."
+          pista: "th para los encabezados, td para los datos, caption para el título de la tabla."
         },
         {
           id: "m2-p7", titulo: "Valida tu HTML", nivel: 3,
           enunciado: "Pasa todas tus prácticas por el validador del W3C y corrige los errores hasta que salga sin ninguno. Anota en la bitácora los 2 errores que más te sorprendieron.",
-          pista: "Usa la opción 'Validate by File Upload' o 'Validate by Direct Input'.",
-          solucionMentor: "Errores típicos: etiquetas sin cerrar, atributos duplicados, ids repetidos, img sin alt."
+          pista: "Usa la opción 'Validate by File Upload' o 'Validate by Direct Input'."
         }
       ],
       construye: {
@@ -493,26 +413,6 @@ git merge final-alternativo`
         { criterio: "Calidad del código", competencia: "c2", niveles: { inicial: "Con errores de validación y sin indentación.", enDesarrollo: "Pocos errores; indentación irregular.", logrado: "Sin errores de validación e indentación consistente.", destacado: "Código limpio, con comentarios donde ayudan y nombres de archivo ordenados." } },
         { criterio: "Entrega", competencia: "c8", niveles: { inicial: "Sin PR ni README.", enDesarrollo: "PR sin plantilla o README mínimo.", logrado: "PR con plantilla, README completo y enlace a GitHub Pages.", destacado: "README con capturas y lo que aprendió." } }
       ],
-      mentor: {
-        revisar: [
-          "Pasar la página por el validador del W3C tú mismo.",
-          "Recorrer la página con Tab para ver si los enlaces y el formulario son accesibles.",
-          "Revisar los alt de las imágenes.",
-          "Comprobar que las imágenes sean propias, libres de derechos (Unsplash, Pexels) o que se cite la fuente."
-        ],
-        erroresComunes: [
-          "Usar encabezados para hacer texto grande (h3 porque 'se ve más pequeño').",
-          "Usar <br> para separar párrafos.",
-          "Varios h1 por página.",
-          "Rutas de imagen con mayúsculas o espacios que funcionan en Windows pero fallan en GitHub Pages.",
-          "Rutas absolutas del tipo C:/Users/... en src."
-        ],
-        preguntasParaLaRevision: [
-          "¿Por qué elegiste section aquí y article allá?",
-          "¿Cómo usaría tu página una persona ciega?",
-          "Si borro todo el CSS de internet, ¿tu página sigue siendo entendible?"
-        ]
-      },
       usoIA: {
         permitido: "Pedirle que te explique para qué sirve una etiqueta o la diferencia entre dos (por ejemplo, section y article), y pedirle que revise tu HTML y te diga qué etiquetas mejorarías SIN reescribirlo.",
         prohibido: "Pedirle que genere el HTML de tu proyecto. Esta semana todo se escribe a mano: así se aprende."
@@ -546,47 +446,37 @@ git merge final-alternativo`
         {
           id: "m3-p1", titulo: "Conecta y selecciona", nivel: 1,
           enunciado: "Conecta un archivo estilos.css a tu receta de la semana pasada. Cambia la tipografía del body, el color del h1, el color de los enlaces al pasar el mouse (:hover) y el fondo solo de la lista de ingredientes (usa una clase).",
-          pista: "<link rel='stylesheet' href='estilos.css'> va dentro del head. Las clases se seleccionan con punto: .ingredientes { }.",
-          solucionMentor: "Que use un archivo externo (no style en línea), clases y no ids para estilos, y :hover."
+          pista: "<link rel='stylesheet' href='estilos.css'> va dentro del head. Las clases se seleccionan con punto: .ingredientes { }."
         },
         {
           id: "m3-p2", titulo: "El modelo de caja", nivel: 1,
           enunciado: "Crea 3 tarjetas iguales con width de 300px, padding, border y margin. Con F12 → Computed, mira el diagrama de la caja. Después añade box-sizing: border-box a todo (*) y explica en la bitácora qué cambió en el tamaño.",
-          pista: "Sin border-box: ancho real = width + padding + border. Con border-box: el ancho real es el width.",
-          solucionMentor: "Que entienda por qué en casi todos los proyectos se empieza con *, *::before, *::after { box-sizing: border-box; }."
+          pista: "Sin border-box: ancho real = width + padding + border. Con border-box: el ancho real es el width."
         },
         {
           id: "m3-p3", titulo: "Flexbox Froggy y Grid Garden", nivel: 1,
           enunciado: "Termina los 24 niveles de Flexbox Froggy y los 28 de Grid Garden. Haz captura del último nivel de cada uno.",
-          pista: "Si te atascas en un nivel, lee bien la explicación de la izquierda: casi siempre está ahí la propiedad que necesitas.",
-          solucionMentor: "Dos capturas de los niveles finales."
+          pista: "Si te atascas en un nivel, lee bien la explicación de la izquierda: casi siempre está ahí la propiedad que necesitas."
         },
         {
           id: "m3-p4", titulo: "Una barra de navegación con Flexbox", nivel: 2,
           enunciado: "Haz un header con el logo a la izquierda y 4 enlaces a la derecha, todo centrado verticalmente. En pantallas de menos de 600px los enlaces bajan debajo del logo.",
-          pista: "display: flex; justify-content: space-between; align-items: center; y una media query que cambie flex-direction.",
-          solucionMentor: `.header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-@media (max-width: 600px) { .header { flex-direction: column; } }
-/* Si lo hizo mobile-first (min-width), mejor todavía: felicitarlo. */`
+          pista: "display: flex; justify-content: space-between; align-items: center; y una media query que cambie flex-direction."
         },
         {
           id: "m3-p5", titulo: "Galería con Grid", nivel: 2,
           enunciado: "Haz una galería de 9 imágenes: 1 columna en el celular, 2 en tablet y 3 en escritorio. Bonus: hazlo SIN media queries.",
-          pista: "Bonus: grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));",
-          solucionMentor: `.galeria { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-.galeria img { width: 100%; height: 200px; object-fit: cover; }`
+          pista: "Bonus: grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));"
         },
         {
           id: "m3-p6", titulo: "Variables CSS y modo oscuro", nivel: 3,
           enunciado: "Define tu paleta de colores en variables dentro de :root (fondo, texto, primario, acento) y úsalas en todo el CSS. Después crea un modo oscuro que se active solo según la preferencia del sistema operativo.",
-          pista: "--color-fondo: #fff; y luego background: var(--color-fondo);. Para el modo oscuro: @media (prefers-color-scheme: dark) { :root { ... } }.",
-          solucionMentor: "Que solo cambien las variables dentro de la media query, no cada regla. Ese es el truco que se busca."
+          pista: "--color-fondo: #fff; y luego background: var(--color-fondo);. Para el modo oscuro: @media (prefers-color-scheme: dark) { :root { ... } }."
         },
         {
           id: "m3-p7", titulo: "Rehaz el reto", nivel: 3,
           enunciado: "Vuelve a hacer la tarjeta del reto inicial con todo lo aprendido. Pon las dos versiones lado a lado (antes y después) en tu bitácora y explica qué cambió en tu forma de pensar el CSS.",
-          pista: "Fíjate en el espaciado (padding/gap), los tamaños relativos (rem, %) y la alineación con Flexbox.",
-          solucionMentor: "Valorar el progreso más que la perfección. Es un momento ideal para reforzar la autoestima con evidencia concreta."
+          pista: "Fíjate en el espaciado (padding/gap), los tamaños relativos (rem, %) y la alineación con Flexbox."
         }
       ],
       construye: {
@@ -623,27 +513,6 @@ git merge final-alternativo`
         { criterio: "Diseño visual", competencia: "c3", niveles: { inicial: "Colores al azar y sin jerarquía visual.", enDesarrollo: "Paleta definida, pero con espaciado irregular.", logrado: "Paleta en variables, espaciado consistente y buen contraste.", destacado: "Diseño con identidad, coherente con el negocio y accesible." } },
         { criterio: "Organización del CSS", competencia: "c3", niveles: { inicial: "Estilos en línea o reglas duplicadas.", enDesarrollo: "Archivo externo, pero desordenado.", logrado: "CSS ordenado por secciones, con clases con nombres claros y sin duplicados.", destacado: "Usa comentarios por secciones y reutiliza clases (componentes)." } }
       ],
-      mentor: {
-        revisar: [
-          "Abrir la página en tu celular real, no solo en el simulador.",
-          "Buscar width en px dentro del CSS: ¿son necesarios?",
-          "Revisar que las variables de :root se usen de verdad.",
-          "Comprobar el contraste con Lighthouse (F12 → Lighthouse → Accesibilidad).",
-          "Revisar el PR intermedio de la semana 3 en serio: es el momento en que más se aprende."
-        ],
-        erroresComunes: [
-          "Abusar de position: absolute para colocar cosas.",
-          "Usar height fijo en contenedores con texto (se desborda en el celular).",
-          "Olvidar la meta viewport (en el celular se ve 'en miniatura').",
-          "Imágenes enormes (5 MB) que hacen la página lenta.",
-          "Copiar CSS de internet sin entenderlo (pregúntale qué hace cada línea)."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué pasa si quito esta línea del CSS? Pruébalo.",
-          "¿Por qué mobile-first y no al revés?",
-          "Si el dueño del negocio te pide cambiar el color principal, ¿cuántas líneas tienes que tocar?"
-        ]
-      },
       usoIA: {
         permitido: "Pedirle que te explique una propiedad CSS con un ejemplo mínimo, y preguntarle por qué tu layout se rompe pegando SOLO el fragmento de CSS que falla (después de aplicar la regla de los 20 minutos).",
         prohibido: "Pedirle que diseñe o escriba el CSS de la landing. Pedirle paletas de colores sí vale, pero decides tú."
@@ -676,66 +545,37 @@ git merge final-alternativo`
         {
           id: "m4-p1", titulo: "Variables y tipos", nivel: 1,
           enunciado: "En la consola del navegador (F12 → Console): crea constantes con tu nombre, tu edad y si te gusta el fútbol (true/false). Muestra con typeof el tipo de cada una. Después escribe un mensaje con template literals: 'Me llamo X, tengo Y años'.",
-          pista: "const nombre = 'Ana'; typeof nombre; y para el mensaje usa comillas invertidas: `Me llamo ${nombre}`.",
-          solucionMentor: "Que use const por defecto y let solo cuando el valor cambia. Que nunca use var."
+          pista: "const nombre = 'Ana'; typeof nombre; y para el mensaje usa comillas invertidas: `Me llamo ${nombre}`."
         },
         {
           id: "m4-p2", titulo: "¿Puedo entrar?", nivel: 1,
           enunciado: "Escribe una función puedeEntrar(edad, tieneBoleta) que devuelva un texto: 'Bienvenido' si tiene 14 años o más y boleta; 'Necesitas boleta' si tiene la edad pero no la boleta; y 'Lo siento, eres muy joven' en otro caso.",
-          pista: "if / else if / else y el operador &&. Prueba la función con 4 combinaciones distintas.",
-          solucionMentor: `function puedeEntrar(edad, tieneBoleta) {
-  if (edad < 14) return "Lo siento, eres muy joven";
-  if (!tieneBoleta) return "Necesitas boleta";
-  return "Bienvenido";
-}
-// Valorar si usa 'return temprano' (guard clauses): es más legible.`
+          pista: "if / else if / else y el operador &&. Prueba la función con 4 combinaciones distintas."
         },
         {
           id: "m4-p3", titulo: "Tabla de multiplicar", nivel: 1,
           enunciado: "Escribe una función tablaDe(n) que muestre en consola la tabla de multiplicar de n del 1 al 10 con el formato '7 x 3 = 21'.",
-          pista: "Un bucle for que va de 1 a 10.",
-          solucionMentor: `function tablaDe(n) {
-  for (let i = 1; i <= 10; i++) {
-    console.log(\`\${n} x \${i} = \${n * i}\`);
-  }
-}`
+          pista: "Un bucle for que va de 1 a 10."
         },
         {
           id: "m4-p4", titulo: "FizzBuzz (versión cafetera)", nivel: 2,
           enunciado: "Muestra los números del 1 al 100. Pero si el número es múltiplo de 3, muestra 'Café'; si es múltiplo de 5, 'Pereira'; y si es múltiplo de los dos, 'Café Pereira'.",
-          pista: "El operador % devuelve el resto de una división: 9 % 3 es 0. Ojo con el orden de los if.",
-          solucionMentor: `for (let i = 1; i <= 100; i++) {
-  if (i % 15 === 0) console.log("Café Pereira");
-  else if (i % 3 === 0) console.log("Café");
-  else if (i % 5 === 0) console.log("Pereira");
-  else console.log(i);
-}
-// Error típico: comprobar % 3 antes que % 15.`
+          pista: "El operador % devuelve el resto de una división: 9 % 3 es 0. Ojo con el orden de los if."
         },
         {
           id: "m4-p5", titulo: "La lista del mercado (arrays)", nivel: 2,
           enunciado: "Crea un array con 5 productos de la tienda. Añade uno al final, quita el primero, comprueba si incluye 'panela' y muestra cuántos productos hay. Después recórrelo y muestra cada producto en mayúsculas.",
-          pista: "push, shift, includes, length y toUpperCase. Para recorrerlo: for...of o forEach.",
-          solucionMentor: "Que use métodos de array en vez de manipular índices a mano."
+          pista: "push, shift, includes, length y toUpperCase. Para recorrerlo: for...of o forEach."
         },
         {
           id: "m4-p6", titulo: "Equipos (objetos y arrays de objetos)", nivel: 2,
           enunciado: "Crea un array con 5 objetos equipo { nombre, ciudad, puntos }. Escribe funciones que: (1) devuelvan solo los equipos con más de 20 puntos, (2) devuelvan un array solo con los nombres y (3) sumen los puntos totales.",
-          pista: "filter, map y reduce. Si reduce te cuesta, hazlo primero con un for y después intenta pasarlo a reduce.",
-          solucionMentor: `const masDe20 = equipos.filter(e => e.puntos > 20);
-const nombres = equipos.map(e => e.nombre);
-const total = equipos.reduce((suma, e) => suma + e.puntos, 0);`
+          pista: "filter, map y reduce. Si reduce te cuesta, hazlo primero con un for y después intenta pasarlo a reduce."
         },
         {
           id: "m4-p7", titulo: "Palíndromos", nivel: 3,
           enunciado: "Escribe una función esPalindromo(texto) que devuelva true si la frase se lee igual al derecho y al revés, ignorando espacios, mayúsculas y tildes. Prueba con 'Anita lava la tina' y con 'Pereira'.",
-          pista: "Pasa a minúsculas, quita los espacios con replaceAll y compara con el texto invertido (split, reverse, join). Las tildes son el reto extra: investiga normalize('NFD').",
-          solucionMentor: `function esPalindromo(texto) {
-  const limpio = texto.toLowerCase()
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
-    .replaceAll(" ", "");
-  return limpio === limpio.split("").reverse().join("");
-}`
+          pista: "Pasa a minúsculas, quita los espacios con replaceAll y compara con el texto invertido (split, reverse, join). Las tildes son el reto extra: investiga normalize('NFD')."
         }
       ],
       construye: {
@@ -771,26 +611,6 @@ const total = equipos.reduce((suma, e) => suma + e.puntos, 0);`
         { criterio: "Casos límite", competencia: "c4", niveles: { inicial: "El juego se rompe con entradas raras.", enDesarrollo: "Valida algunos casos.", logrado: "Valida textos, vacíos y números fuera de rango.", destacado: "Prueba sistemáticamente los casos límite y los documenta." } },
         { criterio: "Uso de la IA", competencia: "c6", niveles: { inicial: "No sabe explicar el código que entregó.", enDesarrollo: "Usó la IA, pero no lo documentó.", logrado: "Documenta en el PR qué preguntó y aplicó la regla de los 20 minutos.", destacado: "Detectó algo incorrecto o mejorable en una respuesta de la IA." } }
       ],
-      mentor: {
-        revisar: [
-          "Pedirle que explique EN VOZ ALTA 2 funciones escogidas por ti (videollamada de 10 min). Es la mejor forma de saber si lo hizo él.",
-          "Probar el juego con entradas raras: letras, vacío, -5, 150, 3.7.",
-          "Revisar los nombres de variables y funciones.",
-          "Ver si hay código repetido que podría ser una función."
-        ],
-        erroresComunes: [
-          "Comparar con == en vez de ===.",
-          "prompt() devuelve un string: olvidar convertirlo con Number().",
-          "Bucles infinitos que cuelgan la pestaña (enséñale a cerrarla y a usar break).",
-          "Usar var.",
-          "Funciones que hacen console.log en vez de devolver un valor con return."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué diferencia hay entre console.log y return?",
-          "¿Qué pasa en tu juego si el usuario escribe 'hola'?",
-          "Si tuvieras que añadir un modo de 2 jugadores, ¿qué funciones cambiarías?"
-        ]
-      },
       usoIA: {
         permitido: "Después de 20 minutos atascado: pedirle una PISTA (no la solución), pedirle que te explique un concepto con otro ejemplo o que te diga qué está mal en tu código, sin reescribirlo.",
         prohibido: "Pegar el enunciado de un ejercicio y copiar la solución. Si lo haces, no estás aprendiendo a programar, estás aprendiendo a copiar."
@@ -824,49 +644,32 @@ const total = equipos.reduce((suma, e) => suma + e.puntos, 0);`
         {
           id: "m5-p1", titulo: "Contador", nivel: 1,
           enunciado: "Una página con un número y tres botones: +1, −1 y Reiniciar. El número se pone rojo si es negativo y verde si es positivo.",
-          pista: "querySelector, addEventListener('click', ...), textContent y classList.toggle.",
-          solucionMentor: "Que guarde el valor en una variable (el estado) y actualice el DOM a partir de ella, no leyendo el textContent cada vez."
+          pista: "querySelector, addEventListener('click', ...), textContent y classList.toggle."
         },
         {
           id: "m5-p2", titulo: "Saludo en vivo", nivel: 1,
           enunciado: "Un input de texto y un párrafo. Mientras escribes tu nombre, el párrafo dice 'Hola, [nombre]' en tiempo real. Si el input está vacío, dice 'Hola, desconocido'.",
-          pista: "Evento 'input' y la propiedad value.",
-          solucionMentor: "Uso del evento input (no keyup) y trim() para ignorar los espacios."
+          pista: "Evento 'input' y la propiedad value."
         },
         {
           id: "m5-p3", titulo: "Lista dinámica", nivel: 2,
           enunciado: "Un formulario para añadir películas a una lista. Al enviar, se crea un li nuevo con un botón 'Borrar' que elimina solo ese elemento. El formulario no debe recargar la página.",
-          pista: "event.preventDefault() en el submit, document.createElement, append y element.remove().",
-          solucionMentor: "Que use createElement + textContent (y no innerHTML con texto del usuario: es un riesgo de seguridad llamado XSS). Explicárselo si usó innerHTML."
+          pista: "event.preventDefault() en el submit, document.createElement, append y element.remove()."
         },
         {
           id: "m5-p4", titulo: "Que no se olvide (localStorage)", nivel: 2,
           enunciado: "Haz que la lista de películas se guarde en localStorage y siga ahí al recargar la página.",
-          pista: "localStorage solo guarda texto: JSON.stringify para guardar el array y JSON.parse para leerlo.",
-          solucionMentor: `const guardar = (peliculas) => localStorage.setItem("peliculas", JSON.stringify(peliculas));
-const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
+          pista: "localStorage solo guarda texto: JSON.stringify para guardar el array y JSON.parse para leerlo."
         },
         {
           id: "m5-p5", titulo: "Tu primer fetch", nivel: 2,
           enunciado: "Pide a Open-Meteo la temperatura actual en Pereira (latitud 4.81, longitud -75.69) y muéstrala en la página. Mientras carga, muestra 'Cargando…'; si falla, un mensaje de error amable.",
-          pista: "URL: https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m. Usa async/await con try/catch.",
-          solucionMentor: `async function temperaturaPereira() {
-  salida.textContent = "Cargando…";
-  try {
-    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m");
-    if (!res.ok) throw new Error("Error " + res.status);
-    const datos = await res.json();
-    salida.textContent = datos.current.temperature_2m + " °C";
-  } catch (error) {
-    salida.textContent = "No pudimos cargar el clima. Intenta más tarde.";
-  }
-}`
+          pista: "URL: https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m. Usa async/await con try/catch."
         },
         {
           id: "m5-p6", titulo: "Modo oscuro con memoria", nivel: 3,
           enunciado: "Un botón que alterna entre modo claro y oscuro (cambiando una clase en el body) y recuerda la elección del usuario al volver a la página.",
-          pista: "document.body.classList.toggle('oscuro') + localStorage. Al cargar la página, lee la preferencia guardada.",
-          solucionMentor: "Valorar si combina las variables CSS del módulo 3 con la clase: solo cambian las variables."
+          pista: "document.body.classList.toggle('oscuro') + localStorage. Al cargar la página, lee la preferencia guardada."
         }
       ],
       construye: {
@@ -902,26 +705,6 @@ const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
         { criterio: "Persistencia", competencia: "c5", niveles: { inicial: "No usa localStorage.", enDesarrollo: "Guarda, pero no recupera bien al recargar.", logrado: "Guarda y recupera correctamente con JSON.", destacado: "Maneja el caso de que no haya nada guardado o de que lo guardado esté corrupto." } },
         { criterio: "Organización del código", competencia: "c4", niveles: { inicial: "Todo en un solo bloque.", enDesarrollo: "Algunas funciones, con repeticiones.", logrado: "Funciones con una responsabilidad clara.", destacado: "Código fácil de ampliar con una nueva ciudad o función." } }
       ],
-      mentor: {
-        revisar: [
-          "Desconectar internet y comprobar el estado de error.",
-          "Buscar innerHTML con datos del usuario (riesgo de XSS) y explicarle por qué es peligroso.",
-          "Revisar que no haya claves de API en el código (las elegidas no las necesitan, pero es una buena costumbre).",
-          "Abrir la consola: ¿hay errores en rojo?"
-        ],
-        erroresComunes: [
-          "Olvidar el await y obtener una Promise en vez de los datos.",
-          "No comprobar res.ok (fetch no falla con un 404).",
-          "addEventListener dentro de un bucle o función que se ejecuta muchas veces (eventos duplicados).",
-          "Script cargado en el head sin defer: querySelector devuelve null.",
-          "Guardar objetos en localStorage sin JSON.stringify ('[object Object]')."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué pasa en tu código, paso a paso, desde que el usuario hace clic hasta que ve los datos?",
-          "¿Por qué fetch necesita await?",
-          "¿Dónde está guardado lo que guardas en localStorage? ¿Lo puede ver otra persona desde otro computador?"
-        ]
-      },
       usoIA: {
         permitido: "Pedirle que te explique la estructura del JSON que devuelve la API, pedirle ayuda para entender un error de la consola y pedirle ideas de funcionalidades extra.",
         prohibido: "Pedirle la app completa. Si te da código, escríbelo tú (no copies y pegues) y comenta cada línea con lo que hace."
@@ -953,32 +736,27 @@ const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
         {
           id: "m6-p1", titulo: "¿Cómo 'piensa' una IA?", nivel: 1,
           enunciado: "Después de la lectura, explica en tu bitácora, con tus palabras y en menos de 10 líneas: qué es un modelo de lenguaje, por qué puede 'alucinar' (inventar cosas que suenan reales) y por qué no 'sabe' cosas como las sabe una persona.",
-          pista: "La idea clave: un modelo de lenguaje predice qué texto es más probable que venga después. No consulta una base de datos de verdades.",
-          solucionMentor: "Buscar que mencione: predicción de la siguiente palabra (token), entrenamiento con muchísimo texto y que lo probable no siempre es lo verdadero."
+          pista: "La idea clave: un modelo de lenguaje predice qué texto es más probable que venga después. No consulta una base de datos de verdades."
         },
         {
           id: "m6-p2", titulo: "Mal prompt vs. buen prompt", nivel: 1,
           enunciado: "Pide a la IA la misma tarea dos veces. Prompt malo: 'haz un botón'. Prompt bueno: con contexto (quién eres y qué proyecto haces), objetivo, restricciones (HTML y CSS sin frameworks, accesible, con los colores de tu landing) y formato de respuesta. Compara los resultados en la bitácora.",
-          pista: "Fórmula: Contexto + Objetivo + Restricciones + Formato + (Ejemplo). Ejemplo de restricción: 'explícame cada línea porque estoy aprendiendo'.",
-          solucionMentor: "Que el segundo prompt tenga los 4 elementos y que note la diferencia en la calidad de la respuesta."
+          pista: "Fórmula: Contexto + Objetivo + Restricciones + Formato + (Ejemplo). Ejemplo de restricción: 'explícame cada línea porque estoy aprendiendo'."
         },
         {
           id: "m6-p3", titulo: "La IA como profe, no como esclava", nivel: 2,
           enunciado: "Elige un concepto que todavía te cueste (por ejemplo, reduce, async/await o Grid). Pídele a la IA que te lo explique 'como a alguien de 15 años', luego que te ponga un ejercicio SIN darte la solución, resuélvelo tú y pídele que te corrija.",
-          pista: "Prompt de ejemplo: 'Actúa como mi profesor de JavaScript. Explícame X con un ejemplo de fútbol. Luego ponme un ejercicio y NO me des la solución hasta que yo te mande mi intento'.",
-          solucionMentor: "Revisar la conversación (que la copie en la bitácora). Es el uso ideal: la IA como tutor socrático."
+          pista: "Prompt de ejemplo: 'Actúa como mi profesor de JavaScript. Explícame X con un ejemplo de fútbol. Luego ponme un ejercicio y NO me des la solución hasta que yo te mande mi intento'."
         },
         {
           id: "m6-p4", titulo: "Verifica, siempre", nivel: 2,
           enunciado: "Pide a la IA una función JavaScript que valide si un correo electrónico es válido. Después escribe al menos 6 casos de prueba (3 válidos y 3 inválidos, incluyendo casos raros) y comprueba si la función de la IA los pasa todos. Documenta qué falló.",
-          pista: "Casos raros: 'a@b', 'correo@dominio.co', 'con espacio@gmail.com', '@gmail.com', 'nombre.apellido+etiqueta@gmail.com'.",
-          solucionMentor: "Casi seguro que alguna regex de la IA falla con algún caso. Lo importante: que adquiera el hábito de probar antes de confiar."
+          pista: "Casos raros: 'a@b', 'correo@dominio.co', 'con espacio@gmail.com', '@gmail.com', 'nombre.apellido+etiqueta@gmail.com'."
         },
         {
           id: "m6-p5", titulo: "Privacidad y honestidad", nivel: 1,
           enunciado: "Haz una lista de 5 cosas que NUNCA deberías pegar en una IA (pista: contraseñas, datos personales…) y escribe tus propias 3 reglas para usar la IA en las tareas del colegio de forma honesta.",
-          pista: "Piensa: ¿qué pasa con lo que escribes en la IA? ¿Qué diría tu profesor si supiera exactamente cómo la usaste?",
-          solucionMentor: "Contraseñas, claves de API, datos personales propios o de otras personas, fotos de documentos, información privada de la familia. Sobre la honestidad: decir cuándo la usó y para qué."
+          pista: "Piensa: ¿qué pasa con lo que escribes en la IA? ¿Qué diría tu profesor si supiera exactamente cómo la usaste?"
         }
       ],
       construye: {
@@ -1011,25 +789,6 @@ const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
         { criterio: "Verificación", competencia: "c6", niveles: { inicial: "Copia y pega sin probar.", enDesarrollo: "Prueba que 'funcione', pero sin casos límite.", logrado: "Prueba con casos concretos y contrasta con MDN.", destacado: "Encuentra y corrige errores de la IA y lo documenta." } },
         { criterio: "Documentación y honestidad", competencia: "c8", niveles: { inicial: "No documenta el uso de la IA.", enDesarrollo: "USO-IA.md incompleto.", logrado: "USO-IA.md completo, con al menos una sugerencia rechazada y justificada.", destacado: "Reflexión crítica sobre lo que la IA aportó y lo que no." } }
       ],
-      mentor: {
-        revisar: [
-          "Leer el USO-IA.md antes que el código.",
-          "Elegir 2 cambios hechos con la IA y pedirle que te los explique sin mirar.",
-          "Revisar que no haya pegado datos personales en los prompts que documenta.",
-          "Comprobar que el proyecto siga funcionando después del refactor (¡a veces la IA rompe cosas!)."
-        ],
-        erroresComunes: [
-          "Aceptar refactors enormes que no entiende.",
-          "Que la IA introduzca librerías o frameworks innecesarios.",
-          "Que la IA cambie el diseño o el texto sin que se lo pidiera.",
-          "Documentar el uso de la IA después de hacerlo, de memoria (pídele que documente sobre la marcha)."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué sugerencia rechazaste y por qué?",
-          "¿Cómo comprobaste que este cambio no rompió nada?",
-          "¿Le harías a un amigo la misma pregunta que le hiciste a la IA? ¿En qué cambia?"
-        ]
-      },
       usoIA: {
         permitido: "Esta semana la IA es protagonista: úsala como tutor, como revisor de código y como ayuda para mejorar tus proyectos, siempre documentando y verificando. Usa los asistentes con la cuenta y los permisos que te autorice un adulto responsable.",
         prohibido: "Pegar contraseñas, datos personales o código que no es tuyo. Entregar algo que no sabes explicar."
@@ -1064,39 +823,27 @@ const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
         {
           id: "m7-p1", titulo: "Tu primer proyecto con Vite", nivel: 1,
           enunciado: "Crea un proyecto de React con Vite, arráncalo y cambia el texto de App.jsx por 'Hola desde Pereira'. Mira cómo se actualiza solo en el navegador.",
-          pista: "En la terminal: npm create vite@latest mi-primer-react -- --template react, luego cd mi-primer-react, npm install y npm run dev.",
-          solucionMentor: "Revisar que entienda qué es node_modules y por qué está en .gitignore (no se sube a GitHub)."
+          pista: "En la terminal: npm create vite@latest mi-primer-react -- --template react, luego cd mi-primer-react, npm install y npm run dev."
         },
         {
           id: "m7-p2", titulo: "Componentes y props", nivel: 1,
           enunciado: "Crea un componente TarjetaJugador que reciba por props nombre, posición y número, y úsalo 3 veces en App con jugadores distintos.",
-          pista: "function TarjetaJugador({ nombre, posicion, numero }) { return (...) } y en App: <TarjetaJugador nombre='...' />.",
-          solucionMentor: `function TarjetaJugador({ nombre, posicion, numero }) {
-  return (
-    <article className="tarjeta">
-      <h2>{numero}. {nombre}</h2>
-      <p>{posicion}</p>
-    </article>
-  );
-}`
+          pista: "function TarjetaJugador({ nombre, posicion, numero }) { return (...) } y en App: <TarjetaJugador nombre='...' />."
         },
         {
           id: "m7-p3", titulo: "Listas con map", nivel: 2,
           enunciado: "Crea un array de 5 jugadores en App y pinta las tarjetas con .map() en vez de escribirlas a mano. Usa una key adecuada.",
-          pista: "{jugadores.map(j => <TarjetaJugador key={j.numero} {...j} />)}. La key debe ser única y estable (no uses el índice si los elementos pueden cambiar).",
-          solucionMentor: "Que use una key estable (id o número), no Math.random() ni el índice."
+          pista: "{jugadores.map(j => <TarjetaJugador key={j.numero} {...j} />)}. La key debe ser única y estable (no uses el índice si los elementos pueden cambiar)."
         },
         {
           id: "m7-p4", titulo: "Estado con useState", nivel: 2,
           enunciado: "Rehaz el contador del módulo 5 en React con useState. Compara en tu bitácora: ¿cuántas líneas necesitaste en vanilla JS y cuántas en React? ¿Qué cambió en tu forma de pensar?",
-          pista: "const [cuenta, setCuenta] = useState(0); y onClick={() => setCuenta(cuenta + 1)}.",
-          solucionMentor: "La reflexión clave: en React no tocas el DOM; cambias el estado y React pinta. Es la idea que preparó con 'pintar a partir del estado' en el módulo 5."
+          pista: "const [cuenta, setCuenta] = useState(0); y onClick={() => setCuenta(cuenta + 1)}."
         },
         {
           id: "m7-p5", titulo: "Formulario controlado", nivel: 3,
           enunciado: "Rehaz la lista de películas del módulo 5 en React: un input controlado, añadir y borrar películas y un contador de cuántas hay.",
-          pista: "value={texto} y onChange={e => setTexto(e.target.value)}. Para añadir: setPeliculas([...peliculas, nueva]). Nunca modifiques el array directamente con push.",
-          solucionMentor: "Revisar la inmutabilidad: que use spread o filter, no push ni splice sobre el estado."
+          pista: "value={texto} y onChange={e => setTexto(e.target.value)}. Para añadir: setPeliculas([...peliculas, nueva]). Nunca modifiques el array directamente con push."
         }
       ],
       construye: {
@@ -1132,26 +879,6 @@ const cargar = () => JSON.parse(localStorage.getItem("peliculas")) ?? [];`
         { criterio: "Despliegue", competencia: "c1", niveles: { inicial: "Solo funciona en local.", enDesarrollo: "Desplegada, pero con rutas o recursos rotos.", logrado: "Desplegada y funcionando, con la URL en el README.", destacado: "Despliegue automático al hacer push (Vercel/Netlify o GitHub Actions)." } },
         { criterio: "Demo y comunicación", competencia: "c8", niveles: { inicial: "No presenta la demo o la lee.", enDesarrollo: "Muestra la app, pero no explica cómo está hecha.", logrado: "Demo clara: qué hace, cómo está hecha y qué fue lo difícil.", destacado: "Responde a preguntas técnicas con seguridad y reconoce lo que mejoraría." } }
       ],
-      mentor: {
-        revisar: [
-          "Abrir la URL desplegada en el celular.",
-          "Ver con React DevTools que el estado y las props tengan sentido.",
-          "Revisar que node_modules NO esté en el repo.",
-          "Preparar 3 preguntas técnicas para la demo y celebrar el cierre de la ruta: ha sido mucho trabajo."
-        ],
-        erroresComunes: [
-          "Mutar el estado con push o asignación directa.",
-          "useEffect sin array de dependencias (bucle infinito de fetch).",
-          "Usar class en vez de className.",
-          "Desplegar en GitHub Pages sin configurar la opción base de Vite (la página sale en blanco).",
-          "Subir node_modules por no tener .gitignore."
-        ],
-        preguntasParaLaRevision: [
-          "¿Qué es el estado y por qué no se puede modificar directamente?",
-          "¿Qué componente es el 'dueño' de los datos y por qué?",
-          "Si tuvieras 2 semanas más, ¿qué le añadirías?"
-        ]
-      },
       usoIA: {
         permitido: "Usarla como copiloto con las reglas del módulo 6: explicar errores de React, revisar tus componentes y ayudarte con la configuración del despliegue. Documenta su uso en el PR.",
         prohibido: "Generar la app completa. En la demo vas a tener que explicar cada componente."

@@ -1,5 +1,7 @@
 # Ruta Frontend · De Git a React en 8 semanas
 
+[![Tests](https://github.com/AndresEstebanPatino/guia-interactiva-frontend/actions/workflows/tests.yml/badge.svg)](https://github.com/AndresEstebanPatino/guia-interactiva-frontend/actions/workflows/tests.yml)
+
 Guía web interactiva y 100 % estática pensada para que un estudiante colombiano de 15 años, que empieza 10.º grado en un colegio técnico con especialidad en desarrollo de software, aprenda desarrollo frontend durante sus vacaciones: **Git y GitHub, HTML semántico, CSS responsive, JavaScript, IA como copiloto e introducción a React**.
 
 ## ¿Qué hace distinta a esta guía?
@@ -23,12 +25,11 @@ Guía web interactiva y 100 % estática pensada para que un estudiante colombian
    - Si vas a cambiar de computador o quieres compartir tu avance con tu mentor, usa **Exportar mi progreso** e **Importar progreso** en la portada.
 
 ### Para el mentor
-1. Abre `mentor.html` (es un acuerdo de confianza sin contraseña): allí tienes una guía rápida de cómo revisar PRs en GitHub (*comentar una línea*, *sugerir un cambio* y *aprobar o pedir cambios*).
-2. Despliega el acordeón de la semana correspondiente para ver:
-   - la lista de comprobación de **qué revisar en el PR**,
-   - los **errores comunes** a vigilar,
-   - las **preguntas para la revisión** (para que el estudiante explique su código con sus palabras),
-   - y las **soluciones de referencia (`solucionMentor`)**, guardadas en un `<details>` cerrado y nunca visibles en `modulo.html`.
+1. Inicia sesión con tu cuenta de GitHub con rol `mentor` y abre `mentor.html` (solo accesible para mentores; el resto de usuarios ve una pantalla de acceso restringido).
+2. En el panel tienes:
+   - la cola de entregas pendientes de revisar (de la más antigua a la más reciente),
+   - la lista de cuentas pendientes por aprobar y el avance global de cada estudiante,
+   - y por cada módulo (`m0` a `m7`), la **Guía del mentor** plegable (qué revisar, errores comunes, preguntas y soluciones de referencia leídas desde la tabla privada `contenido_mentor` de Supabase).
 3. En `plantillas/` tienes las plantillas descargables listas para copiar en los repos del estudiante (`pull_request_template.md`, `bitacora-semana.md` y `README-proyecto.md`).
 
 ---
@@ -54,6 +55,27 @@ node scripts/generar-seed-mentor.js
 ```
 
 Luego pega el contenido generado en **Supabase → SQL Editor → New query → Run**.
+
+---
+
+## Tests automatizados y pruebas RLS
+
+### Tests unitarios (Node.js, cero dependencias)
+La guía sigue sin paso de compilación y el sitio web no carga nada de `tests/`. Para verificar datos, cálculo de progreso, sincronización offline, control de acceso, entregas, seguridad XSS y el generador del seed SQL, ejecuta:
+
+```bash
+npm test
+```
+
+Los tests corren con `node --test` y `node:assert/strict` sobre un cliente falso de Supabase (`tests/helpers/supabase-falso.js`), así que nunca tocan la base de datos real. En cada `push` y `pull_request` hacia `main`, GitHub Actions ejecuta automáticamente `.github/workflows/tests.yml`.
+
+### Tests de seguridad de base de datos (RLS)
+Las políticas Row Level Security (RLS) se verifican manualmente en Supabase con el archivo `supabase/tests/rls.sql`:
+1. Abre **Supabase → SQL Editor → New query**.
+2. Pega el contenido completo de `supabase/tests/rls.sql` y haz clic en **Run**.
+3. Comprueba que las **16 filas** del resultado salgan con `ok = true`.
+
+*(No se automatiza contra la base de datos real para no exponer credenciales ni alterar datos de producción).*
 
 ---
 
@@ -114,7 +136,7 @@ Todas las rutas del proyecto son relativas (sin `/` inicial) e incluye `.nojekyl
 ├── modulo.html                    # Plantilla única que renderiza ?id=m0 .. ?id=m7
 ├── competencias.html              # 8 competencias (c1-c8), 4 niveles y barras de promedio
 ├── bitacora.html                  # Guía del repo mi-bitacora, .github/ y plantillas
-├── mentor.html                    # Panel del mentor con guía de PR, acordeones y solucionMentor
+├── mentor.html                    # Panel privado del mentor (aprobaciones, revisiones y soluciones desde Supabase)
 ├── css/
 │   └── estilos.css                # Cuaderno de ruta responsive (360/768/1280 px), WCAG AA y claro/oscuro
 ├── data/

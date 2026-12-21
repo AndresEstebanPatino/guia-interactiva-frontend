@@ -1,6 +1,9 @@
 {
-  "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.1"
+  "name": "ruta-frontend-guia-interactiva",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Guía web interactiva estática de desarrollo frontend (sin build ni dependencias)",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js"
   }
 }

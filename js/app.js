@@ -552,9 +552,30 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
         }
 
         <div class="grupo-acciones">
-          <a class="boton boton-primario" href="modulo.html?id=${encodeURIComponent(recomendada.id)}">
-            ${global.fasesCompletadas === 0 ? "Arrancar etapa recomendada (Semana " + escaparHtml(recomendada.semana) + ")" : "Seguir en Semana " + escaparHtml(recomendada.semana)}
-          </a>
+          ${(function () {
+            const continuar =
+              window.CLASES && window.RUTA_CLASES
+                ? window.CLASES.obtenerClaseParaContinuar(
+                    RUTA.modulos,
+                    window.RUTA_CLASES,
+                    datosProgreso,
+                    ACCESO
+                  )
+                : null;
+            if (continuar) {
+              const hrefContinuar =
+                "modulo.html?id=" +
+                encodeURIComponent(continuar.moduloId) +
+                "&clase=" +
+                encodeURIComponent(continuar.clase.id);
+              return `<a class="boton boton-primario" id="boton-continuar-clase" href="${hrefContinuar}">
+                ▶ Continuar: ${escaparHtml(continuar.clase.titulo)}
+              </a>`;
+            }
+            return `<a class="boton boton-primario" href="modulo.html?id=${encodeURIComponent(recomendada.id)}">
+              ${global.fasesCompletadas === 0 ? "Arrancar etapa recomendada (Semana " + escaparHtml(recomendada.semana) + ")" : "Seguir en Semana " + escaparHtml(recomendada.semana)}
+            </a>`;
+          })()}
           <a class="boton boton-secundario" href="bitacora.html">
             Abrir bitácora
           </a>

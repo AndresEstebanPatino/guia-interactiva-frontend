@@ -72,6 +72,8 @@
       notaReto: "",
       exploraListo: false,
       exploraVistos: {},
+      clasesVistas: {},
+      notasClases: {},
       practica: {},
       construye: {},
       extras: {},
@@ -159,6 +161,14 @@
         origen.exploraVistos && typeof origen.exploraVistos === "object"
           ? origen.exploraVistos
           : base.exploraVistos,
+      clasesVistas:
+        origen.clasesVistas && typeof origen.clasesVistas === "object"
+          ? origen.clasesVistas
+          : base.clasesVistas,
+      notasClases:
+        origen.notasClases && typeof origen.notasClases === "object"
+          ? origen.notasClases
+          : base.notasClases,
       practica:
         origen.practica && typeof origen.practica === "object" ? origen.practica : base.practica,
       construye:
@@ -348,6 +358,9 @@
   // ===========================================================================
 
   function construirClaveCasilla(moduloId, campo, subClave) {
+    if (campo === "clasesVistas") {
+      return "clase:" + String(subClave); // Ej. "clase:m1-c03"
+    }
     if (campo === "practica") {
       return String(subClave); // Ej. "m1-p3"
     }
@@ -373,6 +386,10 @@
     const valor = Boolean(marcada);
     let m;
 
+    if ((m = /^clase:((m\d+)-c\d+)$/.exec(clave))) {
+      obtenerModulo(datos, m[2]).clasesVistas[m[1]] = valor;
+      return;
+    }
     if ((m = /^(m\d+)-p\d+$/.exec(clave))) {
       obtenerModulo(datos, m[1]).practica[clave] = valor;
       return;
@@ -399,6 +416,9 @@
   }
 
   function construirClaveRespuesta(moduloId, campo, subClave) {
+    if (campo === "notasClases") {
+      return "nota:" + String(subClave); // Ej. "nota:m1-c03"
+    }
     if (campo === "notaReto") {
       return moduloId + "-nota-reto";
     }
@@ -408,6 +428,10 @@
   function aplicarClaveRespuestaEnLocal(datos, clave, texto) {
     const valor = typeof texto === "string" ? texto : "";
     let m;
+    if ((m = /^nota:((m\d+)-c\d+)$/.exec(clave))) {
+      obtenerModulo(datos, m[2]).notasClases[m[1]] = valor;
+      return;
+    }
     if ((m = /^(m\d+)-nota-reto$/.exec(clave))) {
       obtenerModulo(datos, m[1]).notaReto = valor;
       return;
@@ -447,6 +471,9 @@
       Object.keys(mod.exploraVistos).forEach(function (idx) {
         agregarCasilla(moduloId + "-e" + idx, mod.exploraVistos[idx]);
       });
+      Object.keys(mod.clasesVistas).forEach(function (claseId) {
+        agregarCasilla("clase:" + claseId, mod.clasesVistas[claseId]);
+      });
       Object.keys(mod.practica).forEach(function (ejId) {
         agregarCasilla(ejId, mod.practica[ejId]);
       });
@@ -465,6 +492,17 @@
           actualizado_en: fechas.respuestas[claveNota] || ahoraIso()
         });
       }
+
+      Object.keys(mod.notasClases).forEach(function (claseId) {
+        const claveNotaClase = "nota:" + claseId;
+        if ((mod.notasClases[claseId] || "").trim().length > 0 || fechas.respuestas[claveNotaClase]) {
+          respuestas.push({
+            clave: claveNotaClase,
+            texto: mod.notasClases[claseId] || "",
+            actualizado_en: fechas.respuestas[claveNotaClase] || ahoraIso()
+          });
+        }
+      });
 
       Object.keys(mod.reflexiona).forEach(function (idx) {
         const claveRef = moduloId + "-ref-" + idx;
@@ -671,6 +709,8 @@
       mod.exploraListo = valor;
     } else if (campo === "exploraVistos") {
       mod.exploraVistos[String(subClave)] = valor;
+    } else if (campo === "clasesVistas") {
+      mod.clasesVistas[String(subClave)] = valor;
     } else if (campo === "practica") {
       mod.practica[String(subClave)] = valor;
     } else if (campo === "construye") {
@@ -704,6 +744,8 @@
 
     if (campo === "notaReto") {
       mod.notaReto = valorTexto;
+    } else if (campo === "notasClases") {
+      mod.notasClases[String(subClave)] = valorTexto;
     } else {
       mod.reflexiona[String(subClave)] = valorTexto;
     }
@@ -734,6 +776,14 @@
     }, DEBOUNCE_MS);
 
     return okLocal;
+  }
+
+  function registrarClaseVista(datos, moduloId, claseId, vista) {
+    return registrarCasilla(datos, moduloId, "clasesVistas", claseId, vista);
+  }
+
+  function registrarNotaClase(datos, moduloId, claseId, texto) {
+    return registrarRespuesta(datos, moduloId, "notasClases", claseId, texto);
   }
 
   function registrarAutoevaluacion(datos, moduloId, criterioIdx, nivel) {
@@ -1112,8 +1162,28 @@
     let casillasTotales = 0;
     let casillasMarcadas = 0;
 
+    // Fuente única de verdad del % del módulo:
+    // Si existen clases en window.RUTA_CLASES, reemplazamos las casillas de `explora`
+    // por las clases no opcionales para no contar dos veces los mismos recursos.
+    const clasesModulo =
+      window.RUTA_CLASES && Array.isArray(window.RUTA_CLASES[modulo.id])
+        ? window.RUTA_CLASES[modulo.id]
+        : null;
+    const clasesObligatorias = clasesModulo
+      ? clasesModulo.filter(function (c) {
+          return !c.opcional;
+        })
+      : [];
+
     const indicesExploraConfirmados = [];
-    if (Array.isArray(modulo.explora)) {
+    if (clasesObligatorias.length > 0) {
+      clasesObligatorias.forEach(function (clase) {
+        casillasTotales += 1;
+        if (estado.clasesVistas && estado.clasesVistas[clase.id]) {
+          casillasMarcadas += 1;
+        }
+      });
+    } else if (Array.isArray(modulo.explora)) {
       modulo.explora.forEach(function (rec, indice) {
         if (esUrlConfirmada(rec.url)) {
           const clave = String(indice);
@@ -1300,6 +1370,8 @@
     construirClaveRespuesta: construirClaveRespuesta,
     registrarCasilla: registrarCasilla,
     registrarRespuesta: registrarRespuesta,
+    registrarClaseVista: registrarClaseVista,
+    registrarNotaClase: registrarNotaClase,
     registrarAutoevaluacion: registrarAutoevaluacion,
     sincronizarConNube: sincronizarConNube,
     procesarColaOffline: procesarColaOffline,

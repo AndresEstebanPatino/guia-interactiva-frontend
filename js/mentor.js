@@ -82,7 +82,9 @@
       const clave = fila.clave;
       const val = Boolean(fila.marcada);
       let m;
-      if ((m = /^(m\d+)-p\d+$/.exec(clave))) {
+      if ((m = /^clase:((m\d+)-c\d+)$/.exec(clave))) {
+        PROGRESO.obtenerModulo(datos, m[2]).clasesVistas[m[1]] = val;
+      } else if ((m = /^(m\d+)-p\d+$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).practica[clave] = val;
       } else if ((m = /^(m\d+)-e(\d+)$/.exec(clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).exploraVistos[m[2]] = val;
@@ -100,7 +102,9 @@
     const filasResp = datosPanel.respuestasPorEst[estudianteId] || [];
     filasResp.forEach(function (fila) {
       let m;
-      if ((m = /^(m\d+)-nota-reto$/.exec(fila.clave))) {
+      if ((m = /^nota:((m\d+)-c\d+)$/.exec(fila.clave))) {
+        PROGRESO.obtenerModulo(datos, m[2]).notasClases[m[1]] = fila.texto || "";
+      } else if ((m = /^(m\d+)-nota-reto$/.exec(fila.clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).notaReto = fila.texto || "";
       } else if ((m = /^(m\d+)-ref-(\d+)$/.exec(fila.clave))) {
         PROGRESO.obtenerModulo(datos, m[1]).reflexiona[m[2]] = fila.texto || "";
@@ -473,11 +477,48 @@
       })
       .join("");
 
-    // 1. Casillas legibles desde data/ruta.js
-    const exploraItems = (modulo.explora || [])
-      .map(function (rec, idx) {
-        const ok = Boolean(modEstado.exploraVistos[String(idx)]);
-        return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "○"} ${APP.escaparHtml(rec.titulo)}</li>`;
+    // Mapa de fechas de actualización por clave de casilla (para mostrar cuándo marcó cada clase)
+    const fechasCasillasEst = {};
+    (datosPanel.casillasPorEst[est.id] || []).forEach(function (fila) {
+      if (fila && fila.clave && fila.actualizado_en) {
+        fechasCasillasEst[fila.clave] = fila.actualizado_en;
+      }
+    });
+
+    // 1. Clases y casillas legibles desde data/clases.js y data/ruta.js
+    const clasesModulo =
+      window.CLASES && window.RUTA_CLASES
+        ? window.CLASES.obtenerClasesModulo(modulo.id, window.RUTA_CLASES)
+        : [];
+
+    const clasesItems = clasesModulo
+      .map(function (clase) {
+        const ok = Boolean(modEstado.clasesVistas && modEstado.clasesVistas[clase.id]);
+        const fechaIso = fechasCasillasEst["clase:" + clase.id];
+        const fechaHtml =
+          ok && fechaIso
+            ? `<span class="clase-mentor-fecha">(${APP.escaparHtml(formatearFechaCorta(fechaIso))})</span>`
+            : "";
+        const opcionalHtml = clase.opcional ? ` <span class="etiqueta etiqueta-neutra">Opcional</span>` : "";
+        return `<li class="${ok ? "casilla-mentor-ok" : "casilla-mentor-pendiente"}">${ok ? "✓" : "✗"} <strong>${APP.escaparHtml(clase.id)}</strong> · ${APP.escaparHtml(clase.titulo)}${opcionalHtml}${fechaHtml}</li>`;
+      })
+      .join("");
+
+    const notasClasesHtml = clasesModulo
+      .filter(function (clase) {
+        return Boolean(
+          modEstado.notasClases &&
+            typeof modEstado.notasClases[clase.id] === "string" &&
+            modEstado.notasClases[clase.id].trim().length > 0
+        );
+      })
+      .map(function (clase) {
+        return `
+          <div class="respuesta-mentor-caja">
+            <strong>Nota en ${APP.escaparHtml(clase.id)} · ${APP.escaparHtml(clase.titulo)}:</strong>
+            <p>${APP.formatearTextoSeguro(modEstado.notasClases[clase.id])}</p>
+          </div>
+        `;
       })
       .join("");
 
@@ -653,11 +694,11 @@
         </div>
 
         <div class="seccion-bloque bloque-mentor">
-          <h3>Casillas completadas en ${APP.escaparHtml(modulo.titulo)}</h3>
+          <h3>Clases y casillas en ${APP.escaparHtml(modulo.titulo)}</h3>
           <div class="cuadricula-mentor">
             <div>
-              <h4>Recursos (Explora)</h4>
-              <ul class="lista-casillas-mentor">${exploraItems}</ul>
+              <h4>Clases del módulo</h4>
+              <ul class="lista-casillas-mentor lista-clases-mentor">${clasesItems || '<li class="casilla-mentor-pendiente">Sin clases definidas</li>'}</ul>
             </div>
             <div>
               <h4>Ejercicios (Practica)</h4>
@@ -671,8 +712,9 @@
         </div>
 
         <div class="seccion-bloque bloque-mentor">
-          <h3>Reflexiones y notas del estudiante</h3>
+          <h3>Reflexiones y notas por clase</h3>
           ${notaRetoHtml}
+          ${notasClasesHtml}
           ${reflexionesHtml}
         </div>
 

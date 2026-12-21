@@ -91,4 +91,12 @@ function ejecutar() {
   console.log("Generado:", RUTA_SALIDA, "(" + ruta.modulos.length + " módulos)");
 }
 
-ejecutar();
+if (require.main === module) {
+  ejecutar();
+}
+
+module.exports = {
+  cargarRuta: cargarRuta,
+  construirSql: construirSql,
+  ejecutar: ejecutar
+};
