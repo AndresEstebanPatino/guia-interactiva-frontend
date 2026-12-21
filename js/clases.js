@@ -405,9 +405,25 @@
   // Última clase vista en localStorage + botón "Continuar" en portada
   // ===========================================================================
 
+  function obtenerClaveUltimaClaseUsuario() {
+    if (!puedeGuardar()) {
+      return null;
+    }
+    const estado =
+      window.SESION && typeof window.SESION.obtenerEstado === "function"
+        ? window.SESION.obtenerEstado()
+        : null;
+    const uid = estado && estado.sesion && estado.sesion.user ? estado.sesion.user.id : null;
+    return uid ? CLAVE_ULTIMA_CLASE + "." + uid : null;
+  }
+
   function leerMapaUltimasClases() {
+    const clave = obtenerClaveUltimaClaseUsuario();
+    if (!clave) {
+      return { porModulo: {}, reciente: null };
+    }
     try {
-      const texto = window.localStorage.getItem(CLAVE_ULTIMA_CLASE);
+      const texto = window.localStorage.getItem(clave);
       if (!texto) {
         return { porModulo: {}, reciente: null };
       }
@@ -422,14 +438,15 @@
   }
 
   function guardarUltimaClaseVista(moduloId, claseId) {
-    if (!puedeGuardar() || !moduloId || !claseId) {
+    const clave = obtenerClaveUltimaClaseUsuario();
+    if (!clave || !moduloId || !claseId) {
       return false;
     }
     try {
       const actual = leerMapaUltimasClases();
       actual.porModulo[moduloId] = claseId;
       actual.reciente = { moduloId: moduloId, claseId: claseId };
-      window.localStorage.setItem(CLAVE_ULTIMA_CLASE, JSON.stringify(actual));
+      window.localStorage.setItem(clave, JSON.stringify(actual));
       return true;
     } catch (error) {
       return false;

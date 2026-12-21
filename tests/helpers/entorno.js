@@ -12,6 +12,8 @@ const RAIZ_PROYECTO = path.resolve(__dirname, "..", "..");
 
 const SCRIPTS_BASE = [
   "js/config.js",
+  "js/alertas.js",
+  "js/toasts.js",
   "js/sesion.js",
   "js/acceso.js",
   "data/ruta.js",
@@ -19,9 +21,63 @@ const SCRIPTS_BASE = [
   "data/proyectos.js",
   "js/clases.js",
   "js/proyectos.js",
+  "js/progresion.js",
+  "js/mentor-datos.js",
   "js/progreso.js",
-  "js/app.js"
+  "js/app.js",
+  "js/notificaciones.js"
 ];
+
+function coincideSelectorSimple(nodo, selector) {
+  if (!nodo || !selector) return false;
+  const sel = selector.trim();
+  if (sel.startsWith("#")) {
+    return nodo.id === sel.slice(1);
+  }
+  if (sel.startsWith(".")) {
+    return nodo.classList && nodo.classList.contains(sel.slice(1));
+  }
+  const attrMatch = /^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/.exec(sel);
+  if (attrMatch) {
+    const val = nodo.getAttribute(attrMatch[1]);
+    return attrMatch[2] !== undefined ? val === attrMatch[2] : val !== null;
+  }
+  const tagAttrMatch = /^([a-zA-Z0-9]+)\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/.exec(sel);
+  if (tagAttrMatch) {
+    if (nodo.tagName !== tagAttrMatch[1].toUpperCase()) return false;
+    const val = nodo.getAttribute(tagAttrMatch[2]);
+    return tagAttrMatch[3] !== undefined ? val === tagAttrMatch[3] : val !== null;
+  }
+  if (/^[a-zA-Z0-9]+$/.test(sel)) {
+    return nodo.tagName === sel.toUpperCase();
+  }
+  return false;
+}
+
+function buscarEnArbol(raiz, selector, primero) {
+  const encontrados = [];
+  function recorrer(nodo) {
+    if (!nodo || !Array.isArray(nodo.children)) return;
+    for (const hijo of nodo.children) {
+      if (coincideSelectorSimple(hijo, selector)) {
+        encontrados.push(hijo);
+        if (primero) return;
+      }
+      recorrer(hijo);
+      if (primero && encontrados.length > 0) return;
+    }
+  }
+  recorrer(raiz);
+  return primero ? encontrados[0] || null : encontrados;
+}
+
+function textoRecursivo(nodo) {
+  if (!nodo) return "";
+  if (Array.isArray(nodo.children) && nodo.children.length > 0) {
+    return (nodo._textoPropio || "") + nodo.children.map(textoRecursivo).join("");
+  }
+  return nodo._textoPropio || "";
+}
 
 function crearElementoMinimo(tag = "div", id = "") {
   const attrs = {};
@@ -32,7 +88,14 @@ function crearElementoMinimo(tag = "div", id = "") {
     tagName: String(tag).toUpperCase(),
     id,
     innerHTML: "",
-    textContent: "",
+    _textoPropio: "",
+    get textContent() {
+      return textoRecursivo(el);
+    },
+    set textContent(v) {
+      el._textoPropio = v === null || v === undefined ? "" : String(v);
+      el.children = [];
+    },
     value: "",
     checked: false,
     disabled: false,
@@ -41,6 +104,9 @@ function crearElementoMinimo(tag = "div", id = "") {
     dataset: {},
     children: [],
     parentNode: null,
+    get firstChild() {
+      return el.children[0] || null;
+    },
     get className() {
       return clases.join(" ");
     },
@@ -94,15 +160,35 @@ function crearElementoMinimo(tag = "div", id = "") {
       if (nombre === "class") return el.className || null;
       return Object.prototype.hasOwnProperty.call(attrs, nombre) ? attrs[nombre] : null;
     },
+    hasAttribute(nombre) {
+      return el.getAttribute(nombre) !== null;
+    },
     removeAttribute(nombre) {
       delete attrs[nombre];
     },
     appendChild(hijo) {
       if (hijo) {
+        if (hijo.parentNode && typeof hijo.parentNode.removeChild === "function") {
+          hijo.parentNode.removeChild(hijo);
+        }
         hijo.parentNode = el;
         el.children.push(hijo);
       }
       return hijo;
+    },
+    insertBefore(nuevo, referencia) {
+      if (!nuevo) return nuevo;
+      if (nuevo.parentNode && typeof nuevo.parentNode.removeChild === "function") {
+        nuevo.parentNode.removeChild(nuevo);
+      }
+      const idx = referencia ? el.children.indexOf(referencia) : -1;
+      nuevo.parentNode = el;
+      if (idx >= 0) {
+        el.children.splice(idx, 0, nuevo);
+      } else {
+        el.children.push(nuevo);
+      }
+      return nuevo;
     },
     removeChild(hijo) {
       const idx = el.children.indexOf(hijo);
@@ -112,20 +198,36 @@ function crearElementoMinimo(tag = "div", id = "") {
       }
       return hijo;
     },
-    querySelector() {
-      return null;
+    remove() {
+      if (el.parentNode && typeof el.parentNode.removeChild === "function") {
+        el.parentNode.removeChild(el);
+      }
     },
-    querySelectorAll() {
-      return [];
+    contains(otro) {
+      if (otro === el) return true;
+      return el.children.some((h) => h === otro || (typeof h.contains === "function" && h.contains(otro)));
+    },
+    querySelector(sel) {
+      return buscarEnArbol(el, sel, true);
+    },
+    querySelectorAll(sel) {
+      return buscarEnArbol(el, sel, false);
     },
     addEventListener(tipo, fn) {
       if (!listeners[tipo]) listeners[tipo] = [];
       listeners[tipo].push(fn);
     },
+    removeEventListener(tipo, fn) {
+      if (!listeners[tipo]) return;
+      listeners[tipo] = listeners[tipo].filter((f) => f !== fn);
+    },
     dispatchEvent(evento) {
       const lista = listeners[evento.type] || [];
       lista.forEach((fn) => fn(evento));
       return true;
+    },
+    click() {
+      el.dispatchEvent({ type: "click", target: el, currentTarget: el, preventDefault() {}, stopPropagation() {} });
     },
     focus() {},
     select() {}
@@ -234,6 +336,9 @@ async function crearEntorno(opciones = {}) {
   const idsEstandar = [
     "contenido-principal",
     "contenedor-sesion",
+    "contenedor-notificaciones",
+    "zona-alertas-globales",
+    "bloque-progreso-cabecera",
     "indicador-sincronizacion",
     "resumen-avance-cabecera",
     "barra-avance-cabecera",
@@ -246,14 +351,28 @@ async function crearEntorno(opciones = {}) {
   idsEstandar.forEach((id) => {
     elementosPorId[id] = crearElementoMinimo("div", id);
   });
+  elementosPorId["bloque-progreso-cabecera"].className = "progreso-cabecera";
+  elementosPorId["bloque-progreso-cabecera"].appendChild(elementosPorId["resumen-avance-cabecera"]);
+  elementosPorId["bloque-progreso-cabecera"].appendChild(elementosPorId["barra-avance-cabecera"]);
+  elementosPorId["bloque-progreso-cabecera"].appendChild(elementosPorId["indicador-sincronizacion"]);
   elementosPorId["contenido-principal"].setAttribute("data-pagina", pagina);
   elementosPorId["contenido-principal"].dataset.pagina = pagina;
 
   const body = crearElementoMinimo("body");
   body.setAttribute("data-pagina", pagina);
   body.dataset.pagina = pagina;
+  idsEstandar.forEach((id) => {
+    if (
+      id !== "resumen-avance-cabecera" &&
+      id !== "barra-avance-cabecera" &&
+      id !== "indicador-sincronizacion"
+    ) {
+      body.appendChild(elementosPorId[id]);
+    }
+  });
   const documentElement = crearElementoMinimo("html");
 
+  const listenersDocument = {};
   const document = {
     readyState: "complete",
     hidden: false,
@@ -262,13 +381,13 @@ async function crearEntorno(opciones = {}) {
     body,
     documentElement,
     getElementById(id) {
-      return elementosPorId[id] || null;
+      return elementosPorId[id] || buscarEnArbol(body, "#" + id, true);
     },
-    querySelector() {
-      return null;
+    querySelector(sel) {
+      return buscarEnArbol(body, sel, true);
     },
-    querySelectorAll() {
-      return [];
+    querySelectorAll(sel) {
+      return buscarEnArbol(body, sel, false);
     },
     createElement(tag) {
       return crearElementoMinimo(tag);
@@ -276,7 +395,18 @@ async function crearEntorno(opciones = {}) {
     addEventListener(tipo, fn) {
       if (tipo === "DOMContentLoaded") {
         fn();
+        return;
       }
+      if (!listenersDocument[tipo]) listenersDocument[tipo] = [];
+      listenersDocument[tipo].push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      if (!listenersDocument[tipo]) return;
+      listenersDocument[tipo] = listenersDocument[tipo].filter((f) => f !== fn);
+    },
+    dispatchEvent(ev) {
+      (listenersDocument[ev.type] || []).forEach((fn) => fn(ev));
+      return true;
     },
     execCommand() {
       return true;
@@ -293,10 +423,17 @@ async function crearEntorno(opciones = {}) {
     }
   };
 
+  const consolaMensajes = { warn: [], error: [] };
   const consolaSilenciosa = {
     log: silenciarConsola ? () => {} : console.log.bind(console),
-    warn: silenciarConsola ? () => {} : console.warn.bind(console),
-    error: silenciarConsola ? () => {} : console.error.bind(console),
+    warn: (...args) => {
+      consolaMensajes.warn.push(args.join(" "));
+      if (!silenciarConsola) console.warn(...args);
+    },
+    error: (...args) => {
+      consolaMensajes.error.push(args.join(" "));
+      if (!silenciarConsola) console.error(...args);
+    },
     info: silenciarConsola ? () => {} : console.info.bind(console)
   };
 
@@ -380,14 +517,12 @@ async function crearEntorno(opciones = {}) {
     if (!incluirChat) {
       listaScripts.push("js/chat-entrega.js");
     }
-    listaScripts.push("js/mentor-datos.js");
     listaScripts.push("js/vista-proyectos.js");
   }
   if (!scripts && incluirMentor) {
     if (!incluirChat) {
       listaScripts.push("js/chat-entrega.js");
     }
-    listaScripts.push("js/mentor-datos.js");
     listaScripts.push("js/mentor.js");
   }
 
@@ -410,6 +545,7 @@ async function crearEntorno(opciones = {}) {
     document,
     localStorage,
     supabaseFalso,
+    consolaMensajes,
     establecerOnline(valor) {
       estadoOnline = Boolean(valor);
     },

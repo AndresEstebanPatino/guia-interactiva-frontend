@@ -262,6 +262,19 @@
     if (opts.rol !== "estudiante") {
       return false;
     }
+    if (opts.desbloqueado === false) {
+      return false;
+    }
+    if (
+      opts.moduloId &&
+      opts.clasesVistas &&
+      opts.entregas &&
+      window.PROGRESION &&
+      typeof window.PROGRESION.moduloDesbloqueado === "function" &&
+      !window.PROGRESION.moduloDesbloqueado(opts.moduloId, opts.clasesVistas, opts.entregas)
+    ) {
+      return false;
+    }
     const estado = estadoProyecto(opts.entrega);
     if (estado === "aprobada") {
       return false;
@@ -474,6 +487,28 @@
         data: null,
         error: { message: "Necesitas una cuenta aprobada por tu mentor para entregar proyectos." }
       };
+    }
+
+    if (
+      window.PROGRESION &&
+      typeof window.PROGRESION.moduloDesbloqueado === "function" &&
+      window.APP &&
+      typeof window.APP.obtenerEstadoProgreso === "function"
+    ) {
+      const progresoActual = window.APP.obtenerEstadoProgreso();
+      const entregasActuales =
+        typeof window.APP.obtenerEntregasUsuarioMapa === "function"
+          ? window.APP.obtenerEntregasUsuarioMapa()
+          : {};
+      if (!window.PROGRESION.moduloDesbloqueado(idProyecto, progresoActual, entregasActuales)) {
+        return {
+          data: null,
+          error: {
+            message:
+              "Podrás entregar este proyecto cuando completes el módulo anterior."
+          }
+        };
+      }
     }
 
     const validacion = validarEntrega(idProyecto, valores);

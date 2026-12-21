@@ -83,7 +83,7 @@ describe("js/acceso.js — control de acceso por rol y mentor.html", () => {
     assert.doesNotMatch(htmlMentor, /Esta sección es solo para mentores/);
   });
 
-  it("puedeGuardarProgreso: false sin sesión o pendiente; true para estudiante y mentor", async () => {
+  it("puedeGuardarProgreso: solo true para rol estudiante (false sin sesión, pendiente o mentor)", async () => {
     const { window } = await crearEntorno({ rol: null });
     const { puedeGuardarProgreso } = window.ACCESO;
 
@@ -102,8 +102,8 @@ describe("js/acceso.js — control de acceso por rol y mentor.html", () => {
     );
     assert.equal(
       puedeGuardarProgreso({ sesion: { user: { id: "u1" } }, perfil: { rol: "mentor" } }),
-      true,
-      "mentor → true"
+      false,
+      "mentor → false (el mentor no hace la ruta)"
     );
   });
 });

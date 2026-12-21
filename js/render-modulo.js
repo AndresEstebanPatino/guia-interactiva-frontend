@@ -28,6 +28,7 @@
   let entregaRemotaModulo = null;
   let evaluacionesMentorModulo = {};
   let ultimoUidRemotoCargado = null;
+  let verComoEstudianteMentor = false;
 
   // Registro en memoria de clases desmarcadas manualmente en esta visita:
   // si el estudiante la desmarca a mano, nunca se vuelve a auto-marcar sola.
@@ -238,6 +239,10 @@
       return;
     }
     if (!clase || clase.tipo !== "video" || !clase.video || clase.opcional) {
+      return;
+    }
+    const datosProgresoCheck = APP.obtenerEstadoProgreso();
+    if (window.PROGRESION && !window.PROGRESION.claseDisponible(clase.id, datosProgresoCheck)) {
       return;
     }
 
@@ -971,9 +976,17 @@
   // ===========================================================================
 
   function construirSidebarCurso(moduloActivo, claseActiva, datosProgreso, estadoSesion) {
+    const esEstudiante = ACCESO ? ACCESO.esEstudiante(estadoSesion) : false;
+    const entregasMap = APP.obtenerEntregasUsuarioMapa ? APP.obtenerEntregasUsuarioMapa() : {};
+
     const modulosHtml = RUTA.modulos
       .map(function (mod) {
-        const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(mod.id, estadoSesion) : true;
+        const permitidoPorRol = ACCESO ? ACCESO.puedeVerModulo(mod.id, estadoSesion) : true;
+        const bloqueoProgMod =
+          esEstudiante && permitidoPorRol && window.PROGRESION
+            ? window.PROGRESION.detalleBloqueoModulo(mod.id, datosProgreso, entregasMap)
+            : { bloqueado: false };
+        const desbloqueado = permitidoPorRol && !bloqueoProgMod.bloqueado;
         const esModuloActual = mod.id === moduloActivo.id;
         const avanceUnificado = PROGRESO.calcularAvanceModulo(mod, datosProgreso);
         const progresoClases = CLASES.calcularProgresoClasesModulo(mod.id, datosProgreso, RUTA_CLASES);
@@ -981,13 +994,19 @@
 
         const listaClasesHtml = clasesMod
           .map(function (clase) {
-            const vista = CLASES.estaClaseVista(mod.id, clase.id, datosProgreso);
+            const vista = esEstudiante && CLASES.estaClaseVista(mod.id, clase.id, datosProgreso);
             const esActual = esModuloActual && claseActiva && clase.id === claseActiva.id;
             const iconoTipo = CLASES.obtenerIconoClase(clase);
+            const claseDisponibleMod =
+              !desbloqueado
+                ? false
+                : !esEstudiante || !window.PROGRESION
+                  ? true
+                  : window.PROGRESION.claseDisponible(clase.id, datosProgreso);
 
             let estadoIcono = "○";
             let estadoTexto = "Pendiente";
-            if (!desbloqueado) {
+            if (!desbloqueado || !claseDisponibleMod) {
               estadoIcono = "🔒";
               estadoTexto = "Bloqueada";
             } else if (esActual) {
@@ -1002,7 +1021,7 @@
               "clase-sidebar-item",
               esActual ? "clase-item-actual" : "",
               vista ? "clase-item-vista" : "",
-              !desbloqueado ? "clase-item-bloqueada" : ""
+              !desbloqueado || !claseDisponibleMod ? "clase-item-bloqueada" : ""
             ]
               .filter(Boolean)
               .join(" ");
@@ -1014,7 +1033,7 @@
               ? `<span class="clase-sidebar-opcional">Opcional</span>`
               : "";
 
-            if (!desbloqueado) {
+            if (!permitidoPorRol) {
               return `
                 <li>
                   <div class="${clasesCss}" aria-disabled="true">
@@ -1037,6 +1056,7 @@
                   class="${clasesCss}"
                   data-ir-modulo="${APP.escaparHtml(mod.id)}"
                   data-ir-clase="${APP.escaparHtml(clase.id)}"
+                  ${!desbloqueado || !claseDisponibleMod ? 'aria-disabled="true"' : ""}
                   ${esActual ? 'aria-current="page"' : ""}
                 >
                   <span class="clase-sidebar-estado" aria-hidden="true">${estadoIcono}</span>
@@ -1052,6 +1072,26 @@
           })
           .join("");
 
+        const barraProgresoSidebarHtml = esEstudiante
+          ? `
+            <div class="sidebar-progreso-modulo">
+              <span id="sidebar-progreso-${APP.escaparHtml(mod.id)}" class="sidebar-progreso-texto">
+                ${progresoClases.vistas} de ${progresoClases.total} clases · ${avanceUnificado.porcentaje} %
+              </span>
+              <div
+                class="barra-progreso barra-progreso-sidebar"
+                role="progressbar"
+                aria-label="Progreso de Semana ${APP.escaparHtml(mod.semana)}"
+                aria-valuenow="${avanceUnificado.porcentaje}"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div id="sidebar-barra-${APP.escaparHtml(mod.id)}" class="barra-progreso-relleno" style="width: ${avanceUnificado.porcentaje}%;"></div>
+              </div>
+            </div>
+          `
+          : "";
+
         return `
           <details class="acordeon-modulo-sidebar${!desbloqueado ? " acordeon-modulo-bloqueado" : ""}" ${esModuloActual ? "open" : ""}>
             <summary class="acordeon-modulo-resumen">
@@ -1060,31 +1100,19 @@
                   <span aria-hidden="true">${desbloqueado ? APP.escaparHtml(mod.emoji) : "🔒"}</span>
                   Semana ${APP.escaparHtml(mod.semana)}
                 </span>
-                <span class="acordeon-modulo-pct">${avanceUnificado.porcentaje}%</span>
+                ${esEstudiante ? `<span class="acordeon-modulo-pct">${avanceUnificado.porcentaje}%</span>` : ""}
               </div>
               <span class="acordeon-modulo-titulo">${APP.escaparHtml(mod.titulo)}</span>
             </summary>
 
             <div class="acordeon-modulo-cuerpo">
-              <div class="sidebar-progreso-modulo">
-                <span id="sidebar-progreso-${APP.escaparHtml(mod.id)}" class="sidebar-progreso-texto">
-                  ${progresoClases.vistas} de ${progresoClases.total} clases · ${avanceUnificado.porcentaje} %
-                </span>
-                <div
-                  class="barra-progreso barra-progreso-sidebar"
-                  role="progressbar"
-                  aria-label="Progreso de Semana ${APP.escaparHtml(mod.semana)}"
-                  aria-valuenow="${avanceUnificado.porcentaje}"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                >
-                  <div id="sidebar-barra-${APP.escaparHtml(mod.id)}" class="barra-progreso-relleno" style="width: ${avanceUnificado.porcentaje}%;"></div>
-                </div>
-              </div>
+              ${barraProgresoSidebarHtml}
               ${
-                !desbloqueado
+                !permitidoPorRol
                   ? `<p class="sidebar-nota-bloqueo">Se desbloquea al completar el reto de GitHub.</p>`
-                  : ""
+                  : bloqueoProgMod.bloqueado
+                    ? `<p class="sidebar-nota-bloqueo">${APP.escaparHtml(bloqueoProgMod.mensaje)}</p>`
+                    : ""
               }
               <ol class="lista-clases-sidebar">${listaClasesHtml}</ol>
             </div>
@@ -1124,10 +1152,13 @@
   // ===========================================================================
 
   function construirBarraAccionesClase(modulo, clase, datosProgreso, estadoSesion) {
+    const esMentor = ACCESO ? ACCESO.esMentor(estadoSesion) : false;
     const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const mostrarControlesSoloLectura = !esMentor || verComoEstudianteMentor;
     const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
-    const avisoSoloLectura = ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
-    const vista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
+    const avisoSoloLectura =
+      !esMentor && ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
+    const vista = puedeGuardar && CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
     const prev = CLASES.claseAnterior(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
     const next = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
 
@@ -1145,7 +1176,8 @@
          >← Anterior</button>`
       : `<button type="button" class="boton boton-sutil" disabled>← Anterior</button>`;
 
-    const botonMarcarHtml = `
+    const botonMarcarHtml = mostrarControlesSoloLectura
+      ? `
       <button
         type="button"
         class="boton ${vista ? "boton-clase-vista" : "boton-primario"}"
@@ -1155,7 +1187,8 @@
       >
         ${vista ? "Vista ✓" : "✓ Marcar como vista"}
       </button>
-    `;
+    `
+      : "";
 
     const etiquetaSiguiente = nextBloqueado
       ? "🔒 Siguiente módulo"
@@ -1184,10 +1217,14 @@
   }
 
   function construirPestanasClaseHtml(modulo, clase, estado, estadoSesion) {
+    const esMentor = ACCESO ? ACCESO.esMentor(estadoSesion) : false;
     const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const mostrarNotas = !esMentor || verComoEstudianteMentor;
     const attrsBloqueo = puedeGuardar ? "" : 'disabled aria-disabled="true"';
-    const avisoSoloLectura = ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
-    const pestanas = CLASES.obtenerPestanasClase(clase);
+    const avisoSoloLectura = !esMentor && ACCESO ? ACCESO.construirAvisoSoloLectura(estadoSesion) : "";
+    const pestanas = CLASES.obtenerPestanasClase(clase).filter(function (p) {
+      return mostrarNotas || p.id !== "notas";
+    });
     const idsValidos = pestanas.map(function (p) {
       return p.id;
     });
@@ -1240,7 +1277,8 @@
       </div>
     `;
 
-    const panelNotasHtml = `
+    const panelNotasHtml = mostrarNotas
+      ? `
       <div role="tabpanel" id="panel-notas" aria-labelledby="tab-notas" class="pestana-panel" ${pestanaActiva === "notas" ? "" : "hidden"}>
         ${avisoSoloLectura}
         <div class="campo-grupo" style="margin-bottom: 0;">
@@ -1256,7 +1294,8 @@
           <div class="estado-guardado" id="guardado-nota-clase" aria-live="polite"></div>
         </div>
       </div>
-    `;
+    `
+      : "";
 
     let panelAlternativasHtml = "";
     if (Array.isArray(clase.alternativas) && clase.alternativas.length > 0) {
@@ -1556,6 +1595,51 @@
   // Render principal de la vista de curso
   // ===========================================================================
 
+  function construirAvisoArranqueM0(modulo, datosProgreso, estadoSesion) {
+    const esEstudiante = ACCESO ? ACCESO.esEstudiante(estadoSesion) : false;
+    if (!esEstudiante || !modulo || modulo.id !== "m0" || !window.PROGRESION) {
+      return "";
+    }
+    if (!window.PROGRESION.faltanClasesInicialesM0(datosProgreso)) {
+      return "";
+    }
+    return `
+      <div class="alerta alerta-info" role="status" id="aviso-arranque-m0" style="margin-bottom: 1rem;">
+        <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+        <div class="alerta-cuerpo">
+          <p class="alerta-mensaje">¿Ya leíste estas clases antes de crear tu cuenta? Márcalas como vistas para continuar</p>
+          <div class="alerta-acciones">
+            <button type="button" class="boton boton-primario" id="boton-atajo-m0-iniciales">
+              Sí, ya las vi
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function marcarClasesInicialesM0() {
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    if (!ACCESO || !ACCESO.esEstudiante(estadoSesion) || !window.PROGRESION) {
+      return false;
+    }
+    const datosProgreso = APP.obtenerEstadoProgreso();
+    const iniciales = window.PROGRESION.obtenerClasesInicialesM0(RUTA_CLASES);
+    iniciales.forEach(function (c) {
+      if (!CLASES.estaClaseVista("m0", c.id, datosProgreso)) {
+        PROGRESO.registrarClaseVista(datosProgreso, "m0", c.id, true);
+      }
+    });
+    APP.actualizarCabeceraProgreso();
+    if (window.TOASTS && typeof window.TOASTS.mostrar === "function") {
+      window.TOASTS.mostrar({ tipo: "exito", mensaje: "Clases iniciales de Semana 0 marcadas como vistas." });
+    }
+    if (moduloActual && moduloActual.id === "m0") {
+      dibujarModulo();
+    }
+    return true;
+  }
+
   function dibujarModulo(opciones) {
     const opts = opciones || {};
     destruirReproductorYT();
@@ -1566,6 +1650,9 @@
     const estado = PROGRESO.obtenerModulo(datosProgreso, modulo.id);
     const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
     const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const esMentor = ACCESO ? ACCESO.esMentor(estadoSesion) : false;
+    const esEstudiante = ACCESO ? ACCESO.esEstudiante(estadoSesion) : false;
+    const entregasMap = APP.obtenerEntregasUsuarioMapa ? APP.obtenerEntregasUsuarioMapa() : {};
 
     let clase = CLASES.buscarClasePorId(modulo.id, claseActualId, RUTA_CLASES);
     if (!clase) {
@@ -1578,31 +1665,106 @@
       return;
     }
 
-    CLASES.guardarUltimaClaseVista(modulo.id, clase.id);
+    // Progresión obligatoria (solo para rol estudiante): módulo o clase bloqueados.
+    const bloqueoModProg =
+      esEstudiante && window.PROGRESION
+        ? window.PROGRESION.detalleBloqueoModulo(modulo.id, datosProgreso, entregasMap)
+        : { bloqueado: false };
+
+    const clasePendientePrev =
+      esEstudiante && !bloqueoModProg.bloqueado && window.PROGRESION
+        ? window.PROGRESION.primeraClasePendienteAnterior(clase.id, datosProgreso, RUTA_CLASES)
+        : null;
+
+    const bloqueadoPorProgresion = bloqueoModProg.bloqueado || Boolean(clasePendientePrev);
+
+    if (esEstudiante && !bloqueadoPorProgresion) {
+      CLASES.guardarUltimaClaseVista(modulo.id, clase.id);
+    }
+
     document.title =
       clase.titulo + " · Semana " + modulo.semana + " — " + RUTA.meta.titulo;
 
-    contenedorPrincipal.innerHTML = `
-      <div class="curso-barra-superior">
-        <div class="curso-barra-izq">
-          <a class="enlace-volver" href="index.html">← Mapa de la ruta</a>
-          <span class="curso-modulo-resumen-top">
-            <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
-            Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
-          </span>
-        </div>
-        <div class="curso-barra-der">
-          <span id="modulo-porcentaje-pill" class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
-            ${avance.porcentaje}% completado
-          </span>
+    let escenarioHtml = "";
+    if (bloqueoModProg.bloqueado) {
+      escenarioHtml = `
+        <section class="tarjeta" aria-labelledby="titulo-clase-actual">
+          <div class="alerta alerta-bloqueo" role="status">
+            <span class="alerta-icono" aria-hidden="true">🔒</span>
+            <div class="alerta-cuerpo">
+              <h1 id="titulo-clase-actual" class="alerta-titulo" tabindex="-1">${APP.escaparHtml(bloqueoModProg.mensaje)}</h1>
+              <p class="alerta-mensaje">Completa el módulo anterior en orden para desbloquear estas clases.</p>
+              <div class="alerta-acciones">
+                <a class="boton boton-primario" href="${APP.escaparHtml(bloqueoModProg.enlaceAccion)}">
+                  ${APP.escaparHtml(bloqueoModProg.textoAccion)}
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    } else if (clasePendientePrev) {
+      const urlPend =
+        "modulo.html?id=" +
+        encodeURIComponent(modulo.id) +
+        "&clase=" +
+        encodeURIComponent(clasePendientePrev.id);
+      escenarioHtml = `
+        ${construirAvisoArranqueM0(modulo, datosProgreso, estadoSesion)}
+        <section class="tarjeta" aria-labelledby="titulo-clase-actual">
+          <div class="alerta alerta-bloqueo" role="status">
+            <span class="alerta-icono" aria-hidden="true">🔒</span>
+            <div class="alerta-cuerpo">
+              <h1 id="titulo-clase-actual" class="alerta-titulo" tabindex="-1">
+                🔒 Primero termina «${APP.escaparHtml(clasePendientePrev.titulo)}»
+              </h1>
+              <p class="alerta-mensaje">
+                Marca como vista la clase anterior para desbloquear «${APP.escaparHtml(clase.titulo)}».
+              </p>
+              <div class="alerta-acciones">
+                <a
+                  class="boton boton-primario"
+                  href="${APP.escaparHtml(urlPend)}"
+                  data-ir-modulo="${APP.escaparHtml(modulo.id)}"
+                  data-ir-clase="${APP.escaparHtml(clasePendientePrev.id)}"
+                >
+                  Ir a «${APP.escaparHtml(clasePendientePrev.titulo)}» →
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    } else {
+      escenarioHtml =
+        construirAvisoArranqueM0(modulo, datosProgreso, estadoSesion) +
+        construirContenidoClasePrincipal(modulo, clase, estado, avance, datosProgreso, estadoSesion);
+    }
+
+    const bannerMentorModuloHtml = esMentor
+      ? `
+        <div class="banner-vista-mentor" role="status">
+          <span>🧑‍🏫 Vista de mentor</span>
           <button
             type="button"
-            class="boton boton-sutil boton-abrir-clases"
-            id="boton-abrir-clases"
-            aria-expanded="${drawerAbierto ? "true" : "false"}"
-            aria-controls="panel-sidebar-clases"
-          >☰ Clases del módulo</button>
+            id="boton-toggle-vista-estudiante-modulo"
+            class="boton boton-sutil"
+            aria-pressed="${verComoEstudianteMentor ? "true" : "false"}"
+          >
+            ${verComoEstudianteMentor ? "👁 Ver como estudiante (activo · volver)" : "👁 Ver como estudiante"}
+          </button>
         </div>
+      `
+      : "";
+
+    const pillProgresoTopHtml = esEstudiante
+      ? `<span id="modulo-porcentaje-pill" class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
+           ${avance.porcentaje}% completado
+         </span>`
+      : "";
+
+    const barraProgresoTopHtml = esEstudiante
+      ? `
         <div
           class="barra-progreso curso-barra-progreso-top"
           role="progressbar"
@@ -1613,12 +1775,37 @@
         >
           <div id="modulo-barra-progreso-relleno" class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
         </div>
+      `
+      : "";
+
+    contenedorPrincipal.innerHTML = `
+      ${bannerMentorModuloHtml}
+
+      <div class="curso-barra-superior">
+        <div class="curso-barra-izq">
+          <a class="enlace-volver" href="index.html">← Mapa de la ruta</a>
+          <span class="curso-modulo-resumen-top">
+            <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
+            Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
+          </span>
+        </div>
+        <div class="curso-barra-der">
+          ${pillProgresoTopHtml}
+          <button
+            type="button"
+            class="boton boton-sutil boton-abrir-clases"
+            id="boton-abrir-clases"
+            aria-expanded="${drawerAbierto ? "true" : "false"}"
+            aria-controls="panel-sidebar-clases"
+          >☰ Clases del módulo</button>
+        </div>
+        ${barraProgresoTopHtml}
       </div>
 
       <div class="curso-layout">
         ${construirSidebarCurso(modulo, clase, datosProgreso, estadoSesion)}
         <div class="curso-escenario">
-          ${construirContenidoClasePrincipal(modulo, clase, estado, avance, datosProgreso, estadoSesion)}
+          ${escenarioHtml}
         </div>
       </div>
     `;
@@ -1627,7 +1814,9 @@
     if (ACCESO) {
       ACCESO.conectarAccionesAcceso(contenedorPrincipal);
     }
-    conectarReproductorYouTube(modulo, clase);
+    if (!bloqueadoPorProgresion) {
+      conectarReproductorYouTube(modulo, clase);
+    }
 
     if (opts.moverFocoTitulo) {
       const tituloEl = document.getElementById("titulo-clase-actual");
@@ -1960,10 +2149,28 @@
       });
     }
 
+    const botonAtajoM0 = document.getElementById("boton-atajo-m0-iniciales");
+    if (botonAtajoM0) {
+      botonAtajoM0.addEventListener("click", function () {
+        marcarClasesInicialesM0();
+      });
+    }
+
+    const botonToggleMentor = document.getElementById("boton-toggle-vista-estudiante-modulo");
+    if (botonToggleMentor) {
+      botonToggleMentor.addEventListener("click", function () {
+        verComoEstudianteMentor = !verComoEstudianteMentor;
+        dibujarModulo();
+      });
+    }
+
     const botonMarcar = document.getElementById("boton-marcar-clase");
     if (botonMarcar) {
       botonMarcar.addEventListener("click", function () {
         if (ACCESO && !ACCESO.puedeGuardarProgreso()) {
+          return;
+        }
+        if (window.PROGRESION && !window.PROGRESION.claseDisponible(clase.id, datosProgreso, RUTA_CLASES)) {
           return;
         }
         const actualmenteVista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
@@ -2348,6 +2555,7 @@
 
   window.RENDER_MODULO = {
     iniciar: iniciar,
+    marcarClasesInicialesM0: marcarClasesInicialesM0,
     esUrlPullRequestValida: esUrlPullRequestValida,
     esUrlDemoValida: esUrlDemoValida
   };

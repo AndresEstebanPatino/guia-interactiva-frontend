@@ -137,8 +137,9 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
 
     const { window, supabaseFalso } = await crearEntorno({
       rol: "estudiante",
+      uid: "usr-prueba-1",
       localStorageInicial: {
-        "rutaFrontend.progreso.v1": JSON.stringify(progresoLocal)
+        "rutaFrontend.progreso.v1.usr-prueba-1": JSON.stringify(progresoLocal)
       },
       tablas: {
         casillas: [
@@ -262,7 +263,7 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
     assert.equal(window.PROGRESO.cargar().modulos.m1.practica["m1-p3"], true);
   });
 
-  it("con rol pendiente o sin sesión no escribe en localStorage ni llama a Supabase y conserva progreso previo", async () => {
+  it("con rol pendiente o sin sesión no escribe en localStorage ni llama a Supabase y borra clave antigua sin uid", async () => {
     const progresoPrevio = JSON.stringify({
       version: 1,
       modulos: {
@@ -278,7 +279,10 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
     for (const rol of [null, "pendiente"]) {
       const { window, localStorage, supabaseFalso, esperarMicrotareas } = await crearEntorno({
         rol,
-        localStorageInicial: { "rutaFrontend.progreso.v1": progresoPrevio }
+        localStorageInicial: {
+          "rutaFrontend.progreso.v1": progresoPrevio,
+          "rutaFrontend.progreso.v1.otro-usuario": progresoPrevio
+        }
       });
       const datos = window.PROGRESO.cargar();
       supabaseFalso.limpiarLlamadas();
@@ -296,12 +300,9 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
       assert.equal(r4, false, "No debe guardar autoevaluación sin permiso");
       assert.equal(r5, false, "No debe guardar respuesta sin permiso");
 
-      // No se borró ni modificó el localStorage previo
-      assert.equal(
-        localStorage.getItem("rutaFrontend.progreso.v1"),
-        progresoPrevio,
-        "localStorage previo debe permanecer intacto (ni escrito ni borrado)"
-      );
+      // La clave antigua sin uid se borra por privacidad; la caché de otro uid no se altera ni se lee
+      assert.equal(localStorage.getItem("rutaFrontend.progreso.v1"), null);
+      assert.equal(localStorage.getItem("rutaFrontend.progreso.v1.otro-usuario"), progresoPrevio);
 
       const llamadasEscritura = supabaseFalso.llamadas.filter((c) => c.tabla !== "perfiles");
       assert.equal(
@@ -315,19 +316,25 @@ describe("js/progreso.js — cálculo de avance y sincronización con Supabase",
       );
     }
 
-    // Al iniciar sesión después como estudiante, ese progreso previo sí se migra a Supabase
+    // Al iniciar sesión como estudiante: la clave antigua sin uid se borra SIN migrarse,
+    // mientras que la caché propia del mismo uid sí se sincroniza con Supabase.
     const entLogin = await crearEntorno({
       rol: "estudiante",
-      localStorageInicial: { "rutaFrontend.progreso.v1": progresoPrevio }
+      uid: "usr-prueba-1",
+      localStorageInicial: {
+        "rutaFrontend.progreso.v1": progresoPrevio,
+        "rutaFrontend.progreso.v1.usr-prueba-1": progresoPrevio
+      }
     });
-    const upsertMigrado = entLogin.supabaseFalso.llamadas.find(
+    assert.equal(entLogin.localStorage.getItem("rutaFrontend.progreso.v1"), null);
+    const upsertPropio = entLogin.supabaseFalso.llamadas.find(
       (c) =>
         c.tabla === "casillas" &&
         c.operacion === "upsert" &&
         Array.isArray(c.datos) &&
         c.datos.some((d) => d.clave === "clase:m0-c01" && d.marcada === true)
     );
-    assert.ok(upsertMigrado, "El progreso previo guardado en localStorage debe migrarse al entrar como estudiante");
+    assert.ok(upsertPropio, "La caché propia bajo clave con <uid> sí se sincroniza con Supabase");
   });
 
   it("sincroniza clases vistas (clase:{idClase}) en casillas y notas (nota:{idClase}) en respuestas", async () => {

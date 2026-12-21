@@ -19,12 +19,15 @@
     "</svg>";
 
   let clienteSupabase = null;
+  let habiaSesionActiva = false;
+  let salioManualmente = false;
   let estadoActual = {
     cargando: true,
     configurado: false,
     esFile: esEntornoFile(),
     sesion: null,
     perfil: null,
+    sesionCaducada: false,
     error: null
   };
   let oyentes = [];
@@ -161,6 +164,14 @@
     if (!estadoActual.esFile) {
       return;
     }
+    // Si existe la zona de alertas unificada con ALERTAS, la pinta app.js allí para no duplicar.
+    if (window.ALERTAS && document.getElementById("zona-alertas-globales")) {
+      const avisoLegacy = document.getElementById("aviso-file-protocolo");
+      if (avisoLegacy) {
+        avisoLegacy.hidden = true;
+      }
+      return;
+    }
     const avisoFile = document.getElementById("aviso-file-protocolo");
     if (!avisoFile) {
       return;
@@ -172,7 +183,13 @@
     avisoFile.hidden = false;
   }
 
-  function mostrarMensajeSesion(texto) {
+  function mostrarMensajeSesion(texto, errorTecnico) {
+    if (errorTecnico) {
+      console.warn("[Sesión] Error técnico de Supabase:", errorTecnico);
+    }
+    if (texto && window.TOASTS && typeof window.TOASTS.mostrar === "function") {
+      window.TOASTS.mostrar({ tipo: "error", mensaje: texto });
+    }
     const aviso = document.getElementById("aviso-sesion");
     if (!aviso) {
       return;
@@ -186,6 +203,14 @@
       parrafo.textContent = texto;
     }
     aviso.hidden = false;
+  }
+
+  function marcarSesionCaducada() {
+    estadoActual.sesionCaducada = true;
+    estadoActual.sesion = null;
+    estadoActual.perfil = null;
+    pintarCabeceraSesion();
+    notificarCambio();
   }
 
   // ===========================================================================
@@ -311,21 +336,121 @@
     return respuesta;
   }
 
-  async function salir() {
+  function pedirConfirmacionSalidaOffline() {
+    return new Promise(function (resolve) {
+      const previo = document.getElementById("dialogo-salir-sin-conexion");
+      if (previo && previo.parentNode) {
+        previo.parentNode.removeChild(previo);
+      }
+
+      const dialogo = document.createElement("dialog");
+      dialogo.id = "dialogo-salir-sin-conexion";
+      dialogo.className = "dialogo-confirmacion";
+      dialogo.setAttribute("aria-labelledby", "titulo-salir-offline");
+
+      const titulo = document.createElement("h2");
+      titulo.id = "titulo-salir-offline";
+      titulo.textContent = "Tienes cambios sin guardar";
+
+      const desc = document.createElement("p");
+      desc.textContent =
+        "Tienes cambios sin guardar: conéctate a internet antes de salir para no perderlos.";
+
+      const acciones = document.createElement("div");
+      acciones.className = "grupo-acciones";
+
+      const btnCancelar = document.createElement("button");
+      btnCancelar.setAttribute("type", "button");
+      btnCancelar.className = "boton boton-primario";
+      btnCancelar.textContent = "Cancelar";
+
+      const btnForzar = document.createElement("button");
+      btnForzar.setAttribute("type", "button");
+      btnForzar.className = "boton boton-peligro";
+      btnForzar.textContent = "Salir de todos modos";
+
+      function cerrarCon(decision) {
+        if (typeof dialogo.close === "function" && dialogo.open) {
+          dialogo.close();
+        }
+        if (dialogo.parentNode) {
+          dialogo.parentNode.removeChild(dialogo);
+        }
+        resolve(decision);
+      }
+
+      btnCancelar.addEventListener("click", function () {
+        cerrarCon(false);
+      });
+      btnForzar.addEventListener("click", function () {
+        cerrarCon(true);
+      });
+      dialogo.addEventListener("cancel", function (ev) {
+        if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+        cerrarCon(false);
+      });
+
+      acciones.appendChild(btnCancelar);
+      acciones.appendChild(btnForzar);
+      dialogo.appendChild(titulo);
+      dialogo.appendChild(desc);
+      dialogo.appendChild(acciones);
+      if (document.body) {
+        document.body.appendChild(dialogo);
+      }
+      if (typeof dialogo.showModal === "function") {
+        dialogo.showModal();
+      } else {
+        dialogo.setAttribute("open", "true");
+      }
+      if (typeof btnCancelar.focus === "function") {
+        btnCancelar.focus();
+      }
+    });
+  }
+
+  async function salir(opciones) {
     if (!clienteSupabase) {
       return { error: null };
     }
 
+    const opts = opciones && typeof opciones === "object" ? opciones : {};
+    const uidPrevio = estadoActual.sesion && estadoActual.sesion.user ? estadoActual.sesion.user.id : null;
+
+    // 1. Antes de salir, intentamos vaciar cualquier cambio pendiente en la cola.
+    if (window.PROGRESO && typeof window.PROGRESO.cargarCola === "function") {
+      const pendientesAntes = Object.keys(window.PROGRESO.cargarCola()).length;
+      if (pendientesAntes > 0 && navigator.onLine !== false && typeof window.PROGRESO.procesarColaOffline === "function") {
+        await window.PROGRESO.procesarColaOffline();
+      }
+      const pendientesDespues = Object.keys(window.PROGRESO.cargarCola()).length;
+      if (pendientesDespues > 0 && !opts.forzar) {
+        const confirmarSalida = await pedirConfirmacionSalidaOffline();
+        if (!confirmarSalida) {
+          return { error: null, cancelado: true };
+        }
+      }
+    }
+
+    salioManualmente = true;
     mostrarMensajeSesion("");
     const respuesta = await clienteSupabase.auth.signOut();
 
     if (respuesta.error) {
-      mostrarMensajeSesion(traducirErrorAmigable(respuesta.error, "salir"));
+      salioManualmente = false;
+      mostrarMensajeSesion(traducirErrorAmigable(respuesta.error, "salir"), respuesta.error);
       return respuesta;
     }
 
+    // 2. Privacidad en computadores compartidos: borramos todo lo del usuario salvo el tema.
+    if (window.PROGRESO && typeof window.PROGRESO.limpiarDatosUsuarioLocal === "function") {
+      window.PROGRESO.limpiarDatosUsuarioLocal(uidPrevio);
+    }
+
+    habiaSesionActiva = false;
     estadoActual.sesion = null;
     estadoActual.perfil = null;
+    estadoActual.sesionCaducada = false;
     estadoActual.error = null;
     pintarCabeceraSesion();
     notificarCambio();
@@ -600,6 +725,16 @@
   // ===========================================================================
 
   async function actualizarEstadoConSesion(sesion) {
+    if (sesion && sesion.user) {
+      habiaSesionActiva = true;
+      salioManualmente = false;
+      estadoActual.sesionCaducada = false;
+    } else if (habiaSesionActiva && !salioManualmente) {
+      // La sesión desapareció sin que el usuario pulsara "Salir": avisamos que caducó.
+      habiaSesionActiva = false;
+      estadoActual.sesionCaducada = true;
+    }
+
     estadoActual.sesion = sesion || null;
 
     if (sesion && sesion.user) {
@@ -669,6 +804,7 @@
     obtenerEstado: obtenerEstado,
     suscribirse: suscribirse,
     esEntornoFile: esEntornoFile,
+    marcarSesionCaducada: marcarSesionCaducada,
     construirUrlActualLimpia: construirUrlActualLimpia
   };
 

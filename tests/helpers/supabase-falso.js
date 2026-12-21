@@ -29,7 +29,8 @@ function crearSupabaseFalso(config = {}) {
         contenido_mentor: [],
         mensajes_entrega: [],
         validaciones_competencia: [],
-        lecturas_entrega: []
+        lecturas_entrega: [],
+        notificaciones: []
       },
       clonar(config.tablas || {})
     ),
@@ -63,7 +64,19 @@ function crearSupabaseFalso(config = {}) {
 
   function filtrarFilas(filas, filtros) {
     return (filas || []).filter((fila) =>
-      filtros.every((f) => fila && fila[f.columna] === f.valor)
+      filtros.every((f) => {
+        if (!fila) return false;
+        if (f.tipo === "is") {
+          return fila[f.columna] === f.valor;
+        }
+        if (f.tipo === "not_is") {
+          return fila[f.columna] !== f.valor;
+        }
+        if (f.tipo === "in") {
+          return Array.isArray(f.valor) && f.valor.includes(fila[f.columna]);
+        }
+        return fila[f.columna] === f.valor;
+      })
     );
   }
 
@@ -76,6 +89,7 @@ function crearSupabaseFalso(config = {}) {
       opciones: null,
       filtros: [],
       orden: null,
+      limite: null,
       modoFilaUnica: null // "single" | "maybeSingle" | null
     };
 
@@ -110,11 +124,29 @@ function crearSupabaseFalso(config = {}) {
         return ejecutor;
       },
       eq(columna, valor) {
-        consulta.filtros.push({ columna, valor });
+        consulta.filtros.push({ tipo: "eq", columna, valor });
+        return ejecutor;
+      },
+      is(columna, valor) {
+        consulta.filtros.push({ tipo: "is", columna, valor });
+        return ejecutor;
+      },
+      not(columna, op, valor) {
+        if (op === "is") {
+          consulta.filtros.push({ tipo: "not_is", columna, valor });
+        }
+        return ejecutor;
+      },
+      in(columna, lista) {
+        consulta.filtros.push({ tipo: "in", columna, valor: clonar(lista) });
         return ejecutor;
       },
       order(columna, opciones = {}) {
         consulta.orden = { columna, opciones };
+        return ejecutor;
+      },
+      limit(n) {
+        consulta.limite = n;
         return ejecutor;
       },
       single() {
@@ -145,7 +177,20 @@ function crearSupabaseFalso(config = {}) {
         }
 
         if (consulta.operacion === "select") {
-          const filas = filtrarFilas(estado.tablas[consulta.tabla] || [], consulta.filtros);
+          let filas = filtrarFilas(estado.tablas[consulta.tabla] || [], consulta.filtros);
+          if (consulta.orden && consulta.orden.columna) {
+            const col = consulta.orden.columna;
+            const asc = consulta.orden.opciones && consulta.orden.opciones.ascending !== false;
+            filas = filas.slice().sort((a, b) => {
+              const va = a ? a[col] : "";
+              const vb = b ? b[col] : "";
+              if (va === vb) return 0;
+              return (va > vb ? 1 : -1) * (asc ? 1 : -1);
+            });
+          }
+          if (typeof consulta.limite === "number") {
+            filas = filas.slice(0, consulta.limite);
+          }
           if (consulta.modoFilaUnica === "single") {
             return { data: filas.length > 0 ? clonar(filas[0]) : null, error: null };
           }
@@ -153,6 +198,13 @@ function crearSupabaseFalso(config = {}) {
             return { data: filas.length > 0 ? clonar(filas[0]) : null, error: null };
           }
           return { data: clonar(filas), error: null };
+        }
+
+        if (consulta.operacion === "delete") {
+          const actuales = estado.tablas[consulta.tabla] || [];
+          const coincidentes = filtrarFilas(actuales, consulta.filtros);
+          estado.tablas[consulta.tabla] = actuales.filter((f) => !coincidentes.includes(f));
+          return { data: clonar(coincidentes), error: null };
         }
 
         if (consulta.operacion === "insert") {
@@ -171,6 +223,11 @@ function crearSupabaseFalso(config = {}) {
         }
 
         if (consulta.operacion === "upsert" || consulta.operacion === "update") {
+          if (consulta.operacion === "update" && consulta.datos && typeof consulta.datos === "object") {
+            const tablaArr = estado.tablas[consulta.tabla] || [];
+            const coincidentes = filtrarFilas(tablaArr, consulta.filtros);
+            coincidentes.forEach((f) => Object.assign(f, clonar(consulta.datos)));
+          }
           const retorno = Array.isArray(consulta.datos)
             ? consulta.modoFilaUnica
               ? consulta.datos[0] || null
@@ -343,6 +400,16 @@ function crearSupabaseFalso(config = {}) {
     dispararCambioAuth(evento, nuevaSesion) {
       estado.sesion = clonar(nuevaSesion);
       oyentesAuth.forEach((cb) => cb(evento, clonar(nuevaSesion)));
+    },
+    emitirRealtime(tabla, nuevoRegistro) {
+      canales.forEach((c) => {
+        if (c.removido) return;
+        c.suscripciones.forEach((s) => {
+          if (s.evento === "postgres_changes" && s.filtro && s.filtro.table === tabla) {
+            s.callback({ new: clonar(nuevoRegistro) });
+          }
+        });
+      });
     }
   };
 }

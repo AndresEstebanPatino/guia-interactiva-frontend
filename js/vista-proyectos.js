@@ -140,7 +140,8 @@
     const rol = estadoSesion.perfil.rol;
     perfilesMapa[uid] = estadoSesion.perfil;
 
-    if (!ACCESO || !ACCESO.puedeGuardarProgreso(estadoSesion)) {
+    const esMentor = ACCESO && ACCESO.esMentor(estadoSesion);
+    if (!esMentor && (!ACCESO || !ACCESO.puedeGuardarProgreso(estadoSesion))) {
       return;
     }
 
@@ -307,6 +308,7 @@
     }
 
     const miId = estadoSesion && estadoSesion.sesion ? estadoSesion.sesion.user.id : null;
+    const esEstudiante = ACCESO ? ACCESO.esEstudiante(estadoSesion) : false;
     const datosProgreso = APP.obtenerEstadoProgreso();
 
     const tarjetasHtml = RUTA.modulos
@@ -315,7 +317,12 @@
         if (!def) {
           return "";
         }
-        const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
+        const permitidoPorRol = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
+        const bloqueoProg =
+          esEstudiante && permitidoPorRol && window.PROGRESION
+            ? window.PROGRESION.detalleBloqueoModulo(modulo.id, datosProgreso, entregasMapa)
+            : { bloqueado: false };
+        const desbloqueado = permitidoPorRol && !bloqueoProg.bloqueado;
         const entrega = entregasMapa[modulo.id] || null;
         const estadoClave = PROYECTOS.estadoProyecto(entrega);
         const infoEstado = PROYECTOS.obtenerInfoEstadoProyecto(entrega);
@@ -339,14 +346,14 @@
             : "";
 
         let badgePreparacionHtml = "";
-        if (desbloqueado && estadoClave === "sin_entregar") {
+        if (desbloqueado && esEstudiante && estadoClave === "sin_entregar") {
           badgePreparacionHtml =
             faltantes.length > 0
               ? `<span class="etiqueta etiqueta-pendiente">${APP.escaparHtml(textoClasesFaltantes(faltantes.length))}</span>`
               : `<span class="etiqueta etiqueta-primaria">🟢 Listo para entregar</span>`;
         }
 
-        if (!desbloqueado) {
+        if (!permitidoPorRol) {
           return `
             <article class="tarjeta tarjeta-proyecto tarjeta-proyecto-bloqueada" aria-disabled="true">
               <div class="recurso-cabecera" style="margin-bottom: 0.45rem;">
@@ -358,6 +365,26 @@
                 Se desbloquea cuando tu mentor apruebe tu cuenta de GitHub.
               </p>
               <div class="lista-chips-competencias">${badgesCompHtml}</div>
+            </article>
+          `;
+        }
+
+        if (bloqueoProg.bloqueado) {
+          return `
+            <article class="tarjeta tarjeta-proyecto tarjeta-proyecto-bloqueada">
+              <div class="recurso-cabecera" style="margin-bottom: 0.45rem;">
+                <span class="modulo-semana">🔒 Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.id)}</span>
+                <span class="etiqueta etiqueta-pendiente">Bloqueado por progresión</span>
+              </div>
+              <h2 class="proyecto-tarjeta-titulo">${APP.escaparHtml(modulo.construye.titulo)}</h2>
+              <p style="font-size: 0.9rem; color: var(--color-texto-secundario);">
+                ${APP.escaparHtml(bloqueoProg.mensaje)}
+              </p>
+              <div class="lista-chips-competencias">${badgesCompHtml}</div>
+              <div class="grupo-acciones" style="margin-top: 0.85rem;">
+                <a class="boton boton-sutil" href="proyecto.html?id=${encodeURIComponent(modulo.id)}">Ver enunciado</a>
+                <a class="boton boton-primario" href="${APP.escaparHtml(bloqueoProg.enlaceAccion)}">${APP.escaparHtml(bloqueoProg.textoAccion)}</a>
+              </div>
             </article>
           `;
         }
@@ -984,12 +1011,56 @@
 
     const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
     const rolActual = estadoSesion && estadoSesion.perfil ? estadoSesion.perfil.rol : null;
+    const esEstudiante = rolActual === "estudiante";
     const datosProgreso = APP.obtenerEstadoProgreso();
     const estadoMod = PROGRESO.obtenerModulo(datosProgreso, modulo.id);
     const entrega = entregasMapa[modulo.id] || null;
     const infoEstado = PROYECTOS.obtenerInfoEstadoProyecto(entrega);
 
+    // Progresión obligatoria: si el módulo no está desbloqueado para el estudiante,
+    // se muestra el enunciado (en solo lectura) pero NO el formulario ni el chat.
+    const bloqueoProg =
+      esEstudiante && window.PROGRESION
+        ? window.PROGRESION.detalleBloqueoModulo(modulo.id, datosProgreso, entregasMapa)
+        : { bloqueado: false };
+
     document.title = modulo.construye.titulo + " — Proyectos · " + RUTA.meta.titulo;
+
+    if (bloqueoProg.bloqueado) {
+      const zonaEnunciadoSoloLectura = construirZonaEnunciado(modulo, def, estadoMod, false);
+      contenedorPrincipal.innerHTML = `
+        <div class="miga-pan">
+          <a class="enlace-volver" href="proyectos.html">← Volver a Proyectos</a>
+        </div>
+
+        <header class="encabezado-modulo" aria-labelledby="titulo-proyecto-detalle">
+          <div class="encabezado-modulo-top">
+            <span class="modulo-semana">
+              <span aria-hidden="true">🔒</span>
+              Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.id)}
+            </span>
+            <span class="etiqueta etiqueta-pendiente">Bloqueado por progresión</span>
+          </div>
+          <h1 id="titulo-proyecto-detalle">${APP.escaparHtml(modulo.construye.titulo)}</h1>
+        </header>
+
+        <div class="alerta alerta-bloqueo" role="status" style="margin-bottom: 1.25rem;">
+          <span class="alerta-icono" aria-hidden="true">🔒</span>
+          <div class="alerta-cuerpo">
+            <p class="alerta-titulo">Podrás escribirle a tu mentor y entregar este proyecto cuando llegues a este módulo</p>
+            <p class="alerta-mensaje">${APP.escaparHtml(bloqueoProg.mensaje)}</p>
+            <div class="alerta-acciones">
+              <a class="boton boton-primario" href="${APP.escaparHtml(bloqueoProg.enlaceAccion)}">
+                ${APP.escaparHtml(bloqueoProg.textoAccion)}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        ${zonaEnunciadoSoloLectura}
+      `;
+      return;
+    }
 
     const zonaEnunciado = construirZonaEnunciado(modulo, def, estadoMod, puedeGuardar);
     const zonaEntrega = construirZonaEntrega(modulo, def, entrega, estadoMod, puedeGuardar, estadoSesion, false);

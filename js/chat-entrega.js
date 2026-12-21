@@ -129,7 +129,8 @@
     const moduloId = opciones.moduloId;
     const miId = opciones.miId;
     const perfilesMapa = Object.assign({}, opciones.perfilesMapa || {});
-    const puedeEscribir = Boolean(opciones.puedeEscribir);
+    const moduloDesbloqueadoOpt = opciones.moduloDesbloqueado !== false;
+    const puedeEscribir = Boolean(opciones.puedeEscribir) && moduloDesbloqueadoOpt;
 
     let mensajes = [];
     let canalRealtime = null;
@@ -307,6 +308,26 @@
     }
 
     async function enviarTexto(textoPlano) {
+      if (!puedeEscribir) {
+        return { error: { message: "No tienes permiso para escribir en este módulo todavía." } };
+      }
+      const estadoSesionActual = window.SESION ? window.SESION.obtenerEstado() : null;
+      if (
+        estadoSesionActual &&
+        estadoSesionActual.perfil &&
+        estadoSesionActual.perfil.rol === "estudiante" &&
+        window.PROGRESION &&
+        window.APP
+      ) {
+        const desb = window.PROGRESION.moduloDesbloqueado(
+          moduloId,
+          window.APP.obtenerEstadoProgreso(),
+          window.APP.obtenerEntregasUsuarioMapa ? window.APP.obtenerEntregasUsuarioMapa() : {}
+        );
+        if (!desb) {
+          return { error: { message: "Este módulo aún no está desbloqueado por progresión." } };
+        }
+      }
       const limpio = typeof textoPlano === "string" ? textoPlano.trim() : "";
       if (!limpio) {
         if (estadoEnvioEl) estadoEnvioEl.textContent = "Escribe un mensaje antes de enviar.";

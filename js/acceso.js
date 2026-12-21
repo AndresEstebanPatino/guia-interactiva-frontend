@@ -49,15 +49,19 @@
 
   /**
    * Regla central de permisos de escritura:
-   * Solo los roles "estudiante" y "mentor" pueden marcar o guardar progreso.
-   * Sin sesión o con rol "pendiente" se permite leer m0, pero no escribir.
+   * Solo el rol "estudiante" guarda progreso personal en la ruta.
+   * Sin sesión, rol "pendiente" y rol "mentor" nunca escriben en progreso.
    */
   function puedeGuardarProgreso(estadoOpcional) {
     if (estadoOpcional === null) {
       return false;
     }
     const rol = obtenerRol(estadoOpcional);
-    return rol === "estudiante" || rol === "mentor";
+    return rol === "estudiante";
+  }
+
+  function esEstudiante(estadoOpcional) {
+    return obtenerRol(estadoOpcional) === "estudiante";
   }
 
   function construirAvisoSoloLectura(estadoOpcional) {
@@ -306,6 +310,7 @@
     tieneAccesoCompleto: tieneAccesoCompleto,
     puedeGuardarProgreso: puedeGuardarProgreso,
     puedeVerModulo: puedeVerModulo,
+    esEstudiante: esEstudiante,
     esMentor: esMentor,
     conectarAccionesAcceso: conectarAccionesAcceso,
     construirAvisoSoloLectura: construirAvisoSoloLectura,

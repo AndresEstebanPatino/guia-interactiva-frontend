@@ -196,8 +196,8 @@
     if (!estado || !estado.sesion || !estado.perfil) {
       return false;
     }
-    const rol = estado.perfil.rol;
-    return (rol === "estudiante" || rol === "mentor") && Boolean(window.SESION.obtenerCliente());
+    // Solo el rol "estudiante" sincroniza progreso personal; el mentor no hace la ruta.
+    return estado.perfil.rol === "estudiante" && Boolean(window.SESION.obtenerCliente());
   }
 
   function obtenerUsuarioIdActivo() {
@@ -208,10 +208,84 @@
     return estado && estado.sesion && estado.sesion.user ? estado.sesion.user.id : null;
   }
 
+  function obtenerClaveProgresoUsuario(uidOpcional) {
+    const uid = uidOpcional || obtenerUsuarioIdActivo();
+    return uid ? CLAVE_PROGRESO + "." + uid : null;
+  }
+
+  function obtenerClaveColaUsuario(uidOpcional) {
+    const uid = uidOpcional || obtenerUsuarioIdActivo();
+    return uid ? CLAVE_COLA + "." + uid : null;
+  }
+
+  /**
+   * Por privacidad en computadores compartidos, borramos las claves antiguas
+   * sin `<uid>` sin leerlas jamás (pueden pertenecer a otra persona).
+   */
+  function borrarClavesAntiguasSinUid() {
+    if (!disponible) {
+      return;
+    }
+    try {
+      window.localStorage.removeItem(CLAVE_PROGRESO);
+      window.localStorage.removeItem(CLAVE_COLA);
+      window.localStorage.removeItem("rutaFrontend.ultimaClase.v1");
+    } catch (error) {
+      // Ignoramos si localStorage está bloqueado.
+    }
+  }
+
+  /**
+   * Borra del localStorage todo lo perteneciente al usuario al cerrar sesión
+   * (progreso, cola, última clase y avisos cerrados), conservando el tema.
+   */
+  function limpiarDatosUsuarioLocal(uidOpcional) {
+    const uid = uidOpcional || obtenerUsuarioIdActivo();
+    Object.keys(temporizadoresDebounce).forEach(function (k) {
+      window.clearTimeout(temporizadoresDebounce[k]);
+      delete temporizadoresDebounce[k];
+    });
+    estadoEnMemoria = crearEstadoInicial();
+    colaEnMemoria = {};
+    ultimoUsuarioSincronizado = null;
+
+    if (!disponible) {
+      return;
+    }
+    try {
+      borrarClavesAntiguasSinUid();
+      if (uid) {
+        window.localStorage.removeItem(CLAVE_PROGRESO + "." + uid);
+        window.localStorage.removeItem(CLAVE_COLA + "." + uid);
+        window.localStorage.removeItem("rutaFrontend.ultimaClase.v1." + uid);
+      }
+      // Borramos también los avisos cerrados ("alerta-cerrada:*"), conservando solo el tema.
+      const clavesABorrar = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.indexOf("alerta-cerrada:") === 0) {
+          clavesABorrar.push(k);
+        }
+      }
+      clavesABorrar.forEach(function (k) {
+        window.localStorage.removeItem(k);
+      });
+    } catch (error) {
+      // Ignoramos si el navegador restringe localStorage.
+    }
+    actualizarIndicadorSync("local");
+  }
+
   function actualizarIndicadorSync(estadoClave) {
     if (typeof document === "undefined") {
       return;
     }
+    const mostrarProgreso = puedeGuardarConPermiso();
+    const bloqueCabecera = document.getElementById("bloque-progreso-cabecera");
+    if (bloqueCabecera) {
+      bloqueCabecera.hidden = !mostrarProgreso;
+    }
+
     const indicador = document.getElementById("indicador-sincronizacion");
     if (!indicador) {
       return;
@@ -243,23 +317,38 @@
   }
 
   // ===========================================================================
-  // Lectura y escritura en localStorage (siempre dentro de try/catch)
+  // Lectura y escritura en localStorage (siempre dentro de try/catch y por <uid>)
   // ===========================================================================
 
   function cargar() {
+    borrarClavesAntiguasSinUid();
+
+    if (!puedeGuardarConPermiso()) {
+      estadoEnMemoria = crearEstadoInicial();
+      return estadoEnMemoria;
+    }
+
     if (!disponible) {
       mostrarAvisoSinStorageUnaVez();
       return estadoEnMemoria;
     }
 
+    const claveUsuario = obtenerClaveProgresoUsuario();
+    if (!claveUsuario) {
+      estadoEnMemoria = crearEstadoInicial();
+      return estadoEnMemoria;
+    }
+
     try {
-      const textoGuardado = window.localStorage.getItem(CLAVE_PROGRESO);
+      const textoGuardado = window.localStorage.getItem(claveUsuario);
       if (!textoGuardado) {
-        return crearEstadoInicial();
+        estadoEnMemoria = crearEstadoInicial();
+        return estadoEnMemoria;
       }
       const datos = JSON.parse(textoGuardado);
       if (!datos || typeof datos !== "object" || !datos.modulos || typeof datos.modulos !== "object") {
-        return crearEstadoInicial();
+        estadoEnMemoria = crearEstadoInicial();
+        return estadoEnMemoria;
       }
       asegurarEstructuraFechas(datos);
       estadoEnMemoria = datos;
@@ -284,7 +373,7 @@
     if (!estado || !estado.sesion || !estado.perfil) {
       return false;
     }
-    return estado.perfil.rol === "estudiante" || estado.perfil.rol === "mentor";
+    return estado.perfil.rol === "estudiante";
   }
 
   function guardar(datos) {
@@ -299,8 +388,13 @@
       return false;
     }
 
+    const claveUsuario = obtenerClaveProgresoUsuario();
+    if (!claveUsuario) {
+      return false;
+    }
+
     try {
-      window.localStorage.setItem(CLAVE_PROGRESO, JSON.stringify(datos));
+      window.localStorage.setItem(claveUsuario, JSON.stringify(datos));
       return true;
     } catch (error) {
       disponible = false;
@@ -324,8 +418,11 @@
 
     if (disponible) {
       try {
-        window.localStorage.removeItem(CLAVE_PROGRESO);
-        window.localStorage.removeItem(CLAVE_COLA);
+        borrarClavesAntiguasSinUid();
+        const claveP = obtenerClaveProgresoUsuario();
+        const claveC = obtenerClaveColaUsuario();
+        if (claveP) window.localStorage.removeItem(claveP);
+        if (claveC) window.localStorage.removeItem(claveC);
       } catch (error) {
         disponible = false;
         mostrarAvisoSinStorageUnaVez();
@@ -560,13 +657,21 @@
   // ===========================================================================
 
   function cargarCola() {
+    if (!puedeGuardarConPermiso()) {
+      return {};
+    }
     if (!disponible) {
       return colaEnMemoria;
     }
+    const claveCola = obtenerClaveColaUsuario();
+    if (!claveCola) {
+      return {};
+    }
     try {
-      const texto = window.localStorage.getItem(CLAVE_COLA);
+      const texto = window.localStorage.getItem(claveCola);
       if (!texto) {
-        return {};
+        colaEnMemoria = {};
+        return colaEnMemoria;
       }
       const parsed = JSON.parse(texto);
       colaEnMemoria = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
@@ -577,12 +682,19 @@
   }
 
   function guardarCola(cola) {
+    if (!puedeGuardarConPermiso()) {
+      return;
+    }
     colaEnMemoria = cola;
     if (!disponible) {
       return;
     }
+    const claveCola = obtenerClaveColaUsuario();
+    if (!claveCola) {
+      return;
+    }
     try {
-      window.localStorage.setItem(CLAVE_COLA, JSON.stringify(cola));
+      window.localStorage.setItem(claveCola, JSON.stringify(cola));
     } catch (error) {
       // Si falla localStorage, la cola queda en memoria durante esta sesión.
     }
@@ -996,6 +1108,7 @@
   }
 
   function reaccionarACambioDeSesion(estado) {
+    borrarClavesAntiguasSinUid();
     if (!estado || estado.cargando) {
       return;
     }
@@ -1008,6 +1121,8 @@
       }
     } else {
       ultimoUsuarioSincronizado = null;
+      estadoEnMemoria = crearEstadoInicial();
+      colaEnMemoria = {};
       actualizarIndicadorSync("local");
     }
   }
@@ -1396,6 +1511,10 @@
     guardar: guardar,
     obtenerModulo: obtenerModulo,
     reiniciar: reiniciar,
+    borrarClavesAntiguasSinUid: borrarClavesAntiguasSinUid,
+    limpiarDatosUsuarioLocal: limpiarDatosUsuarioLocal,
+    obtenerClaveProgresoUsuario: obtenerClaveProgresoUsuario,
+    obtenerClaveColaUsuario: obtenerClaveColaUsuario,
     estaDisponible: estaDisponible,
     mostrarAvisoSinStorageUnaVez: mostrarAvisoSinStorageUnaVez,
     obtenerTema: obtenerTema,

@@ -345,7 +345,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       version: 1,
       modulos: {
         m0: {
-          clasesVistas: { "m0-c01": true, "m0-c02": true, "m0-c03": true },
+          clasesVistas: { "m0-c00": true, "m0-c01": true, "m0-c02": true },
           practica: { "m0-p1": true },
           construye: { "0": true },
           notasClases: { "m0-c02": "Git guarda instantáneas del proyecto." }
@@ -357,9 +357,10 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     // 1. Portada para estudiante aprobado: botón "▶ Continuar: ..." y anillo con el % unificado
     const entPortada = await crearEntorno({
       rol: "estudiante",
+      uid: "est-1",
       pagina: "inicio",
       localStorageInicial: {
-        "rutaFrontend.progreso.v1": JSON.stringify(progresoLocal)
+        "rutaFrontend.progreso.v1.est-1": JSON.stringify(progresoLocal)
       }
     });
     const m0 = entPortada.window.RUTA.modulos.find((m) => m.id === "m0");
@@ -373,14 +374,15 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     assert.match(htmlPortada, /▶ Continuar:/, 'La portada debe mostrar el botón "▶ Continuar: ..."');
     assert.ok(htmlPortada.includes(pctEsperado + "%"), "La portada debe mostrar el % unificado");
 
-    // 2. Vista de módulo: barra superior y barra lateral muestran exactamente el mismo %
+    // 2. Vista de módulo como estudiante: barra superior y barra lateral muestran exactamente el mismo %
     const entModulo = await crearEntorno({
-      rol: null,
+      rol: "estudiante",
+      uid: "est-1",
       pagina: "modulo",
       search: "?id=m0&clase=m0-c03",
       incluirRenderModulo: true,
       localStorageInicial: {
-        "rutaFrontend.progreso.v1": JSON.stringify(progresoLocal)
+        "rutaFrontend.progreso.v1.est-1": JSON.stringify(progresoLocal)
       }
     });
     const htmlModulo = entModulo.document.getElementById("contenido-principal").innerHTML;
@@ -407,9 +409,9 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
           { id: "est-1", usuario_github: "salomon", nombre: "Salomón", rol: "estudiante" }
         ],
         casillas: [
+          { estudiante_id: "est-1", clave: "clase:m0-c00", marcada: true, actualizado_en: fechaMarca },
           { estudiante_id: "est-1", clave: "clase:m0-c01", marcada: true, actualizado_en: fechaMarca },
           { estudiante_id: "est-1", clave: "clase:m0-c02", marcada: true, actualizado_en: fechaMarca },
-          { estudiante_id: "est-1", clave: "clase:m0-c03", marcada: true, actualizado_en: fechaMarca },
           { estudiante_id: "est-1", clave: "m0-p1", marcada: true, actualizado_en: fechaMarca },
           { estudiante_id: "est-1", clave: "m0-r0", marcada: true, actualizado_en: fechaMarca }
         ],
@@ -456,9 +458,20 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     // Aviso con texto exacto y botón de entrar
     assert.ok(htmlAnon.includes("🔒 Entra con GitHub para guardar tu progreso"));
     assert.ok(htmlAnon.includes('data-entrar-github="true"'));
-    // Barra lateral con role="progressbar" y aria-valuenow (sin barra-progreso-compacta)
-    assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*role="progressbar"/);
-    assert.match(htmlAnon, /class="barra-progreso barra-progreso-sidebar"[^>]*aria-valuenow="0"/);
+    // Sin sesión: no muestra barra de progreso en la barra lateral
+    assert.equal(htmlAnon.includes("barra-progreso-sidebar"), false, "Sin sesión no debe mostrar barras de progreso en la barra lateral");
+
+    // Como estudiante: sí muestra la barra lateral con role="progressbar" y aria-valuenow
+    const entEstBarra = await crearEntorno({
+      rol: "estudiante",
+      uid: "est-barra",
+      pagina: "modulo",
+      search: "?id=m0&clase=m0-c00",
+      incluirRenderModulo: true
+    });
+    const htmlEstBarra = entEstBarra.document.getElementById("contenido-principal").innerHTML;
+    assert.match(htmlEstBarra, /class="barra-progreso barra-progreso-sidebar"[^>]*role="progressbar"/);
+    assert.match(htmlEstBarra, /class="barra-progreso barra-progreso-sidebar"[^>]*aria-valuenow="0"/);
 
     // 2. Sin sesión viendo sección práctica de m0 (m0-c09) → checkboxes deshabilitados
     const entPractica = await crearEntorno({
@@ -583,7 +596,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     // 4. Ni m0 ni m0e muestran formulario de entrega por PR; ambos muestran comoEntregar
     for (const [modId, claseConstruye] of [["m0", "m0-c10"], ["m0e", "m0e-c10"]]) {
       const entC = await crearEntorno({
-        rol: "estudiante",
+        rol: "mentor",
         pagina: "modulo",
         search: `?id=${modId}&clase=${claseConstruye}`,
         incluirRenderModulo: true

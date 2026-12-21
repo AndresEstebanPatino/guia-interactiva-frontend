@@ -184,13 +184,12 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
   });
 
   it("el upsert de entregas nunca envía estado, comentario_mentor, version ni enviada_en", async () => {
-    const { window, supabaseFalso } = await crearEntorno({ rol: "estudiante" });
+    const { window, supabaseFalso } = await crearEntorno({ rol: "estudiante", uid: "est-1" });
     supabaseFalso.limpiarLlamadas();
 
-    const res = await window.PROYECTOS.enviarEntregaProyecto("m2", {
-      url_repo: "https://github.com/salomon/todo-sobre-cafe",
-      url_demo: "https://salomon.github.io/todo-sobre-cafe/",
-      mensaje: "Listo, pasó el validador W3C",
+    const res = await window.PROYECTOS.enviarEntregaProyecto("m0", {
+      url_repo: "https://github.com/salomon",
+      mensaje: "Listo, cuenta de GitHub creada",
       // Campos maliciosos que nunca deben pasar al payload
       estado: "aprobada",
       comentario_mentor: "Me auto-apruebo",
@@ -202,9 +201,8 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
     const llamada = supabaseFalso.llamadas.find((c) => c.tabla === "entregas" && c.operacion === "upsert");
     assert.ok(llamada, "Debe hacer upsert en entregas");
     assert.equal(llamada.onConflict, "estudiante_id,modulo_id");
-    assert.equal(llamada.datos.url_repo, "https://github.com/salomon/todo-sobre-cafe");
-    assert.equal(llamada.datos.url_demo, "https://salomon.github.io/todo-sobre-cafe/");
-    assert.equal(llamada.datos.mensaje, "Listo, pasó el validador W3C");
+    assert.equal(llamada.datos.url_repo, "https://github.com/salomon");
+    assert.equal(llamada.datos.mensaje, "Listo, cuenta de GitHub creada");
 
     assert.equal("estado" in llamada.datos, false);
     assert.equal("comentario_mentor" in llamada.datos, false);
@@ -236,7 +234,7 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
 
   it("la sección CONSTRUYE de los módulos ya no tiene el formulario de PR y enlaza a proyecto.html", async () => {
     const { window } = await crearEntorno({
-      rol: "estudiante",
+      rol: "mentor",
       pagina: "modulo",
       search: "?id=m2&clase=m2-c06",
       incluirRenderModulo: true
@@ -316,14 +314,14 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
       rol: "estudiante",
       uid: "est-1",
       pagina: "proyecto",
-      search: "?id=m2",
+      search: "?id=m0",
       incluirVistaProyectos: true,
       tablas: {
         entregas: [
-          { estudiante_id: "est-1", modulo_id: "m2", estado: "en_revision", version: 1, enviada_en: "2026-12-21T10:00:00Z" }
+          { estudiante_id: "est-1", modulo_id: "m0", estado: "en_revision", version: 1, enviada_en: "2026-12-21T10:00:00Z" }
         ],
         validaciones_competencia: [
-          { estudiante_id: "est-1", modulo_id: "m2", competencia_id: "c2", nivel: "logrado", validada: true, comentario: "Parcial" }
+          { estudiante_id: "est-1", modulo_id: "m0", competencia_id: "c1", nivel: "logrado", validada: true, comentario: "Parcial" }
         ]
       }
     });
@@ -336,14 +334,14 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
       rol: "estudiante",
       uid: "est-1",
       pagina: "proyecto",
-      search: "?id=m2",
+      search: "?id=m0",
       incluirVistaProyectos: true,
       tablas: {
         entregas: [
-          { estudiante_id: "est-1", modulo_id: "m2", estado: "aprobada", version: 2, enviada_en: "2026-12-21T10:00:00Z" }
+          { estudiante_id: "est-1", modulo_id: "m0", estado: "aprobada", version: 2, enviada_en: "2026-12-21T10:00:00Z" }
         ],
         validaciones_competencia: [
-          { estudiante_id: "est-1", modulo_id: "m2", competencia_id: "c2", nivel: "destacado", validada: true, comentario: "Excelente HTML semántico" }
+          { estudiante_id: "est-1", modulo_id: "m0", competencia_id: "c1", nivel: "destacado", validada: true, comentario: "Excelente perfil de GitHub" }
         ]
       }
     });
@@ -351,7 +349,7 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
     const htmlAprob = entAprob.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlAprob.includes("✅ Proyecto aprobado"));
     assert.ok(htmlAprob.includes("✅ Validada"));
-    assert.ok(htmlAprob.includes("Excelente HTML semántico"));
+    assert.ok(htmlAprob.includes("Excelente perfil de GitHub"));
   });
 
   it("clasesRequeridasProyecto, faltantesParaEntregar y puedeEntregar cubren opcionales, construye en medio y mentor bloqueado", async () => {
@@ -458,7 +456,11 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
     assert.match(htmlFaltan, /id="boton-enviar-proyecto"[^>]*aria-disabled="true"/);
     assert.match(htmlFaltan, /id="boton-enviar-proyecto"[^>]*aria-describedby=/);
 
-    // 2. Estudiante con todas las clases requeridas vistas en m0e
+    // 2. Estudiante con m0 completo + entregado y todas las clases requeridas vistas en m0e
+    const clasesM0Todas = {};
+    ["m0-c00", "m0-c01", "m0-c02", "m0-c03", "m0-c04", "m0-c05", "m0-c06", "m0-c07", "m0-c09", "m0-c10", "m0-c11", "m0-c12", "m0-c13"].forEach((id) => {
+      clasesM0Todas[id] = true;
+    });
     const clasesM0e = {};
     ["m0e-c01", "m0e-c02", "m0e-c03", "m0e-c04", "m0e-c05", "m0e-c06", "m0e-c07", "m0e-c08", "m0e-c09"].forEach((id) => {
       clasesM0e[id] = true;
@@ -470,13 +472,22 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
       search: "?id=m0e",
       incluirVistaProyectos: true,
       localStorageInicial: {
-        "rutaFrontend.progreso.v1": JSON.stringify({
+        "rutaFrontend.progreso.v1.est-1": JSON.stringify({
           version: 1,
-          modulos: { m0e: { clasesVistas: clasesM0e } },
+          modulos: {
+            m0: { clasesVistas: clasesM0Todas },
+            m0e: { clasesVistas: clasesM0e }
+          },
           fechas: { casillas: {}, respuestas: {}, autoevaluaciones: {} }
         })
+      },
+      tablas: {
+        entregas: [
+          { estudiante_id: "est-1", modulo_id: "m0", estado: "enviada", version: 1, enviada_en: "2026-12-21T10:00:00Z" }
+        ]
       }
     });
+    await entListo.esperarMicrotareas(60);
     const htmlListo = entListo.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlListo.includes("✅ Viste todas las clases de este proyecto"));
     assert.ok(htmlListo.includes("Confirmo que vi todas las clases y que mi proyecto cumple la lista de comprobación"));
@@ -539,15 +550,21 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
       pagina: "proyectos",
       incluirVistaProyectos: true,
       localStorageInicial: {
-        "rutaFrontend.progreso.v1": JSON.stringify({
+        "rutaFrontend.progreso.v1.est-1": JSON.stringify({
           version: 1,
-          modulos: { m0e: { clasesVistas: clasesM0e } },
+          modulos: { m0: { clasesVistas: clasesM0Todas }, m0e: { clasesVistas: clasesM0e } },
           fechas: { casillas: {}, respuestas: {}, autoevaluaciones: {} }
         })
+      },
+      tablas: {
+        entregas: [
+          { estudiante_id: "est-1", modulo_id: "m0", estado: "enviada", version: 1, enviada_en: "2026-12-21T10:00:00Z" }
+        ]
       }
     });
+    await entEstProys.esperarMicrotareas(60);
     const htmlEstProys = entEstProys.document.getElementById("contenido-principal").innerHTML;
-    assert.ok(htmlEstProys.includes("📚 Faltan 9 clases"), "proyectos.html debe mostrar cuántas clases faltan en m0");
     assert.ok(htmlEstProys.includes("🟢 Listo para entregar"), "proyectos.html debe mostrar Listo para entregar en m0e");
+    assert.ok(htmlEstProys.includes("Este módulo se desbloquea cuando completes"), "proyectos.html debe mostrar candado de progresión en m1");
   });
 });

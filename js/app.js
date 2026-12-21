@@ -68,6 +68,13 @@
 
   let entregasUsuarioMapa = {};
   let validacionesUsuarioLista = [];
+  let resumenMentorPortada = {
+    cargado: false,
+    porRevisar: 0,
+    pendientes: 0,
+    inactivos: 0,
+    totalEstudiantes: 0
+  };
 
   // Plantilla semanal lista para copiar desde bitacora.html (coincide con plantillas/bitacora-semana.md).
   const PLANTILLA_BITACORA_TEXTO = `# Bitácora — Semana [N]: [Nombre del módulo]
@@ -160,6 +167,118 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     }, 30);
   }
 
+  /**
+   * Muestra un toast amable ante un error inesperado de Supabase, registrando
+   * el detalle técnico solo en consola. Si es 401/JWT vencido, marca la sesión
+   * como caducada para ofrecer "Volver a entrar".
+   */
+  function notificarErrorSupabase(errorTecnico, mensajeAmable) {
+    if (errorTecnico) {
+      console.warn("[Supabase] Error inesperado:", errorTecnico);
+    }
+    const textoErr = errorTecnico && (errorTecnico.message || String(errorTecnico));
+    if (
+      (errorTecnico && (errorTecnico.status === 401 || errorTecnico.code === "PGRST301")) ||
+      /jwt expired|invalid jwt|401/i.test(textoErr || "")
+    ) {
+      if (window.SESION && typeof window.SESION.marcarSesionCaducada === "function") {
+        window.SESION.marcarSesionCaducada();
+      }
+      return;
+    }
+    if (window.TOASTS && typeof window.TOASTS.mostrar === "function") {
+      window.TOASTS.mostrar({
+        tipo: "error",
+        mensaje: mensajeAmable || "Ocurrió un inconveniente al conectar con el servidor. Intenta de nuevo."
+      });
+    }
+  }
+
+  /**
+   * Pinta las alertas globales de toda la aplicación en `#zona-alertas-globales`:
+   * - Banner sin conexión (mientras navigator.onLine sea false)
+   * - Aviso si se abrió con file://
+   * - Sesión caducada (con botón "Volver a entrar")
+   * - Cuenta recién aprobada (cerrable con clave "bienvenida-aprobada")
+   */
+  function pintarAlertasGlobales() {
+    const zona = document.getElementById("zona-alertas-globales");
+    if (!zona || !window.ALERTAS) {
+      return;
+    }
+    zona.textContent = "";
+
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const rolActual = ACCESO ? ACCESO.obtenerRol(estadoSesion) : "sin_sesion";
+
+    // 1. Sin conexión
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const alertaOff = window.ALERTAS.crear({
+        id: "alerta-sin-conexion",
+        tipo: "aviso",
+        titulo: "Sin conexión",
+        mensaje: "Estás sin conexión: lo que hagas se guardará al reconectar"
+      });
+      if (alertaOff) {
+        alertaOff.classList.add("alerta-banner-offline");
+        zona.appendChild(alertaOff);
+      }
+    }
+
+    // 2. Abierto con file://
+    if (estadoSesion && estadoSesion.esFile) {
+      const alertaFile = window.ALERTAS.crear({
+        id: "alerta-protocolo-file",
+        tipo: "info",
+        titulo: "Archivo local detectado",
+        mensaje: "Para iniciar sesión abre la guía con Live Server o desde GitHub Pages"
+      });
+      if (alertaFile) {
+        zona.appendChild(alertaFile);
+      }
+    }
+
+    // 3. Sesión caducada
+    if (estadoSesion && estadoSesion.sesionCaducada) {
+      const alertaCaducada = window.ALERTAS.crear({
+        id: "alerta-sesion-caducada",
+        tipo: "aviso",
+        titulo: "Tu sesión caducó",
+        mensaje: "Vuelve a iniciar sesión para seguir guardando tu progreso y entregas.",
+        accion: {
+          texto: "Volver a entrar",
+          alHacerClic: function () {
+            if (window.SESION && typeof window.SESION.entrarConGitHub === "function") {
+              window.SESION.entrarConGitHub();
+            }
+          }
+        }
+      });
+      if (alertaCaducada) {
+        zona.appendChild(alertaCaducada);
+      }
+    }
+
+    // 4. Cuenta recién aprobada (primera vez como estudiante, cerrable)
+    if (rolActual === "estudiante") {
+      const alertaBienvenida = window.ALERTAS.crear({
+        id: "alerta-bienvenida-aprobada",
+        tipo: "exito",
+        titulo: "¡Tu cuenta fue aprobada!",
+        mensaje: "Ya tienes acceso a toda la ruta y tu avance se guarda en la nube.",
+        accion: {
+          texto: "Empieza por Prepara tu computador →",
+          href: "modulo.html?id=m0e"
+        },
+        cerrable: true,
+        clave: "bienvenida-aprobada"
+      });
+      if (alertaBienvenida) {
+        zona.appendChild(alertaBienvenida);
+      }
+    }
+  }
+
   function obtenerNombreCompetencia(idCompetencia) {
     if (!RUTA || !Array.isArray(RUTA.competencias)) {
       return idCompetencia;
@@ -178,7 +297,13 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
   }
 
   function actualizarCabeceraProgreso() {
-    if (!RUTA || !Array.isArray(RUTA.modulos)) {
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const mostrarProgreso = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const bloqueCabecera = document.getElementById("bloque-progreso-cabecera");
+    if (bloqueCabecera) {
+      bloqueCabecera.hidden = !mostrarProgreso;
+    }
+    if (!mostrarProgreso || !RUTA || !Array.isArray(RUTA.modulos)) {
       return;
     }
     const global = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosProgreso);
@@ -262,6 +387,71 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     });
     entregasUsuarioMapa = nuevoMapa;
     return { data: entregasUsuarioMapa, error: null };
+  }
+
+  async function cargarResumenMentorPortada() {
+    if (!window.SESION || !window.SESION.obtenerCliente()) {
+      return;
+    }
+    const estadoSesion = window.SESION.obtenerEstado();
+    if (!ACCESO || !ACCESO.esMentor(estadoSesion)) {
+      return;
+    }
+    const cliente = window.SESION.obtenerCliente();
+    const [resPerfiles, resCasillas, resEntregas, resMensajes] = await Promise.all([
+      cliente.from("perfiles").select("id, rol"),
+      cliente.from("casillas").select("estudiante_id, actualizado_en"),
+      cliente.from("entregas").select("estudiante_id, modulo_id, estado, enviada_en, actualizado_en"),
+      cliente.from("mensajes_entrega").select("estudiante_id, creado_en")
+    ]);
+
+    if (resPerfiles.error || resEntregas.error) {
+      return;
+    }
+
+    const perfiles = resPerfiles.data || [];
+    const estudiantes = perfiles.filter(function (p) { return p.rol === "estudiante"; });
+    const pendientes = perfiles.filter(function (p) { return p.rol === "pendiente"; }).length;
+    const entregas = resEntregas.data || [];
+    const porRevisar = entregas.filter(function (e) { return e.estado === "enviada"; }).length;
+
+    let inactivos = 0;
+    if (window.MENTOR_DATOS) {
+      const casPorEst = {};
+      (resCasillas.data || []).forEach(function (c) {
+        if (!casPorEst[c.estudiante_id]) casPorEst[c.estudiante_id] = [];
+        casPorEst[c.estudiante_id].push(c);
+      });
+      const entPorEst = {};
+      entregas.forEach(function (e) {
+        if (!entPorEst[e.estudiante_id]) entPorEst[e.estudiante_id] = [];
+        entPorEst[e.estudiante_id].push(e);
+      });
+      const msgPorEst = {};
+      (resMensajes.data || []).forEach(function (m) {
+        if (!msgPorEst[m.estudiante_id]) msgPorEst[m.estudiante_id] = [];
+        msgPorEst[m.estudiante_id].push(m);
+      });
+      estudiantes.forEach(function (est) {
+        const act = window.MENTOR_DATOS.ultimaActividad(
+          casPorEst[est.id] || [],
+          [],
+          entPorEst[est.id] || [],
+          msgPorEst[est.id] || []
+        );
+        if (act.inactivoMasDe3Dias) {
+          inactivos += 1;
+        }
+      });
+    }
+
+    resumenMentorPortada = {
+      cargado: true,
+      porRevisar: porRevisar,
+      pendientes: pendientes,
+      inactivos: inactivos,
+      totalEstudiantes: estudiantes.length
+    };
   }
 
   async function guardarEntregaModulo(moduloId, urlPr, urlDemo) {
@@ -441,9 +631,61 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     `;
   }
 
+  function pintarPortadaMentor() {
+    const r = resumenMentorPortada;
+    const modulosLinksHtml = RUTA.modulos
+      .map(function (m) {
+        return `<a class="etiqueta etiqueta-primaria" style="text-decoration:none;" href="modulo.html?id=${encodeURIComponent(m.id)}">${escaparHtml(m.emoji)} ${escaparHtml(m.id)} · ${escaparHtml(m.titulo)}</a>`;
+      })
+      .join("");
+
+    contenedorPrincipal.innerHTML = `
+      <section class="hero" aria-labelledby="titulo-portada">
+        <span class="etiqueta etiqueta-acento">🧑‍🏫 Vista de mentor</span>
+        <h1 id="titulo-portada" style="margin-top: 0.55rem;">Resumen de tus estudiantes</h1>
+        <p style="margin-bottom: 1rem;">
+          Tienes ${r.totalEstudiantes} ${r.totalEstudiantes === 1 ? "estudiante activo" : "estudiantes activos"} en la ruta. Desde aquí ves qué necesita tu atención hoy.
+        </p>
+        <div class="grupo-acciones">
+          <a class="boton boton-primario" href="mentor.html">Abrir panel del mentor →</a>
+          <a class="boton boton-secundario" href="proyectos.html">Ver proyectos</a>
+        </div>
+      </section>
+
+      <section class="seccion-bloque" aria-label="Resumen de pendientes del mentor">
+        <div class="resumen-metricas">
+          <a class="metrica" style="text-decoration:none;" href="mentor.html">
+            <span class="metrica-valor">📥 ${r.porRevisar}</span>
+            <span class="metrica-etiqueta">${r.porRevisar === 1 ? "1 entrega por revisar" : r.porRevisar + " entregas por revisar"}</span>
+          </a>
+          <a class="metrica" style="text-decoration:none;" href="mentor.html">
+            <span class="metrica-valor">👤 ${r.pendientes}</span>
+            <span class="metrica-etiqueta">${r.pendientes === 1 ? "1 estudiante espera aprobación" : r.pendientes + " estudiantes esperan aprobación"}</span>
+          </a>
+          <a class="metrica" style="text-decoration:none;" href="mentor.html">
+            <span class="metrica-valor">⚠️ ${r.inactivos}</span>
+            <span class="metrica-etiqueta">${r.inactivos === 1 ? "1 estudiante > 3 días sin actividad" : r.inactivos + " estudiantes > 3 días sin actividad"}</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="seccion-bloque tarjeta" aria-labelledby="titulo-consulta-modulos">
+        <h2 id="titulo-consulta-modulos">Consultar módulos de la guía</h2>
+        <p style="color: var(--color-texto-secundario);">Como mentor puedes entrar a cualquier módulo y clase sin bloqueo de progresión.</p>
+        <div class="lista-chips-competencias">${modulosLinksHtml}</div>
+      </section>
+    `;
+  }
+
   function pintarPortada() {
     const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
-    const rolActual = ACCESO ? ACCESO.obtenerRol(estadoSesion) : "estudiante";
+    if (ACCESO && ACCESO.esMentor(estadoSesion)) {
+      pintarPortadaMentor();
+      return;
+    }
+
+    const rolActual = ACCESO ? ACCESO.obtenerRol(estadoSesion) : "sin_sesion";
+    const esEstudiante = rolActual === "estudiante";
     const global = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosProgreso);
     const recomendada = encontrarModuloRecomendado(estadoSesion);
 
@@ -474,25 +716,32 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       .map(function (modulo) {
         const avance = PROGRESO.calcularAvanceModulo(modulo, datosProgreso);
         const esActivo = avance.listoParaCursar;
-        const desbloqueado = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
-        const esRecomendada = desbloqueado && recomendada && recomendada.id === modulo.id;
+        const permitidoPorRol = ACCESO ? ACCESO.puedeVerModulo(modulo.id, estadoSesion) : true;
+        const bloqueoProgresion =
+          esEstudiante && permitidoPorRol && window.PROGRESION
+            ? window.PROGRESION.detalleBloqueoModulo(modulo.id, datosProgreso, entregasUsuarioMapa)
+            : { bloqueado: false };
+        const desbloqueado = permitidoPorRol && !bloqueoProgresion.bloqueado;
+        const esRecomendada = esEstudiante && desbloqueado && recomendada && recomendada.id === modulo.id;
 
         const clasesItem = [
           "etapa-mapa",
           !desbloqueado ? "etapa-mapa-bloqueada" : "",
           esRecomendada ? "etapa-mapa-recomendada" : "",
-          desbloqueado && avance.terminado ? "etapa-mapa-completada" : "",
+          esEstudiante && desbloqueado && avance.terminado ? "etapa-mapa-completada" : "",
           desbloqueado && !esActivo ? "etapa-mapa-borrador" : ""
         ]
           .filter(Boolean)
           .join(" ");
 
         let badgeEstado = "";
-        if (!desbloqueado) {
+        if (!permitidoPorRol) {
           badgeEstado = `<span class="etiqueta etiqueta-pendiente">🔒 Bloqueado</span>`;
+        } else if (bloqueoProgresion.bloqueado) {
+          badgeEstado = `<span class="etiqueta etiqueta-pendiente">🔒 Completa el módulo anterior</span>`;
         } else if (esRecomendada) {
           badgeEstado = `<span class="etiqueta etiqueta-acento">Recomendada ahora</span>`;
-        } else if (avance.terminado) {
+        } else if (esEstudiante && avance.terminado) {
           badgeEstado = `<span class="etiqueta etiqueta-primaria">Completada</span>`;
         } else if (!esActivo) {
           badgeEstado = `<span class="etiqueta etiqueta-pendiente">En preparación</span>`;
@@ -500,26 +749,31 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
           badgeEstado = `<span class="etiqueta etiqueta-neutra">${modulo.duracionHoras} h aprox.</span>`;
         }
 
-        const textoAccion = !desbloqueado
+        const textoAccion = !permitidoPorRol
           ? `<span class="etapa-nota-bloqueo"><span aria-hidden="true">🔒</span> Se desbloquea al completar el reto de GitHub</span>`
-          : `<span class="etapa-accion">${
-              !esActivo
-                ? "Abrir vista previa →"
-                : avance.completadas === 0
-                  ? "Empezar por el Reto →"
-                  : avance.terminado
-                    ? "Repasar etapa →"
-                    : "Continuar etapa →"
-            }</span>`;
+          : bloqueoProgresion.bloqueado
+            ? `<span class="etapa-nota-bloqueo">${escaparHtml(bloqueoProgresion.mensaje)}</span>`
+            : `<span class="etapa-accion">${
+                !esActivo
+                  ? "Abrir vista previa →"
+                  : !esEstudiante || avance.completadas === 0
+                    ? "Empezar por el Reto →"
+                    : avance.terminado
+                      ? "Repasar etapa →"
+                      : "Continuar etapa →"
+              }</span>`;
 
-        const anilloHtml = construirAnilloProgreso(
-          avance.porcentaje,
-          "Progreso de " + modulo.titulo + ": " + avance.porcentaje + " por ciento"
-        );
+        // Sin sesión o pendiente: NO se muestran anillos de progreso.
+        const anilloHtml = esEstudiante
+          ? construirAnilloProgreso(
+              avance.porcentaje,
+              "Progreso de " + modulo.titulo + ": " + avance.porcentaje + " por ciento"
+            )
+          : "";
 
         const hitoIcono = desbloqueado ? escaparHtml(modulo.emoji) : "🔒";
 
-        const entregaModulo = entregasUsuarioMapa[modulo.id];
+        const entregaModulo = esEstudiante ? entregasUsuarioMapa[modulo.id] : null;
         const badgeEntregaMapa =
           desbloqueado && entregaModulo
             ? `<span class="etiqueta ${obtenerEstadoEntregaInfo(entregaModulo.estado).clase} mini-estado-entrega">${escaparHtml(obtenerEstadoEntregaInfo(entregaModulo.estado).texto)}</span>`
@@ -551,9 +805,8 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       })
       .join("");
 
-    const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
     const continuar =
-      window.CLASES && window.RUTA_CLASES
+      esEstudiante && window.CLASES && window.RUTA_CLASES
         ? window.CLASES.obtenerClaseParaContinuar(
             RUTA.modulos,
             window.RUTA_CLASES,
@@ -573,7 +826,7 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       ? "▶ Continuar: " + continuar.clase.titulo
       : "Seguir en Semana " + recomendada.semana;
 
-    const bloqueHeroHtml = puedeGuardar
+    const bloqueHeroHtml = esEstudiante
       ? `
         <section class="hero portada-continuar-compacta" aria-labelledby="titulo-portada">
           <div class="portada-continuar-fila">
@@ -635,53 +888,99 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
         </section>
       `;
 
+    const seccionProgresoGlobalHtml = esEstudiante
+      ? `
+        <section class="seccion-bloque" aria-labelledby="titulo-progreso-global">
+          <div class="seccion-cabecera">
+            <h2 id="titulo-progreso-global">Tu progreso en el viaje</h2>
+            <p>Se calcula según las casillas completadas en los módulos habilitados (${global.modulosActivos} de ${global.totalModulos}).</p>
+          </div>
+
+          <div class="tarjeta" style="margin-bottom: 1rem;">
+            <div class="modulo-progreso-fila" style="margin-bottom: 0.5rem;">
+              <strong>Avance global de la ruta</strong>
+              <span><strong>${global.porcentaje}%</strong> (${global.casillasMarcadas} de ${global.casillasTotales} casillas)</span>
+            </div>
+            <div
+              class="barra-progreso barra-progreso-grande"
+              role="progressbar"
+              aria-label="Progreso global de la ruta"
+              aria-valuenow="${global.porcentaje}"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <div class="barra-progreso-relleno" style="width: ${global.porcentaje}%;"></div>
+            </div>
+          </div>
+
+          <div class="resumen-metricas">
+            <div class="metrica">
+              <span class="metrica-valor">${global.porcentaje}%</span>
+              <span class="metrica-etiqueta">Progreso global</span>
+            </div>
+            <div class="metrica">
+              <span class="metrica-valor">${global.casillasMarcadas} / ${global.casillasTotales}</span>
+              <span class="metrica-etiqueta">Casillas completadas</span>
+            </div>
+            <div class="metrica">
+              <span class="metrica-valor">${global.modulosCompletados} / ${global.modulosActivos}</span>
+              <span class="metrica-etiqueta">Módulos al 100 %</span>
+            </div>
+          </div>
+        </section>
+      `
+      : "";
+
+    const seccionGestionProgresoHtml = esEstudiante
+      ? `
+        <section class="seccion-bloque tarjeta" aria-labelledby="titulo-gestion-progreso">
+          <h2 id="titulo-gestion-progreso">Guardar, mover o reiniciar tu progreso</h2>
+          <p>
+            Tu avance se guarda en la nube y en tu caché personal. Si quieres una copia de respaldo,
+            expórtalo como archivo <code>.json</code> e impórtalo cuando lo necesites.
+          </p>
+
+          <div class="grupo-acciones">
+            <button type="button" class="boton boton-secundario" id="boton-exportar-progreso">
+              Exportar mi progreso
+            </button>
+            <button type="button" class="boton boton-sutil" id="boton-importar-progreso">
+              Importar progreso
+            </button>
+            <input
+              type="file"
+              id="input-importar-progreso"
+              accept=".json,application/json"
+              class="solo-lectores"
+              aria-label="Seleccionar archivo JSON de progreso para importar"
+            >
+            <button type="button" class="boton boton-peligro" id="boton-pedir-reinicio">
+              Reiniciar progreso
+            </button>
+          </div>
+
+          <div id="estado-gestion-progreso" class="estado-guardado" aria-live="polite"></div>
+
+          <div id="caja-confirmar-reinicio" class="confirmacion-reinicio" hidden>
+            <p><strong>¿Seguro que quieres borrar todo tu progreso guardado?</strong> Se eliminarán las casillas, notas y autoevaluaciones locales (no afecta nada en GitHub).</p>
+            <div class="grupo-acciones">
+              <button type="button" class="boton boton-peligro" id="boton-confirmar-reinicio">Sí, reiniciar todo</button>
+              <button type="button" class="boton boton-sutil" id="boton-cancelar-reinicio">Cancelar</button>
+            </div>
+          </div>
+        </section>
+      `
+      : "";
+
     contenedorPrincipal.innerHTML = `
       ${bloquePendienteHtml}
       ${bloqueHeroHtml}
-
-      <section class="seccion-bloque" aria-labelledby="titulo-progreso-global">
-        <div class="seccion-cabecera">
-          <h2 id="titulo-progreso-global">Tu progreso en el viaje</h2>
-          <p>Se calcula según las casillas completadas en los módulos habilitados (${global.modulosActivos} de ${global.totalModulos}).</p>
-        </div>
-
-        <div class="tarjeta" style="margin-bottom: 1rem;">
-          <div class="modulo-progreso-fila" style="margin-bottom: 0.5rem;">
-            <strong>Avance global de la ruta</strong>
-            <span><strong>${global.porcentaje}%</strong> (${global.casillasMarcadas} de ${global.casillasTotales} casillas)</span>
-          </div>
-          <div
-            class="barra-progreso barra-progreso-grande"
-            role="progressbar"
-            aria-label="Progreso global de la ruta"
-            aria-valuenow="${global.porcentaje}"
-            aria-valuemin="0"
-            aria-valuemax="100"
-          >
-            <div class="barra-progreso-relleno" style="width: ${global.porcentaje}%;"></div>
-          </div>
-        </div>
-
-        <div class="resumen-metricas">
-          <div class="metrica">
-            <span class="metrica-valor">${global.porcentaje}%</span>
-            <span class="metrica-etiqueta">Progreso global</span>
-          </div>
-          <div class="metrica">
-            <span class="metrica-valor">${global.casillasMarcadas} / ${global.casillasTotales}</span>
-            <span class="metrica-etiqueta">Casillas completadas</span>
-          </div>
-          <div class="metrica">
-            <span class="metrica-valor">${global.modulosCompletados} / ${global.modulosActivos}</span>
-            <span class="metrica-etiqueta">Módulos al 100 %</span>
-          </div>
-        </div>
-      </section>
+      ${seccionProgresoGlobalHtml}
 
       <section class="seccion-bloque" aria-labelledby="titulo-mapa">
         <div class="seccion-cabecera">
           <h2 id="titulo-mapa">Mapa de la ruta (${RUTA.modulos.length} etapas)</h2>
-          <p>Todas las etapas están abiertas para explorar, pero destacamos tu siguiente etapa recomendada.</p>
+          <p>${esEstudiante ? "Avanza etapa por etapa: completa las clases y entrega el proyecto de cada módulo para abrir el siguiente." : "Explora el recorrido de 8 semanas. Inicia sesión con GitHub para activar tu avance."}</p>
         </div>
         <ol class="mapa-ruta">
           ${etapasMapaHtml}
@@ -705,45 +1004,12 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
         </ul>
       </section>
 
-      <section class="seccion-bloque tarjeta" aria-labelledby="titulo-gestion-progreso">
-        <h2 id="titulo-gestion-progreso">Guardar, mover o reiniciar tu progreso</h2>
-        <p>
-          Tu avance se guarda en este navegador. Si vas a cambiar de computador o quieres enviarle tu avance
-          al mentor, expórtalo como archivo <code>.json</code> e impórtalo cuando lo necesites.
-        </p>
-
-        <div class="grupo-acciones">
-          <button type="button" class="boton boton-secundario" id="boton-exportar-progreso">
-            Exportar mi progreso
-          </button>
-          <button type="button" class="boton boton-sutil" id="boton-importar-progreso">
-            Importar progreso
-          </button>
-          <input
-            type="file"
-            id="input-importar-progreso"
-            accept=".json,application/json"
-            class="solo-lectores"
-            aria-label="Seleccionar archivo JSON de progreso para importar"
-          >
-          <button type="button" class="boton boton-peligro" id="boton-pedir-reinicio">
-            Reiniciar progreso
-          </button>
-        </div>
-
-        <div id="estado-gestion-progreso" class="estado-guardado" aria-live="polite"></div>
-
-        <div id="caja-confirmar-reinicio" class="confirmacion-reinicio" hidden>
-          <p><strong>¿Seguro que quieres borrar todo tu progreso guardado?</strong> Se eliminarán las casillas, notas y autoevaluaciones de este navegador (no afecta nada en GitHub).</p>
-          <div class="grupo-acciones">
-            <button type="button" class="boton boton-peligro" id="boton-confirmar-reinicio">Sí, reiniciar todo</button>
-            <button type="button" class="boton boton-sutil" id="boton-cancelar-reinicio">Cancelar</button>
-          </div>
-        </div>
-      </section>
+      ${seccionGestionProgresoHtml}
     `;
 
-    conectarGestionProgreso();
+    if (esEstudiante) {
+      conectarGestionProgreso();
+    }
     if (ACCESO) {
       ACCESO.conectarAccionesAcceso(contenedorPrincipal);
     }
@@ -1143,6 +1409,17 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     }
 
     actualizarCabeceraProgreso();
+    pintarAlertasGlobales();
+
+    window.addEventListener("offline", function () {
+      pintarAlertasGlobales();
+    });
+    window.addEventListener("online", function () {
+      pintarAlertasGlobales();
+      if (window.TOASTS && typeof window.TOASTS.mostrar === "function") {
+        window.TOASTS.mostrar({ tipo: "exito", mensaje: "Conexión recuperada" });
+      }
+    });
 
     const pagina = contenedorPrincipal ? contenedorPrincipal.getAttribute("data-pagina") : "";
 
@@ -1159,15 +1436,37 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
 
     pintarPaginaActual();
 
+    // Si la sesión ya estaba resuelta al iniciar app.js, disparamos la carga de datos de portada/competencias.
+    const estadoInicialSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    if (estadoInicialSesion && estadoInicialSesion.sesion && !estadoInicialSesion.cargando) {
+      if (ACCESO && ACCESO.esMentor(estadoInicialSesion) && pagina === "inicio") {
+        cargarResumenMentorPortada().then(function () {
+          pintarPaginaActual();
+        });
+      } else if (pagina === "inicio" || pagina === "competencias") {
+        Promise.all([cargarEntregasUsuario(), cargarValidacionesUsuario()]).then(function () {
+          pintarPaginaActual();
+        });
+      }
+    }
+
     // Al cambiar la sesión o cargarse el rol desde Supabase, refrescamos las vistas dependientes de rol.
     if (window.SESION && typeof window.SESION.suscribirse === "function") {
       window.SESION.suscribirse(function (estado) {
+        datosProgreso = PROGRESO.cargar();
         actualizarCabeceraProgreso();
+        pintarAlertasGlobales();
         if (pagina === "inicio" || pagina === "competencias") {
           if (estado && estado.sesion && !estado.cargando) {
-            Promise.all([cargarEntregasUsuario(), cargarValidacionesUsuario()]).then(function () {
-              pintarPaginaActual();
-            });
+            if (ACCESO && ACCESO.esMentor(estado) && pagina === "inicio") {
+              cargarResumenMentorPortada().then(function () {
+                pintarPaginaActual();
+              });
+            } else {
+              Promise.all([cargarEntregasUsuario(), cargarValidacionesUsuario()]).then(function () {
+                pintarPaginaActual();
+              });
+            }
           } else {
             entregasUsuarioMapa = {};
             validacionesUsuarioLista = [];
@@ -1202,12 +1501,17 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
     formatearTextoSeguro: formatearTextoSeguro,
     esUrlWebValida: esUrlWebValida,
     anunciar: anunciar,
+    notificarErrorSupabase: notificarErrorSupabase,
+    pintarAlertasGlobales: pintarAlertasGlobales,
     obtenerNombreCompetencia: obtenerNombreCompetencia,
     obtenerNombreNivel: obtenerNombreNivel,
     actualizarCabeceraProgreso: actualizarCabeceraProgreso,
     copiarAlPortapapeles: copiarAlPortapapeles,
     obtenerEstadoProgreso: obtenerEstadoProgreso,
-    guardarEstadoProgreso: guardarEstadoProgreso
+    guardarEstadoProgreso: guardarEstadoProgreso,
+    obtenerEntregasUsuarioMapa: function () {
+      return entregasUsuarioMapa;
+    }
   };
 
   iniciar();
