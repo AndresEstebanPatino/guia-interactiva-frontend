@@ -16,6 +16,16 @@
   const CLAVE_ULTIMA_CLASE = "rutaFrontend.ultimaClase.v1";
   const HOST_YOUTUBE_NOCOOKIE = "https://www.youtube-nocookie.com";
   const UMBRAL_VISUALIZACION_DEFECTO = 0.8;
+  const TIPOS_CLASE_VALIDOS = [
+    "bienvenida",
+    "video",
+    "seccion",
+    "lectura",
+    "documentacion",
+    "curso",
+    "juego",
+    "video-enlace"
+  ];
   // Un salto mayor a 5 segundos entre mediciones consecutivas se considera
   // un adelanto manual en la barra de tiempo, no tiempo realmente visto.
   const MAX_SALTO_SEGUNDOS = 5;
@@ -241,6 +251,9 @@
     if (!clase) {
       return "📘";
     }
+    if (clase.tipo === "bienvenida") {
+      return "👋";
+    }
     if (clase.tipo === "video" || clase.tipo === "video-enlace") {
       return "▶";
     }
@@ -272,6 +285,7 @@
       return "Clase";
     }
     const mapa = {
+      bienvenida: "Bienvenida",
       video: "Video",
       "video-enlace": "Video externo",
       lectura: "Lectura",
@@ -473,6 +487,7 @@
     HOST_YOUTUBE_NOCOOKIE: HOST_YOUTUBE_NOCOOKIE,
     CLAVE_ULTIMA_CLASE: CLAVE_ULTIMA_CLASE,
     UMBRAL_VISUALIZACION_DEFECTO: UMBRAL_VISUALIZACION_DEFECTO,
+    TIPOS_CLASE_VALIDOS: TIPOS_CLASE_VALIDOS,
     obtenerClasesModulo: obtenerClasesModulo,
     obtenerClasesObligatorias: obtenerClasesObligatorias,
     buscarClasePorId: buscarClasePorId,

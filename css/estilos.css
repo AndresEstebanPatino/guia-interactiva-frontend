@@ -3541,6 +3541,128 @@ a.clase-sidebar-item:hover {
   color: var(--color-texto-secundario);
 }
 
+/* ==========================================================================
+   Artículo de bienvenida (m0-c00) y portada diferenciada para visitantes
+   ========================================================================== */
+
+.articulo-bienvenida {
+  padding: clamp(1.25rem, 3vw, 2.2rem);
+}
+
+.articulo-bienvenida > * {
+  max-width: 70ch;
+}
+
+.bienvenida-cabecera {
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.4rem;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.bienvenida-cabecera h1 {
+  margin-bottom: 0.45rem;
+}
+
+.bienvenida-bajada {
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0;
+}
+
+.bienvenida-duracion {
+  font-weight: 700;
+  color: var(--color-primario-texto);
+}
+
+.bienvenida-bloque {
+  margin-bottom: 1.6rem;
+  line-height: 1.72;
+}
+
+.bienvenida-bloque h2 {
+  font-size: 1.2rem;
+  margin-bottom: 0.55rem;
+  color: var(--color-texto);
+}
+
+.bienvenida-bloque p {
+  margin-bottom: 0.75rem;
+}
+
+.bienvenida-lista {
+  margin: 0.45rem 0 0.75rem;
+  padding-left: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bienvenida-nota {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--color-primario);
+  background-color: var(--color-primario-suave);
+  color: var(--color-primario-texto);
+  border-radius: 0 var(--radio-pequeno) var(--radio-pequeno) 0;
+  font-weight: 600;
+}
+
+.bienvenida-cta-final {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.portada-pilares {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  margin: 1.25rem 0 1.4rem;
+}
+
+.tarjeta-pilar {
+  padding: 1rem 1.1rem;
+  border-radius: var(--radio-medio);
+  background-color: var(--color-fondo);
+  border: 1px solid var(--color-borde);
+}
+
+.pilar-icono {
+  display: inline-block;
+  font-size: 1.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.tarjeta-pilar h2 {
+  font-size: 1rem;
+  margin-bottom: 0.35rem;
+}
+
+.tarjeta-pilar p {
+  margin-bottom: 0;
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+  line-height: 1.55;
+}
+
+.portada-continuar-compacta {
+  padding: 1.1rem 1.25rem;
+}
+
+.portada-continuar-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .portada-pilares {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Desktop >= 1024 px: barra lateral fija de 320 px con scroll propio */
 @media (min-width: 1024px) {
   .curso-layout {

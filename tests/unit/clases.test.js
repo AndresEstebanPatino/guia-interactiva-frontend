@@ -34,6 +34,13 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
         assert.equal(idsClases.has(clase.id), false, `ID de clase duplicado: ${clase.id}`);
         idsClases.add(clase.id);
 
+        if (window.CLASES && Array.isArray(window.CLASES.TIPOS_CLASE_VALIDOS)) {
+          assert.ok(
+            window.CLASES.TIPOS_CLASE_VALIDOS.includes(clase.tipo),
+            `Tipo de clase no válido en ${clase.id}: ${clase.tipo}`
+          );
+        }
+
         if (clase.tipo === "seccion") {
           assert.ok(
             SECCIONES_VALIDAS.has(clase.seccion),
@@ -122,12 +129,11 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const { claseAnterior, claseSiguiente } = window.CLASES;
     const { RUTA, RUTA_CLASES } = window;
 
-    // Primera clase de m0: no tiene anterior
-    assert.equal(claseAnterior("m0", "m0-c01", RUTA.modulos, RUTA_CLASES), null);
+    // Primera clase de m0 (m0-c00): no tiene anterior y su siguiente es m0-c01
+    assert.equal(claseAnterior("m0", "m0-c00", RUTA.modulos, RUTA_CLASES), null);
 
-    // Siguiente dentro del mismo módulo
-    const sigM0 = claseSiguiente("m0", "m0-c01", RUTA.modulos, RUTA_CLASES);
-    assert.deepEqual(Object.assign({}, sigM0), { moduloId: "m0", claseId: "m0-c02" });
+    const sigM0 = claseSiguiente("m0", "m0-c00", RUTA.modulos, RUTA_CLASES);
+    assert.deepEqual(Object.assign({}, sigM0), { moduloId: "m0", claseId: "m0-c01" });
 
     // Cruce de final de m0 a inicio de m1
     const ultimaM0 = RUTA_CLASES.m0[RUTA_CLASES.m0.length - 1];
@@ -193,22 +199,22 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     );
   });
 
-  it("obtenerPrimeraClaseNoVista devuelve la primera clase sin ver o la primera si ya vio todas", async () => {
+  it("obtenerPrimeraClaseNoVista devuelve m0-c00 a un usuario nuevo, avanza y vuelve al inicio al completar", async () => {
     const { window } = await crearEntorno({ rol: "estudiante" });
     const { CLASES, PROGRESO, RUTA_CLASES } = window;
     const datos = PROGRESO.cargar();
 
-    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c01");
+    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c00");
 
+    PROGRESO.registrarClaseVista(datos, "m0", "m0-c00", true);
     PROGRESO.registrarClaseVista(datos, "m0", "m0-c01", true);
-    PROGRESO.registrarClaseVista(datos, "m0", "m0-c02", true);
-    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c03");
+    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c02");
 
-    // Si marca todas las obligatorias, vuelve a devolver la primera
+    // Si marca todas las obligatorias, vuelve a devolver la primera (m0-c00)
     RUTA_CLASES.m0
       .filter((c) => !c.opcional)
       .forEach((c) => PROGRESO.registrarClaseVista(datos, "m0", c.id, true));
-    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c01");
+    assert.equal(CLASES.obtenerPrimeraClaseNoVista("m0", datos, RUTA_CLASES).id, "m0-c00");
   });
 
   it("regla del 80 % de visualización real: rechaza saltos al final, aprueba >= 80 % y respeta desmarcado manual", async () => {
@@ -335,9 +341,9 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       fechas: { casillas: {}, respuestas: {}, autoevaluaciones: {} }
     };
 
-    // 1. Portada: botón "▶ Continuar: ..." y anillo con el % unificado
+    // 1. Portada para estudiante aprobado: botón "▶ Continuar: ..." y anillo con el % unificado
     const entPortada = await crearEntorno({
-      rol: null,
+      rol: "estudiante",
       pagina: "inicio",
       localStorageInicial: {
         "rutaFrontend.progreso.v1": JSON.stringify(progresoLocal)
@@ -367,7 +373,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const htmlModulo = entModulo.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlModulo.includes(pctEsperado + "% completado"), "Barra del módulo debe usar el % unificado");
     assert.ok(
-      htmlModulo.includes("3 de 11 clases · " + pctEsperado + " %"),
+      htmlModulo.includes("3 de 12 clases · " + pctEsperado + " %"),
       "Barra lateral debe mostrar clases vistas y el mismo % unificado"
     );
     assert.ok(
@@ -461,5 +467,58 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     const htmlPend = entPend.document.getElementById("contenido-principal").innerHTML;
     assert.ok(htmlPend.includes("⏳ Tu mentor tiene que aprobar tu cuenta"));
     assert.match(htmlPend, /id="boton-marcar-clase"[^>]*disabled/);
+  });
+
+  it("bienvenida m0-c00: primera clase de m0, tipo válido, artículo legible, botón a m0-c01 y portada visitante", async () => {
+    const ent = await crearEntorno({
+      rol: null,
+      pagina: "modulo",
+      search: "?id=m0",
+      incluirRenderModulo: true
+    });
+    const { RUTA_CLASES, CLASES, document } = ent.window;
+
+    // 1. m0-c00 existe y es la primera de m0
+    assert.equal(RUTA_CLASES.m0[0].id, "m0-c00", "m0-c00 debe ser la primera clase de m0");
+    assert.equal(RUTA_CLASES.m0[0].tipo, "bienvenida");
+
+    // 2. El tipo "bienvenida" está en la lista de tipos válidos
+    assert.ok(
+      Array.isArray(CLASES.TIPOS_CLASE_VALIDOS) && CLASES.TIPOS_CLASE_VALIDOS.includes("bienvenida"),
+      'CLASES.TIPOS_CLASE_VALIDOS debe incluir "bienvenida"'
+    );
+
+    // 3. Sin ?clase=, abre m0-c00 por defecto con artículo legible (h2, listas) y botón final a m0-c01
+    const htmlBienvenida = document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlBienvenida.includes("Bienvenido a la Ruta Frontend"));
+    assert.ok(htmlBienvenida.includes("<h2>👋 Hola, qué bueno tenerte aquí</h2>"));
+    assert.ok(htmlBienvenida.includes("<ul"), "Debe renderizar listas reales");
+    assert.ok(htmlBienvenida.includes("Empezar: Reto inicial →"), 'Debe tener botón "Empezar: Reto inicial →"');
+    assert.ok(
+      htmlBienvenida.includes('href="modulo.html?id=m0&amp;clase=m0-c01"') ||
+        htmlBienvenida.includes('data-nav-clase="m0-c01"'),
+      "El botón final debe apuntar a m0-c01"
+    );
+
+    // 4. Portada para visitante (sin sesión): título, 3 tarjetas, "Conoce cómo funciona" → m0-c00 y "Entrar con GitHub"
+    const entVisitante = await crearEntorno({ rol: null, pagina: "inicio" });
+    const htmlVis = entVisitante.document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlVis.includes("Aprende a crear páginas y aplicaciones web desde cero"));
+    assert.ok(htmlVis.includes("8 semanas, de Git a React"));
+    assert.ok(htmlVis.includes("Aprendes construyendo proyectos reales"));
+    assert.ok(htmlVis.includes("Con un mentor que revisa tu trabajo"));
+    assert.ok(htmlVis.includes("Conoce cómo funciona"));
+    assert.ok(htmlVis.includes("modulo.html?id=m0&amp;clase=m0-c00") || htmlVis.includes("modulo.html?id=m0&clase=m0-c00"));
+    assert.ok(htmlVis.includes("Entrar con GitHub"));
+
+    // 5. Portada para estudiante aprobado: bloque compacto con "▶ Continuar" (sin las 3 tarjetas de visitante)
+    const entEst = await crearEntorno({ rol: "estudiante", pagina: "inicio" });
+    const htmlEst = entEst.document.getElementById("contenido-principal").innerHTML;
+    assert.ok(htmlEst.includes("▶ Continuar:"));
+    assert.equal(
+      htmlEst.includes("Aprende a crear páginas y aplicaciones web desde cero"),
+      false,
+      "Para estudiante aprobado el bloque de bienvenida se reduce a una línea con Continuar"
+    );
   });
 });

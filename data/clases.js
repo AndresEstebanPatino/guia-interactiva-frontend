@@ -26,6 +26,77 @@
 window.RUTA_CLASES = {
     "m0": [
         {
+            "id": "m0-c00",
+            "tipo": "bienvenida",
+            "titulo": "Bienvenido a la Ruta Frontend",
+            "duracionMin": 8,
+            "descripcion": "Qué es esta plataforma, cómo vas a aprender y qué esperamos de ti.",
+            "videoMentor": null,
+            "contenido": [
+                {
+                    "titulo": "👋 Hola, qué bueno tenerte aquí",
+                    "texto": "Durante las próximas 8 semanas vas a aprender a crear páginas y aplicaciones web desde cero: las mismas tecnologías que usan los desarrolladores frontend profesionales. No necesitas saber nada de programación para empezar. Solo necesitas curiosidad, constancia y ganas de equivocarte un montón (en serio: equivocarse es como se aprende a programar)."
+                },
+                {
+                    "titulo": "🗺️ Lo que vas a construir",
+                    "lista": [
+                        "Tu perfil profesional de GitHub, como el de cualquier desarrollador.",
+                        "Una página web sobre algo que te apasione.",
+                        "La página web de un negocio real de Pereira, que se vea bien en el celular.",
+                        "Un juego en JavaScript.",
+                        "Una app que trae datos reales de internet (el clima del Eje Cafetero o una Pokédex).",
+                        "Tu proyecto final en React, publicado en internet para que cualquiera lo use."
+                    ],
+                    "nota": "Todo lo que hagas queda publicado en GitHub: al final de la ruta vas a tener un portafolio de verdad."
+                },
+                {
+                    "titulo": "🧭 Cómo se aprende aquí",
+                    "texto": "Aquí no empiezas con teoría: empiezas con un problema. Cada módulo sigue siempre el mismo ciclo:",
+                    "lista": [
+                        "🧭 Reto: un problema que todavía no sabes resolver. Inténtalo antes de ver nada.",
+                        "▶️ Clases: videos cortos y lecturas para entender cómo resolverlo.",
+                        "⚙️ Práctica: ejercicios de menos a más dificultad.",
+                        "🏗️ Proyecto: construyes algo real y lo publicas.",
+                        "📓 Bitácora: escribes qué aprendiste y qué te costó.",
+                        "🏁 Evaluación: te autoevalúas y tu mentor te da su evaluación."
+                    ]
+                },
+                {
+                    "titulo": "🤝 Tu mentor",
+                    "texto": "No estás solo. Tu mentor revisa cada proyecto que entregas en GitHub, te deja comentarios línea por línea (como en un equipo de desarrollo real), evalúa tu avance y está para resolver dudas. Cuando te atasques, primero intenta 20 minutos por tu cuenta; si sigues atascado, pregúntale sin pena: preguntar también es una habilidad de programador."
+                },
+                {
+                    "titulo": "🏁 Cómo te evaluamos",
+                    "texto": "Aquí no hay exámenes. Evaluamos 8 competencias (por ejemplo: usar Git, diseñar páginas, programar con lógica o usar la IA con criterio) en 4 niveles: Inicial, En desarrollo, Logrado y Destacado. Lo que cuenta son tus evidencias: tus commits, tus proyectos publicados y cómo explicas lo que hiciste. Empezar en 'Inicial' es lo normal: lo importante es avanzar."
+                },
+                {
+                    "titulo": "📅 Tu semana típica",
+                    "lista": [
+                        "De lunes a viernes, 2 a 3 horas al día (con pausas: 50 minutos de trabajo, 10 de descanso).",
+                        "Durante la semana: clases, práctica y proyecto.",
+                        "El viernes: escribes tu bitácora y entregas el proyecto a tu mentor con un Pull Request."
+                    ]
+                },
+                {
+                    "titulo": "🤖 La inteligencia artificial",
+                    "texto": "La IA es una herramienta increíble, pero si le pides que haga todo por ti, no aprendes. En cada módulo verás qué puedes pedirle y qué todavía no. Al principio la usarás solo para que te explique cosas; más adelante, como copiloto. En la semana 7 tienes un módulo entero para aprender a usarla bien."
+                },
+                {
+                    "titulo": "💾 Tu progreso",
+                    "texto": "Para guardar tu progreso tienes que entrar con tu cuenta de GitHub, que crearás en esta primera semana (es tu primer reto). Cuando entres por primera vez, tu mentor aprobará tu cuenta y se desbloqueará toda la ruta. Desde ahí, todo lo que hagas se guarda en la nube y lo puedes seguir desde cualquier computador o celular."
+                },
+                {
+                    "titulo": "✅ Antes de empezar, asegúrate de tener",
+                    "lista": [
+                        "Un computador con internet (Windows está perfecto).",
+                        "Un cuaderno para anotar ideas y dudas.",
+                        "Un horario fijo cada día para estudiar.",
+                        "Ganas de construir cosas 🚀"
+                    ]
+                }
+            ]
+        },
+        {
             "id": "m0-c01",
             "tipo": "seccion",
             "seccion": "reto",

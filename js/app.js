@@ -526,64 +526,93 @@ Registra de forma honesta cómo usaste la IA como copiloto esta semana:
       })
       .join("");
 
+    const puedeGuardar = ACCESO ? ACCESO.puedeGuardarProgreso(estadoSesion) : false;
+    const continuar =
+      window.CLASES && window.RUTA_CLASES
+        ? window.CLASES.obtenerClaseParaContinuar(
+            RUTA.modulos,
+            window.RUTA_CLASES,
+            datosProgreso,
+            ACCESO
+          )
+        : null;
+
+    const hrefContinuar = continuar
+      ? "modulo.html?id=" +
+        encodeURIComponent(continuar.moduloId) +
+        "&clase=" +
+        encodeURIComponent(continuar.clase.id)
+      : "modulo.html?id=" + encodeURIComponent(recomendada.id);
+
+    const textoContinuar = continuar
+      ? "▶ Continuar: " + continuar.clase.titulo
+      : "Seguir en Semana " + recomendada.semana;
+
+    const bloqueHeroHtml = puedeGuardar
+      ? `
+        <section class="hero portada-continuar-compacta" aria-labelledby="titulo-portada">
+          <div class="portada-continuar-fila">
+            <div>
+              <h1 id="titulo-portada" style="font-size: clamp(1.25rem, 2.5vw, 1.65rem); margin-bottom: 0.2rem;">
+                ${escaparHtml(RUTA.meta.titulo)} · ${global.porcentaje}% global
+              </h1>
+              <p style="margin: 0; color: var(--color-texto-secundario); font-size: 0.92rem;">
+                Retoma exactamente donde quedaste o consulta tu bitácora y competencias.
+              </p>
+            </div>
+            <div class="grupo-acciones">
+              <a class="boton boton-primario" id="boton-continuar-clase" href="${hrefContinuar}">
+                ${escaparHtml(textoContinuar)}
+              </a>
+              <a class="boton boton-secundario" href="bitacora.html">Bitácora</a>
+              <a class="boton boton-sutil" href="competencias.html">Competencias</a>
+            </div>
+          </div>
+        </section>
+      `
+      : `
+        <section class="hero portada-visitante" aria-labelledby="titulo-portada">
+          <div class="hero-meta-fila">
+            <span class="etiqueta etiqueta-primaria">${RUTA.meta.semanas} semanas + Semana 0</span>
+            <span class="etiqueta etiqueta-acento">${escaparHtml(RUTA.meta.horasPorDia)}</span>
+          </div>
+          <h1 id="titulo-portada">Aprende a crear páginas y aplicaciones web desde cero</h1>
+          <p class="hero-subtitulo">
+            Tu cuaderno de ruta interactivo de Git a React, diseñado para aprender construyendo proyectos reales.
+          </p>
+
+          <div class="portada-pilares">
+            <article class="tarjeta-pilar">
+              <span class="pilar-icono" aria-hidden="true">🗺️</span>
+              <h2>8 semanas, de Git a React</h2>
+              <p>Avanzas paso a paso: terminal, GitHub, HTML semántico, CSS responsive, JavaScript, IA con criterio y React.</p>
+            </article>
+            <article class="tarjeta-pilar">
+              <span class="pilar-icono" aria-hidden="true">🏗️</span>
+              <h2>Aprendes construyendo proyectos reales</h2>
+              <p>Cada módulo arranca con un reto práctico y cierra con un proyecto publicado en tu portafolio de GitHub.</p>
+            </article>
+            <article class="tarjeta-pilar">
+              <span class="pilar-icono" aria-hidden="true">🤝</span>
+              <h2>Con un mentor que revisa tu trabajo</h2>
+              <p>Entregas por Pull Request, recibes comentarios línea por línea y avanzas por competencias, sin exámenes.</p>
+            </article>
+          </div>
+
+          <div class="grupo-acciones">
+            <a class="boton boton-primario" id="boton-conoce-como-funciona" href="modulo.html?id=m0&clase=m0-c00">
+              Conoce cómo funciona
+            </a>
+            <button type="button" class="boton-github" data-entrar-github="true">
+              Entrar con GitHub
+            </button>
+          </div>
+        </section>
+      `;
+
     contenedorPrincipal.innerHTML = `
       ${bloquePendienteHtml}
-      <section class="hero" aria-labelledby="titulo-portada">
-        <div class="hero-meta-fila">
-          <span class="etiqueta etiqueta-primaria">${RUTA.meta.semanas} semanas + Semana 0</span>
-          <span class="etiqueta etiqueta-acento">${escaparHtml(RUTA.meta.horasPorDia)}</span>
-          <span class="etiqueta etiqueta-neutra">Actualizado: ${escaparHtml(RUTA.meta.actualizado)}</span>
-        </div>
-        <h1 id="titulo-portada">${escaparHtml(RUTA.meta.titulo)}</h1>
-        <p class="hero-subtitulo">${escaparHtml(RUTA.meta.subtitulo)}</p>
-        <p>
-          Piensa en esta guía como tu <strong>cuaderno de ruta</strong> de vacaciones: avanzas etapa por etapa,
-          arrancas cada módulo con un reto real y entregas tu proyecto en GitHub mediante un
-          <strong>Pull Request</strong> para ${escaparHtml(RUTA.meta.mentor)}.
-        </p>
-        ${
-          RUTA.meta.sistemaOperativo || RUTA.meta.idioma || RUTA.meta.nota
-            ? `<p style="font-size: 0.9rem; color: var(--color-texto-secundario);">
-                 ${RUTA.meta.sistemaOperativo ? "<strong>Entorno:</strong> " + escaparHtml(RUTA.meta.sistemaOperativo) + ". " : ""}
-                 ${RUTA.meta.idioma ? escaparHtml(RUTA.meta.idioma) + " " : ""}
-                 ${RUTA.meta.nota ? "<br><strong>Nota de ritmo:</strong> " + escaparHtml(RUTA.meta.nota) : ""}
-               </p>`
-            : ""
-        }
-
-        <div class="grupo-acciones">
-          ${(function () {
-            const continuar =
-              window.CLASES && window.RUTA_CLASES
-                ? window.CLASES.obtenerClaseParaContinuar(
-                    RUTA.modulos,
-                    window.RUTA_CLASES,
-                    datosProgreso,
-                    ACCESO
-                  )
-                : null;
-            if (continuar) {
-              const hrefContinuar =
-                "modulo.html?id=" +
-                encodeURIComponent(continuar.moduloId) +
-                "&clase=" +
-                encodeURIComponent(continuar.clase.id);
-              return `<a class="boton boton-primario" id="boton-continuar-clase" href="${hrefContinuar}">
-                ▶ Continuar: ${escaparHtml(continuar.clase.titulo)}
-              </a>`;
-            }
-            return `<a class="boton boton-primario" href="modulo.html?id=${encodeURIComponent(recomendada.id)}">
-              ${global.fasesCompletadas === 0 ? "Arrancar etapa recomendada (Semana " + escaparHtml(recomendada.semana) + ")" : "Seguir en Semana " + escaparHtml(recomendada.semana)}
-            </a>`;
-          })()}
-          <a class="boton boton-secundario" href="bitacora.html">
-            Abrir bitácora
-          </a>
-          <a class="boton boton-sutil" href="competencias.html">
-            Ver competencias
-          </a>
-        </div>
-      </section>
+      ${bloqueHeroHtml}
 
       <section class="seccion-bloque" aria-labelledby="titulo-progreso-global">
         <div class="seccion-cabecera">

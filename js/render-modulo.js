@@ -1393,6 +1393,97 @@
     const bloqueDesbloqueoM0 =
       modulo.id === "m0" && ACCESO ? ACCESO.construirBloqueDesbloqueoM0(estadoSesion) : "";
 
+    // 0. CLASE DE BIENVENIDA (artículo legible + video opcional del mentor + botón a m0-c01)
+    if (clase.tipo === "bienvenida") {
+      const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min de lectura" : "";
+      let videoMentorHtml = "";
+      if (clase.videoMentor) {
+        const videoObj =
+          typeof clase.videoMentor === "string"
+            ? { id: clase.videoMentor, inicio: 0, fin: null }
+            : clase.videoMentor;
+        const urlMentor = CLASES.construirUrlEmbed(videoObj);
+        if (urlMentor) {
+          videoMentorHtml = `
+            <div class="reproductor-marco" style="margin-bottom: 1.25rem;">
+              <iframe
+                src="${APP.escaparHtml(urlMentor)}"
+                title="Video de bienvenida del mentor: ${APP.escaparHtml(clase.titulo)}"
+                loading="lazy"
+                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowfullscreen
+              ></iframe>
+            </div>
+          `;
+        }
+      }
+
+      const seccionesContenidoHtml = (clase.contenido || [])
+        .map(function (bloque) {
+          const parrafoHtml = bloque.texto ? `<p>${APP.formatearTextoSeguro(bloque.texto)}</p>` : "";
+          const listaHtml =
+            Array.isArray(bloque.lista) && bloque.lista.length > 0
+              ? `<ul class="bienvenida-lista">${bloque.lista
+                  .map(function (item) {
+                    return `<li>${APP.formatearTextoSeguro(item)}</li>`;
+                  })
+                  .join("")}</ul>`
+              : "";
+          const notaHtml = bloque.nota
+            ? `<p class="bienvenida-nota">${APP.formatearTextoSeguro(bloque.nota)}</p>`
+            : "";
+
+          return `
+            <section class="bienvenida-bloque">
+              <h2>${APP.escaparHtml(bloque.titulo)}</h2>
+              ${parrafoHtml}
+              ${listaHtml}
+              ${notaHtml}
+            </section>
+          `;
+        })
+        .join("");
+
+      const siguienteClase = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
+      const idDestino = siguienteClase ? siguienteClase.claseId : "m0-c01";
+      const modDestino = siguienteClase ? siguienteClase.moduloId : modulo.id;
+
+      return `
+        <article class="clase-escenario-bienvenida">
+          ${videoMentorHtml}
+          <div class="tarjeta articulo-bienvenida">
+            <header class="bienvenida-cabecera">
+              <div class="clase-cabecera-etiquetas">
+                <span class="etiqueta etiqueta-primaria">👋 Bienvenida</span>
+                ${badgeOpcional}
+              </div>
+              <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
+              <p class="bienvenida-bajada">
+                ${APP.formatearTextoSeguro(clase.descripcion || "")}
+                ${textoDuracion ? `<span class="bienvenida-duracion">${APP.escaparHtml(textoDuracion)}</span>` : ""}
+              </p>
+            </header>
+
+            ${seccionesContenidoHtml}
+
+            <div class="bienvenida-cta-final">
+              <a
+                class="boton boton-primario"
+                id="boton-empezar-reto-inicial"
+                href="modulo.html?id=${encodeURIComponent(modDestino)}&clase=${encodeURIComponent(idDestino)}"
+                data-ir-modulo="${APP.escaparHtml(modDestino)}"
+                data-ir-clase="${APP.escaparHtml(idDestino)}"
+              >
+                Empezar: Reto inicial →
+              </a>
+            </div>
+          </div>
+
+          ${barraAcciones}
+        </article>
+      `;
+    }
+
     // 1. CLASE DE VIDEO INCRUSTADO
     if (clase.tipo === "video" && clase.video) {
       const urlEmbed = CLASES.construirUrlEmbed(clase.video);
