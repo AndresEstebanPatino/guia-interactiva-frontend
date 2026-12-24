@@ -662,6 +662,7 @@ async function crearEntorno(opciones = {}) {
 
   return {
     window: sandbox,
+    contexto,
     document,
     localStorage,
     supabaseFalso,

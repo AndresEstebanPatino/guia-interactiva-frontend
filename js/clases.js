@@ -95,6 +95,11 @@
   /**
    * Construye el objeto de configuración para `new YT.Player(...)` manteniendo
    * el host sin cookies (`https://www.youtube-nocookie.com`).
+   *
+   * Nota: cuando usamos YT.Player omitimos `end` para poder reutilizar el
+   * mismo reproductor al pasar a otra clase del mismo video (`seekTo`),
+   * vigilando el final del tramo desde `getCurrentTime()`. El iframe estático
+   * de respaldo (`construirUrlEmbed`) sí conserva `end` por si no carga la API.
    */
   function construirOpcionesPlayerYT(video, origin) {
     const playerVars = {
@@ -102,10 +107,6 @@
       rel: 0,
       enablejsapi: 1
     };
-
-    if (typeof video.fin === "number" && !Number.isNaN(video.fin) && video.fin > 0) {
-      playerVars.end = Math.floor(video.fin);
-    }
 
     if (typeof origin === "string" && /^https?:\/\//i.test(origin)) {
       playerVars.origin = origin;
@@ -116,6 +117,28 @@
       videoId: video.id.trim(),
       playerVars: playerVars
     };
+  }
+
+  /**
+   * Indica si al pasar de `claseActual` a `claseNueva` debemos reutilizar el
+   * mismo reproductor de YouTube (solo si ambas son video y comparten video.id).
+   */
+  function debeReutilizarReproductor(claseActual, claseNueva) {
+    if (!claseActual || !claseNueva) {
+      return false;
+    }
+    if (claseActual.tipo !== "video" || claseNueva.tipo !== "video") {
+      return false;
+    }
+    const idA =
+      claseActual.video && typeof claseActual.video.id === "string"
+        ? claseActual.video.id.trim()
+        : "";
+    const idN =
+      claseNueva.video && typeof claseNueva.video.id === "string"
+        ? claseNueva.video.id.trim()
+        : "";
+    return Boolean(idA && idN && idA === idN);
   }
 
   /**
@@ -336,7 +359,8 @@
       ultimoTiempo: null,
       segundosVistos: 0,
       desmarcadoManualmente: Boolean(cfg.desmarcadoManualmente),
-      autoMarcado: false
+      autoMarcado: false,
+      pausadoAlFin: false
     };
   }
 
@@ -351,8 +375,11 @@
   }
 
   /**
-   * Acumula tiempo real reproducido a partir de lecturas periódicas de `getCurrentTime()`.
-   * Si el estudiante salta hacia adelante (> MAX_SALTO_SEGUNDOS), no suma ese salto.
+   * Acumula tiempo real reproducido dentro de `[inicio, fin]` a partir de
+   * lecturas periódicas de `getCurrentTime()`.
+   * - Si el estudiante adelanta > MAX_SALTO_SEGUNDOS, no suma ese salto.
+   * - Si adelanta o retrocede fuera de `[inicio, fin]`, no se le corrige ni se
+   *   suma tiempo fuera del tramo.
    */
   function registrarAvanceVisualizacion(estado, tiempoActual, duracionVideo) {
     if (!estado || typeof tiempoActual !== "number" || Number.isNaN(tiempoActual)) {
@@ -368,16 +395,33 @@
 
     if (estado.ultimoTiempo !== null) {
       const delta = tiempoActual - estado.ultimoTiempo;
-      const dentroDelTramo =
-        tiempoActual >= estado.inicio && estado.ultimoTiempo <= finEfectivo;
-
-      if (dentroDelTramo && delta > 0 && delta <= MAX_SALTO_SEGUNDOS) {
-        estado.segundosVistos += delta;
+      if (delta > 0 && delta <= MAX_SALTO_SEGUNDOS) {
+        const desde = Math.max(estado.ultimoTiempo, estado.inicio);
+        const hasta = Math.min(tiempoActual, finEfectivo);
+        if (hasta > desde) {
+          estado.segundosVistos += hasta - desde;
+        }
       }
     }
 
     estado.ultimoTiempo = tiempoActual;
     return estado;
+  }
+
+  /**
+   * Indica si el reproductor debe pausar al alcanzar `fin` del tramo actual.
+   * Solo devuelve `true` una vez por clase (`pausadoAlFin === false`): si el
+   * estudiante vuelve a dar play para seguir escuchando, ya no se le pausa más.
+   */
+  function debePausarAlFinDeTramo(estado, tiempoActual) {
+    if (!estado || estado.fin === null || estado.pausadoAlFin) {
+      return false;
+    }
+    return (
+      typeof tiempoActual === "number" &&
+      !Number.isNaN(tiempoActual) &&
+      tiempoActual >= estado.fin
+    );
   }
 
   function puedeGuardar(estadoSesionOpcional) {
@@ -516,6 +560,7 @@
     estaClaseVista: estaClaseVista,
     construirUrlEmbed: construirUrlEmbed,
     construirOpcionesPlayerYT: construirOpcionesPlayerYT,
+    debeReutilizarReproductor: debeReutilizarReproductor,
     obtenerPrimeraClaseNoVista: obtenerPrimeraClaseNoVista,
     claseAnterior: claseAnterior,
     claseSiguiente: claseSiguiente,
@@ -527,6 +572,7 @@
     crearEstadoVisualizacion: crearEstadoVisualizacion,
     calcularDuracionTramo: calcularDuracionTramo,
     registrarAvanceVisualizacion: registrarAvanceVisualizacion,
+    debePausarAlFinDeTramo: debePausarAlFinDeTramo,
     debeAutoMarcarClase: debeAutoMarcarClase,
     guardarUltimaClaseVista: guardarUltimaClaseVista,
     obtenerUltimaClaseVista: obtenerUltimaClaseVista,

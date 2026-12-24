@@ -102,7 +102,7 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
       "Debe codificar el ID del video con encodeURIComponent"
     );
 
-    // Opciones para new YT.Player con host youtube-nocookie
+    // Opciones para new YT.Player con host youtube-nocookie (omite end: lo vigila getCurrentTime para poder reutilizar el reproductor)
     const optsConFin = construirOpcionesPlayerYT(
       { id: "3GymExBkKjE", inicio: 196, fin: 876 },
       "https://andresestebanpatino.github.io"
@@ -111,11 +111,11 @@ describe("data/clases.js y js/clases.js — integridad, embed, navegación y 80 
     assert.equal(optsConFin.videoId, "3GymExBkKjE");
     assert.deepEqual(Object.assign({}, optsConFin.playerVars), {
       start: 196,
-      end: 876,
       rel: 0,
       enablejsapi: 1,
       origin: "https://andresestebanpatino.github.io"
     });
+    assert.equal("end" in optsConFin.playerVars, false, "YT.Player omite end para poder saltar entre clases del mismo video");
 
     const optsSinFin = construirOpcionesPlayerYT(
       { id: "7iobxzd_2wY", inicio: 0, fin: null },

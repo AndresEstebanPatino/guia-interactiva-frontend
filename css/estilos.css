@@ -5667,3 +5667,12 @@ a.clase-sidebar-item:hover {
     grid-column: auto;
   }
 }
+
+/* Slots persistentes de la vista de video (no rompen grid ni sticky del sidebar) */
+#slot-sidebar-curso {
+  display: contents;
+}
+
+#aviso-fin-clase {
+  margin-top: var(--esp-3);
+}

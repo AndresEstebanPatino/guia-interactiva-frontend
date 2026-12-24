@@ -35,13 +35,17 @@
   // si el estudiante la desmarca a mano, nunca se vuelve a auto-marcar sola.
   const clasesDesmarcadasEnVisita = new Set();
 
-  // Estado del reproductor de YouTube IFrame API (para limpiarlo al cambiar de clase)
+  // Estado del reproductor de YouTube IFrame API y preservación del DOM
   let reproductorYTActual = null;
   let intervaloYTActual = null;
   let estadoVisualizacionActual = null;
   let scriptYTSolicitado = false;
   let colaCallbacksYT = [];
   let manejadorTecladoDrawer = null;
+  let claseRenderizadaActual = null;
+  let shellVideoMontado = false;
+  let moduloParaYTActual = null;
+  let claseParaYTActual = null;
 
   // ===========================================================================
   // Helpers de URL, fechas y formato
@@ -142,6 +146,9 @@
     }
     reproductorYTActual = null;
     estadoVisualizacionActual = null;
+    moduloParaYTActual = null;
+    claseParaYTActual = null;
+    shellVideoMontado = false;
   }
 
   function asegurarApiYouTube(callback) {
@@ -237,27 +244,124 @@
     APP.anunciar("Clase marcada como vista automáticamente: " + clase.titulo);
   }
 
-  function conectarReproductorYouTube(modulo, clase) {
+  function evaluarAutoMarcadoActual() {
+    if (!estadoVisualizacionActual || !moduloParaYTActual || !claseParaYTActual) {
+      return;
+    }
+    if (claseParaYTActual.opcional) {
+      return;
+    }
     const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
     if (!ACCESO || !ACCESO.puedeGuardarProgreso(estadoSesion)) {
       return;
     }
-    if (!clase || clase.tipo !== "video" || !clase.video || clase.opcional) {
+    const claseIdLocal = claseParaYTActual.id;
+    if (claseActualId !== claseIdLocal) {
       return;
     }
-    const datosProgresoCheck = APP.obtenerEstadoProgreso();
-    if (window.PROGRESION && !window.PROGRESION.claseDisponible(clase.id, datosProgresoCheck)) {
+    if (clasesDesmarcadasEnVisita.has(claseIdLocal)) {
+      estadoVisualizacionActual.desmarcadoManualmente = true;
       return;
+    }
+    const duracion =
+      reproductorYTActual && typeof reproductorYTActual.getDuration === "function"
+        ? reproductorYTActual.getDuration()
+        : 0;
+    if (CLASES.debeAutoMarcarClase(estadoVisualizacionActual, duracion, estadoSesion)) {
+      estadoVisualizacionActual.autoMarcado = true;
+      const progreso = APP.obtenerEstadoProgreso();
+      const antes = PROGRESO.calcularAvanceModulo(moduloParaYTActual, progreso).porcentaje;
+      PROGRESO.registrarClaseVista(progreso, moduloParaYTActual.id, claseIdLocal, true);
+      const despues = PROGRESO.calcularAvanceModulo(moduloParaYTActual, progreso).porcentaje;
+      actualizarUiTrasAutoMarcado(moduloParaYTActual, claseParaYTActual);
+      if (antes < 100 && despues === 100) {
+        mostrarCelebracionModulo(moduloParaYTActual);
+      }
+    }
+  }
+
+  function mostrarAvisoFinDeClase(modulo, clase) {
+    const avisoFin = document.getElementById("aviso-fin-clase");
+    if (!avisoFin) {
+      return;
+    }
+    const next = CLASES.claseSiguiente(modulo.id, clase.id, RUTA.modulos, RUTA_CLASES);
+    avisoFin.textContent = "";
+    avisoFin.hidden = false;
+
+    const cuerpo = document.createElement("div");
+    cuerpo.className = "alerta-cuerpo";
+
+    const msg = document.createElement("p");
+    msg.className = "alerta-mensaje";
+    msg.textContent = next ? "Fin de esta clase · Siguiente →" : "Fin de esta clase";
+    cuerpo.appendChild(msg);
+
+    if (next) {
+      const acciones = document.createElement("div");
+      acciones.className = "alerta-acciones";
+      const btnSig = document.createElement("button");
+      btnSig.setAttribute("type", "button");
+      btnSig.id = "boton-fin-clase-siguiente";
+      btnSig.className = "boton boton-primario boton-sm";
+      btnSig.textContent = "Siguiente →";
+      btnSig.addEventListener("click", function () {
+        irAClase(next.moduloId, next.claseId, {
+          actualizarHistorial: true,
+          moverFocoTitulo: true
+        });
+      });
+      acciones.appendChild(btnSig);
+      cuerpo.appendChild(acciones);
     }
 
-    const marco = document.getElementById("reproductor-yt-host");
-    if (!marco) {
+    avisoFin.appendChild(cuerpo);
+    APP.anunciar("Fin de esta clase: " + clase.titulo);
+  }
+
+  /**
+   * Evalúa un tick de progreso del reproductor activo:
+   * - Acumula tiempo real dentro del tramo [inicio, fin] (sin corregir seeks manuales).
+   * - Si alcanza `fin` por primera vez en esta clase, pausa UNA sola vez, evalúa
+   *   auto-marcado del 80 % y muestra "Fin de esta clase · Siguiente →".
+   */
+  function comprobarTickReproductor() {
+    if (!reproductorYTActual || !estadoVisualizacionActual || !claseParaYTActual || !moduloParaYTActual) {
       return;
     }
+    try {
+      const t = reproductorYTActual.getCurrentTime();
+      const dur = reproductorYTActual.getDuration();
+      CLASES.registrarAvanceVisualizacion(estadoVisualizacionActual, t, dur);
 
+      if (CLASES.debePausarAlFinDeTramo(estadoVisualizacionActual, t)) {
+        estadoVisualizacionActual.pausadoAlFin = true;
+        if (typeof reproductorYTActual.pauseVideo === "function") {
+          reproductorYTActual.pauseVideo();
+        }
+        evaluarAutoMarcadoActual();
+        mostrarAvisoFinDeClase(moduloParaYTActual, claseParaYTActual);
+        return;
+      }
+
+      if (
+        claseParaYTActual.video &&
+        claseParaYTActual.video.fin !== null &&
+        typeof t === "number" &&
+        t >= claseParaYTActual.video.fin - 1
+      ) {
+        evaluarAutoMarcadoActual();
+      }
+    } catch (err) {
+      // Si el iframe dejó de responder, no interrumpimos la página.
+    }
+  }
+
+  function prepararEstadoVisualizacionParaClase(modulo, clase) {
+    moduloParaYTActual = modulo;
+    claseParaYTActual = clase;
     const datosProgreso = APP.obtenerEstadoProgreso();
     const yaVista = CLASES.estaClaseVista(modulo.id, clase.id, datosProgreso);
-
     estadoVisualizacionActual = CLASES.crearEstadoVisualizacion({
       inicio: clase.video.inicio,
       fin: clase.video.fin,
@@ -266,10 +370,39 @@
     if (yaVista) {
       estadoVisualizacionActual.autoMarcado = true;
     }
+  }
+
+  function conectarReproductorYouTube(modulo, clase) {
+    if (!clase || clase.tipo !== "video" || !clase.video) {
+      return;
+    }
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const esEstudiante = ACCESO ? ACCESO.esEstudiante(estadoSesion) : false;
+    const datosProgresoCheck = APP.obtenerEstadoProgreso();
+    if (
+      esEstudiante &&
+      window.PROGRESION &&
+      !window.PROGRESION.claseDisponible(clase.id, datosProgresoCheck)
+    ) {
+      return;
+    }
+
+    const marco = document.getElementById("reproductor-yt-host");
+    if (!marco) {
+      return;
+    }
+
+    prepararEstadoVisualizacionParaClase(modulo, clase);
 
     asegurarApiYouTube(function () {
-      // Comprobamos que seguimos en la misma clase antes de montar el reproductor.
-      if (!moduloActual || moduloActual.id !== modulo.id || claseActualId !== clase.id) {
+      // Comprobamos que seguimos en una clase con este mismo video.id antes de montar YT.Player.
+      if (!moduloActual || !claseParaYTActual || !claseParaYTActual.video) {
+        return;
+      }
+      if (claseParaYTActual.video.id.trim() !== clase.video.id.trim()) {
+        return;
+      }
+      if (reproductorYTActual) {
         return;
       }
       const contenedorActual = document.getElementById("reproductor-yt-host");
@@ -277,34 +410,15 @@
         return;
       }
 
-      const opcionesYT = CLASES.construirOpcionesPlayerYT(clase.video, window.location.origin);
+      const opcionesYT = CLASES.construirOpcionesPlayerYT(
+        claseParaYTActual.video,
+        window.location.origin
+      );
       const idObjetivo = "yt-player-activo";
-      contenedorActual.innerHTML = '<div id="' + idObjetivo + '"></div>';
-
-      const claseIdLocal = clase.id;
-
-      function evaluarAutoMarcado(player) {
-        if (!estadoVisualizacionActual || claseActualId !== claseIdLocal) {
-          return;
-        }
-        if (clasesDesmarcadasEnVisita.has(claseIdLocal)) {
-          estadoVisualizacionActual.desmarcadoManualmente = true;
-          return;
-        }
-        const duracion =
-          player && typeof player.getDuration === "function" ? player.getDuration() : 0;
-        if (CLASES.debeAutoMarcarClase(estadoVisualizacionActual, duracion)) {
-          estadoVisualizacionActual.autoMarcado = true;
-          const progreso = APP.obtenerEstadoProgreso();
-          const antes = PROGRESO.calcularAvanceModulo(modulo, progreso).porcentaje;
-          PROGRESO.registrarClaseVista(progreso, modulo.id, claseIdLocal, true);
-          const despues = PROGRESO.calcularAvanceModulo(modulo, progreso).porcentaje;
-          actualizarUiTrasAutoMarcado(modulo, clase);
-          if (antes < 100 && despues === 100) {
-            mostrarCelebracionModulo(modulo);
-          }
-        }
-      }
+      contenedorActual.textContent = "";
+      const divObj = document.createElement("div");
+      divObj.id = idObjetivo;
+      contenedorActual.appendChild(divObj);
 
       reproductorYTActual = new window.YT.Player(idObjetivo, {
         host: opcionesYT.host,
@@ -312,11 +426,12 @@
         playerVars: opcionesYT.playerVars,
         events: {
           onReady: function (ev) {
-            const iframe = ev.target && typeof ev.target.getIframe === "function"
-              ? ev.target.getIframe()
-              : null;
+            const iframe =
+              ev.target && typeof ev.target.getIframe === "function"
+                ? ev.target.getIframe()
+                : null;
             if (iframe) {
-              iframe.setAttribute("title", "Video: " + clase.titulo);
+              iframe.setAttribute("title", "Video: " + (claseParaYTActual ? claseParaYTActual.titulo : clase.titulo));
               iframe.setAttribute(
                 "allow",
                 "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
@@ -333,25 +448,7 @@
             const estados = window.YT && window.YT.PlayerState ? window.YT.PlayerState : {};
             if (ev.data === estados.PLAYING) {
               if (!intervaloYTActual) {
-                intervaloYTActual = window.setInterval(function () {
-                  if (!reproductorYTActual || !estadoVisualizacionActual) {
-                    return;
-                  }
-                  try {
-                    const t = reproductorYTActual.getCurrentTime();
-                    const dur = reproductorYTActual.getDuration();
-                    CLASES.registrarAvanceVisualizacion(estadoVisualizacionActual, t, dur);
-                    if (
-                      clase.video.fin !== null &&
-                      typeof t === "number" &&
-                      t >= clase.video.fin - 1
-                    ) {
-                      evaluarAutoMarcado(reproductorYTActual);
-                    }
-                  } catch (err) {
-                    // Si el iframe dejó de responder, detenemos el sondeo.
-                  }
-                }, 2000);
+                intervaloYTActual = window.setInterval(comprobarTickReproductor, 1500);
               }
             } else {
               if (intervaloYTActual) {
@@ -359,7 +456,7 @@
                 intervaloYTActual = null;
               }
               if (ev.data === estados.ENDED) {
-                evaluarAutoMarcado(ev.target);
+                evaluarAutoMarcadoActual();
               }
             }
           }
@@ -1691,9 +1788,58 @@
     return true;
   }
 
+  function construirBloqueDespuesDelVideoHtml(modulo, clase, estado, datosProgreso, estadoSesion) {
+    const barraAcciones = construirBarraAccionesClase(modulo, clase, datosProgreso, estadoSesion);
+    const badgeOpcional = clase.opcional
+      ? `<span class="etiqueta etiqueta-neutra">Opcional</span>`
+      : "";
+    const urlDirectaYT =
+      "https://www.youtube.com/watch?v=" +
+      encodeURIComponent(clase.video.id) +
+      (typeof clase.video.inicio === "number" && clase.video.inicio > 0
+        ? "&t=" + Math.floor(clase.video.inicio) + "s"
+        : "");
+    const textoDuracion = clase.duracionMin ? " · " + clase.duracionMin + " min" : "";
+
+    return `
+      <div id="aviso-video-error" class="alerta alerta-info alerta-compacta" role="status" hidden style="margin-top: 0.75rem;">
+        <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+        <div class="alerta-cuerpo">
+          <p class="alerta-mensaje">Si el video no carga, ábrelo en YouTube ↗</p>
+          <div class="alerta-acciones">
+            <a class="boton boton-secundario" href="${APP.escaparHtml(urlDirectaYT)}" target="_blank" rel="noopener noreferrer">
+              Abrir en YouTube al minuto exacto ↗
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <header class="clase-cabecera">
+        <div class="clase-cabecera-etiquetas">
+          <span class="etiqueta etiqueta-primaria">▶ Video</span>
+          ${badgeOpcional}
+        </div>
+        <h1 id="titulo-clase-actual" tabindex="-1">${APP.escaparHtml(clase.titulo)}</h1>
+        <div class="video-creditos">
+          <span>Por <strong>${APP.escaparHtml(clase.video.autor)}</strong>${APP.escaparHtml(textoDuracion)}</span>
+          <a
+            class="enlace-accion"
+            href="${APP.escaparHtml(clase.video.fuente)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ver el curso completo ↗ <span class="solo-lectores">(abre en una pestaña nueva)</span>
+          </a>
+        </div>
+      </header>
+
+      ${barraAcciones}
+      ${construirPestanasClaseHtml(modulo, clase, estado, estadoSesion)}
+    `;
+  }
+
   function dibujarModulo(opciones) {
     const opts = opciones || {};
-    destruirReproductorYT();
     limpiarTrampaFocoDrawer();
 
     const modulo = moduloActual;
@@ -1712,6 +1858,7 @@
     }
 
     if (!clase) {
+      claseRenderizadaActual = null;
       pintarModuloNoEncontrado(modulo.id);
       return;
     }
@@ -1735,6 +1882,260 @@
 
     document.title =
       clase.titulo + " · Semana " + modulo.semana + " — " + RUTA.meta.titulo;
+
+    const bannerMentorModuloHtml = esMentor
+      ? `
+        <div class="banner-vista-mentor" role="status">
+          <span>🧑‍🏫 Vista de mentor</span>
+          <button
+            type="button"
+            id="boton-toggle-vista-estudiante-modulo"
+            class="boton boton-sutil"
+            aria-pressed="${verComoEstudianteMentor ? "true" : "false"}"
+          >
+            ${verComoEstudianteMentor ? "👁 Ver como estudiante (activo · volver)" : "👁 Ver como estudiante"}
+          </button>
+        </div>
+      `
+      : "";
+
+    const pillProgresoTopHtml = esEstudiante
+      ? `<span id="modulo-porcentaje-pill" class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
+           ${avance.porcentaje}% completado
+         </span>`
+      : "";
+
+    const barraProgresoTopHtml = esEstudiante
+      ? `
+        <div
+          class="barra-progreso curso-barra-progreso-top"
+          role="progressbar"
+          aria-label="Progreso de Semana ${APP.escaparHtml(modulo.semana)}"
+          aria-valuenow="${avance.porcentaje}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div id="modulo-barra-progreso-relleno" class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
+        </div>
+      `
+      : "";
+
+    const barraSupInternaHtml = `
+      <div class="curso-barra-izq">
+        <a class="enlace-volver" href="index.html">← Mapa de la ruta</a>
+        <span class="curso-modulo-resumen-top">
+          <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
+          Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
+        </span>
+      </div>
+      <div class="curso-barra-der">
+        ${pillProgresoTopHtml}
+        <button
+          type="button"
+          class="boton boton-sutil boton-abrir-clases"
+          id="boton-abrir-clases"
+          aria-expanded="${drawerAbierto ? "true" : "false"}"
+          aria-controls="panel-sidebar-clases"
+        >☰ Clases del módulo</button>
+      </div>
+      ${barraProgresoTopHtml}
+    `;
+
+    // =========================================================================
+    // RUTA DE VIDEO CON SHELL PERSISTENTE (nunca desmonta ni recarga el iframe)
+    // =========================================================================
+    const esVideoVisible = !bloqueadoPorProgresion && clase.tipo === "video" && Boolean(clase.video);
+
+    if (esVideoVisible) {
+      const avisoOpcionalHtml = clase.opcional
+        ? `<div class="alerta alerta-info alerta-compacta" role="status" style="margin-bottom: 0.9rem;">
+             <span class="alerta-icono" aria-hidden="true">ℹ️</span>
+             <div class="alerta-cuerpo">
+               <p class="alerta-mensaje">Esta clase es opcional: no cuenta para tu progreso</p>
+             </div>
+           </div>`
+        : "";
+      const avisoArranqueHtml = construirAvisoArranqueM0(modulo, datosProgreso, estadoSesion);
+      const sidebarHtml = construirSidebarCurso(modulo, clase, datosProgreso, estadoSesion);
+      const despuesVideoHtml = construirBloqueDespuesDelVideoHtml(
+        modulo,
+        clase,
+        estado,
+        datosProgreso,
+        estadoSesion
+      );
+
+      const hostVivo = document.getElementById("reproductor-yt-host");
+      const reutilizaMismoVideo = Boolean(
+        shellVideoMontado &&
+          hostVivo &&
+          CLASES.debeReutilizarReproductor(claseRenderizadaActual, clase)
+      );
+
+      if (reutilizaMismoVideo) {
+        const cambioDeClase = !claseRenderizadaActual || claseRenderizadaActual.id !== clase.id;
+
+        const slotBanner = document.getElementById("slot-banner-mentor");
+        const slotBarra = document.getElementById("curso-barra-superior");
+        const slotSidebar = document.getElementById("slot-sidebar-curso");
+        const slotArranque = document.getElementById("slot-aviso-arranque");
+        const slotOpc = document.getElementById("slot-aviso-opcional");
+        const slotDespues = document.getElementById("slot-despues-video");
+        const avisoFin = document.getElementById("aviso-fin-clase");
+
+        if (slotBanner) slotBanner.innerHTML = bannerMentorModuloHtml;
+        if (slotBarra) slotBarra.innerHTML = barraSupInternaHtml;
+        if (slotSidebar) slotSidebar.innerHTML = sidebarHtml;
+        if (slotArranque) slotArranque.innerHTML = avisoArranqueHtml;
+        if (slotOpc) slotOpc.innerHTML = avisoOpcionalHtml;
+        if (slotDespues) slotDespues.innerHTML = despuesVideoHtml;
+
+        if (cambioDeClase) {
+          if (avisoFin) {
+            avisoFin.hidden = true;
+            avisoFin.textContent = "";
+          }
+          prepararEstadoVisualizacionParaClase(modulo, clase);
+
+          if (reproductorYTActual && typeof reproductorYTActual.seekTo === "function") {
+            const inicioNuevo =
+              typeof clase.video.inicio === "number" && clase.video.inicio >= 0
+                ? Math.floor(clase.video.inicio)
+                : 0;
+            try {
+              reproductorYTActual.seekTo(inicioNuevo, true);
+              const ifr =
+                typeof reproductorYTActual.getIframe === "function"
+                  ? reproductorYTActual.getIframe()
+                  : null;
+              if (ifr) {
+                ifr.setAttribute("title", "Video: " + clase.titulo);
+              }
+            } catch (e) {
+              // Ignoramos errores transitorios del player.
+            }
+          } else {
+            // Respaldo sin YouTube IFrame API: actualizamos src del iframe simple (incluye end)
+            const iframeSimple = document.getElementById("iframe-video-clase");
+            if (iframeSimple) {
+              iframeSimple.setAttribute("src", CLASES.construirUrlEmbed(clase.video));
+              iframeSimple.setAttribute("title", "Video: " + clase.titulo);
+            }
+          }
+        }
+
+        claseRenderizadaActual = clase;
+        conectarEventos(modulo, clase);
+        if (ACCESO) {
+          ACCESO.conectarAccionesAcceso(contenedorPrincipal);
+        }
+        if (opts.moverFocoTitulo) {
+          const tituloEl = document.getElementById("titulo-clase-actual");
+          if (tituloEl && typeof tituloEl.focus === "function") {
+            tituloEl.focus();
+          }
+          APP.anunciar("Clase abierta: " + clase.titulo);
+        }
+        return;
+      }
+
+      // Montaje inicial de un video nuevo (o primer video): creamos el shell con nodos reales
+      destruirReproductorYT();
+      contenedorPrincipal.textContent = "";
+
+      const slotBanner = document.createElement("div");
+      slotBanner.id = "slot-banner-mentor";
+      slotBanner.innerHTML = bannerMentorModuloHtml;
+      contenedorPrincipal.appendChild(slotBanner);
+
+      const slotBarra = document.createElement("div");
+      slotBarra.id = "curso-barra-superior";
+      slotBarra.className = "curso-barra-superior";
+      slotBarra.innerHTML = barraSupInternaHtml;
+      contenedorPrincipal.appendChild(slotBarra);
+
+      const layoutEl = document.createElement("div");
+      layoutEl.className = "curso-layout";
+
+      const slotSidebar = document.createElement("div");
+      slotSidebar.id = "slot-sidebar-curso";
+      slotSidebar.innerHTML = sidebarHtml;
+      layoutEl.appendChild(slotSidebar);
+
+      const escenarioEl = document.createElement("div");
+      escenarioEl.className = "curso-escenario";
+
+      const slotArranque = document.createElement("div");
+      slotArranque.id = "slot-aviso-arranque";
+      slotArranque.innerHTML = avisoArranqueHtml;
+      escenarioEl.appendChild(slotArranque);
+
+      const articulo = document.createElement("article");
+      articulo.className = "clase-escenario-video";
+
+      const slotOpc = document.createElement("div");
+      slotOpc.id = "slot-aviso-opcional";
+      slotOpc.innerHTML = avisoOpcionalHtml;
+      articulo.appendChild(slotOpc);
+
+      const hostEl = document.createElement("div");
+      hostEl.className = "reproductor-marco";
+      hostEl.id = "reproductor-yt-host";
+
+      // Iframe de respaldo sin API (conserva `end` en la URL para que el tramo termine solo)
+      const iframeRespaldo = document.createElement("iframe");
+      iframeRespaldo.id = "iframe-video-clase";
+      iframeRespaldo.setAttribute("src", CLASES.construirUrlEmbed(clase.video));
+      iframeRespaldo.setAttribute("title", "Video: " + clase.titulo);
+      iframeRespaldo.setAttribute("loading", "lazy");
+      iframeRespaldo.setAttribute(
+        "allow",
+        "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+      );
+      iframeRespaldo.setAttribute("allowfullscreen", "");
+      hostEl.appendChild(iframeRespaldo);
+      articulo.appendChild(hostEl);
+
+      const avisoFinEl = document.createElement("div");
+      avisoFinEl.id = "aviso-fin-clase";
+      avisoFinEl.className = "alerta alerta-exito alerta-compacta";
+      avisoFinEl.setAttribute("role", "status");
+      avisoFinEl.hidden = true;
+      articulo.appendChild(avisoFinEl);
+
+      const slotDespues = document.createElement("div");
+      slotDespues.id = "slot-despues-video";
+      slotDespues.innerHTML = despuesVideoHtml;
+      articulo.appendChild(slotDespues);
+
+      escenarioEl.appendChild(articulo);
+      layoutEl.appendChild(escenarioEl);
+      contenedorPrincipal.appendChild(layoutEl);
+
+      shellVideoMontado = true;
+      claseRenderizadaActual = clase;
+
+      conectarEventos(modulo, clase);
+      if (ACCESO) {
+        ACCESO.conectarAccionesAcceso(contenedorPrincipal);
+      }
+      conectarReproductorYouTube(modulo, clase);
+
+      if (opts.moverFocoTitulo) {
+        const tituloEl = document.getElementById("titulo-clase-actual");
+        if (tituloEl && typeof tituloEl.focus === "function") {
+          tituloEl.focus();
+        }
+        APP.anunciar("Clase abierta: " + clase.titulo);
+      }
+      return;
+    }
+
+    // =========================================================================
+    // CLASES NO-VIDEO O BLOQUEADAS (render estándar)
+    // =========================================================================
+    destruirReproductorYT();
+    claseRenderizadaActual = bloqueadoPorProgresion ? null : clase;
 
     let escenarioHtml = "";
     if (bloqueoModProg.bloqueado) {
@@ -1792,65 +2193,11 @@
         construirContenidoClasePrincipal(modulo, clase, estado, avance, datosProgreso, estadoSesion);
     }
 
-    const bannerMentorModuloHtml = esMentor
-      ? `
-        <div class="banner-vista-mentor" role="status">
-          <span>🧑‍🏫 Vista de mentor</span>
-          <button
-            type="button"
-            id="boton-toggle-vista-estudiante-modulo"
-            class="boton boton-sutil"
-            aria-pressed="${verComoEstudianteMentor ? "true" : "false"}"
-          >
-            ${verComoEstudianteMentor ? "👁 Ver como estudiante (activo · volver)" : "👁 Ver como estudiante"}
-          </button>
-        </div>
-      `
-      : "";
-
-    const pillProgresoTopHtml = esEstudiante
-      ? `<span id="modulo-porcentaje-pill" class="etiqueta ${avance.terminado ? "etiqueta-primaria" : "etiqueta-neutra"}">
-           ${avance.porcentaje}% completado
-         </span>`
-      : "";
-
-    const barraProgresoTopHtml = esEstudiante
-      ? `
-        <div
-          class="barra-progreso curso-barra-progreso-top"
-          role="progressbar"
-          aria-label="Progreso de Semana ${APP.escaparHtml(modulo.semana)}"
-          aria-valuenow="${avance.porcentaje}"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <div id="modulo-barra-progreso-relleno" class="barra-progreso-relleno" style="width: ${avance.porcentaje}%;"></div>
-        </div>
-      `
-      : "";
-
     contenedorPrincipal.innerHTML = `
       ${bannerMentorModuloHtml}
 
       <div class="curso-barra-superior">
-        <div class="curso-barra-izq">
-          <a class="enlace-volver" href="index.html">← Mapa de la ruta</a>
-          <span class="curso-modulo-resumen-top">
-            <span aria-hidden="true">${APP.escaparHtml(modulo.emoji)}</span>
-            Semana ${APP.escaparHtml(modulo.semana)} · ${APP.escaparHtml(modulo.titulo)}
-          </span>
-        </div>
-        <div class="curso-barra-der">
-          ${pillProgresoTopHtml}
-          <button
-            type="button"
-            class="boton boton-sutil boton-abrir-clases"
-            id="boton-abrir-clases"
-            aria-expanded="${drawerAbierto ? "true" : "false"}"
-            aria-controls="panel-sidebar-clases"
-          >☰ Clases del módulo</button>
-        </div>
-        ${barraProgresoTopHtml}
+        ${barraSupInternaHtml}
       </div>
 
       <div class="curso-layout">
@@ -1864,9 +2211,6 @@
     conectarEventos(modulo, clase);
     if (ACCESO) {
       ACCESO.conectarAccionesAcceso(contenedorPrincipal);
-    }
-    if (!bloqueadoPorProgresion) {
-      conectarReproductorYouTube(modulo, clase);
     }
 
     if (opts.moverFocoTitulo) {
@@ -2635,6 +2979,8 @@
 
   window.RENDER_MODULO = {
     iniciar: iniciar,
+    irAClase: irAClase,
+    comprobarTickReproductor: comprobarTickReproductor,
     marcarClasesInicialesM0: marcarClasesInicialesM0,
     esUrlPullRequestValida: esUrlPullRequestValida,
     esUrlDemoValida: esUrlDemoValida

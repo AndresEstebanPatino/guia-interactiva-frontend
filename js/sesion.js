@@ -731,7 +731,34 @@
   // Sincronización inicial y escucha de onAuthStateChange
   // ===========================================================================
 
+  /**
+   * Determina si cambió de verdad la identidad o el rol de la sesión.
+   * TOKEN_REFRESHED o un SIGNED_IN repetido al volver a la pestaña con el
+   * mismo uid y el mismo rol devuelve `false` para evitar redibujar la página
+   * ni reiniciar reproductores de video.
+   */
+  function haCambiadoLaSesion(anterior, nueva) {
+    const a = anterior || {};
+    const n = nueva || {};
+    const uidA = a.sesion && a.sesion.user ? a.sesion.user.id : null;
+    const uidN = n.sesion && n.sesion.user ? n.sesion.user.id : null;
+    const rolA = a.perfil ? a.perfil.rol || null : null;
+    const rolN = n.perfil ? n.perfil.rol || null : null;
+    const cadA = Boolean(a.sesionCaducada);
+    const cadN = Boolean(n.sesionCaducada);
+    const cargA = Boolean(a.cargando);
+    const cargN = Boolean(n.cargando);
+    return uidA !== uidN || rolA !== rolN || cadA !== cadN || cargA !== cargN;
+  }
+
   async function actualizarEstadoConSesion(sesion) {
+    const estadoPrevio = {
+      cargando: estadoActual.cargando,
+      sesion: estadoActual.sesion,
+      perfil: estadoActual.perfil,
+      sesionCaducada: estadoActual.sesionCaducada
+    };
+
     if (sesion && sesion.user) {
       habiaSesionActiva = true;
       salioManualmente = false;
@@ -754,8 +781,11 @@
     }
 
     estadoActual.cargando = false;
-    pintarCabeceraSesion();
-    notificarCambio();
+
+    if (haCambiadoLaSesion(estadoPrevio, estadoActual)) {
+      pintarCabeceraSesion();
+      notificarCambio();
+    }
   }
 
   async function iniciar() {
@@ -809,6 +839,7 @@
     obtenerSesion: obtenerSesion,
     obtenerPerfil: obtenerPerfil,
     obtenerEstado: obtenerEstado,
+    haCambiadoLaSesion: haCambiadoLaSesion,
     suscribirse: suscribirse,
     esEntornoFile: esEntornoFile,
     marcarSesionCaducada: marcarSesionCaducada,
