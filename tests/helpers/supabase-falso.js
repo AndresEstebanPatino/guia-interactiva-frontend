@@ -75,6 +75,12 @@ function crearSupabaseFalso(config = {}) {
         if (f.tipo === "in") {
           return Array.isArray(f.valor) && f.valor.includes(fila[f.columna]);
         }
+        if (f.tipo === "lt") {
+          return fila[f.columna] !== undefined && fila[f.columna] !== null && fila[f.columna] < f.valor;
+        }
+        if (f.tipo === "gt") {
+          return fila[f.columna] !== undefined && fila[f.columna] !== null && fila[f.columna] > f.valor;
+        }
         return fila[f.columna] === f.valor;
       })
     );
@@ -141,6 +147,14 @@ function crearSupabaseFalso(config = {}) {
         consulta.filtros.push({ tipo: "in", columna, valor: clonar(lista) });
         return ejecutor;
       },
+      lt(columna, valor) {
+        consulta.filtros.push({ tipo: "lt", columna, valor });
+        return ejecutor;
+      },
+      gt(columna, valor) {
+        consulta.filtros.push({ tipo: "gt", columna, valor });
+        return ejecutor;
+      },
       order(columna, opciones = {}) {
         consulta.orden = { columna, opciones };
         return ejecutor;
@@ -165,7 +179,9 @@ function crearSupabaseFalso(config = {}) {
           datos: clonar(consulta.datos),
           opciones: clonar(consulta.opciones),
           onConflict: consulta.opciones ? consulta.opciones.onConflict : undefined,
-          filtros: clonar(consulta.filtros)
+          filtros: clonar(consulta.filtros),
+          limite: consulta.limite,
+          orden: clonar(consulta.orden)
         });
 
         const err = resolverError(consulta.tabla, consulta.operacion);

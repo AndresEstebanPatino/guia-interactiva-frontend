@@ -5283,3 +5283,387 @@ a.clase-sidebar-item:hover {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   CHAT DIRECTO, BANDEJA DE CONVERSACIONES Y MEJORAS DE MENSAJERÍA
+   Usa exclusivamente variables de css/tokens.css
+   ========================================================================== */
+
+.titulo-pagina-mensajes {
+  margin: 0 0 var(--esp-4);
+  font-size: var(--texto-2xl);
+  color: var(--texto);
+}
+
+.mensajes-layout,
+.mentor-mensajes-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-4);
+  align-items: start;
+}
+
+.mensajes-lista-panel,
+.mensajes-chat-panel,
+.mentor-msg-contexto {
+  background-color: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-l);
+  box-shadow: var(--sombra-1);
+  overflow: hidden;
+}
+
+.mensajes-chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+}
+
+.mensajes-cabecera-hilo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+  background-color: var(--superficie-2);
+}
+
+.mensajes-cabecera-identidad {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-width: 0;
+}
+
+.mensajes-hilo-titulo {
+  margin: 0;
+  font-size: var(--texto-md);
+  color: var(--texto);
+}
+
+.mensajes-expectativa {
+  margin: 2px 0 0;
+  font-size: var(--texto-xs);
+  color: var(--texto-suave);
+}
+
+/* Avatares apilados cuando hay más de un mentor */
+.avatares-apilados {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.avatares-apilados > * {
+  border: 2px solid var(--superficie);
+  margin-left: -10px;
+}
+
+.avatares-apilados > *:first-child {
+  margin-left: 0;
+}
+
+/* Lista de conversaciones */
+.conv-lista {
+  list-style: none;
+  margin: 0;
+  padding: var(--esp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  max-height: 620px;
+  overflow-y: auto;
+}
+
+.conv-item {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radio-m);
+  background-color: transparent;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transicion-rapida), border-color var(--transicion-rapida);
+}
+
+.conv-item:hover {
+  background-color: var(--superficie-2);
+}
+
+.conv-item-activa {
+  background-color: var(--primario-suave);
+  border-color: var(--primario);
+}
+
+.conv-item-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radio-pastilla);
+  background-color: var(--superficie-2);
+  color: var(--primario);
+  flex-shrink: 0;
+}
+
+.conv-item-avatar {
+  flex-shrink: 0;
+}
+
+.conv-item-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conv-item-fila-sup,
+.conv-item-fila-inf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+.conv-item-titulo {
+  font-size: var(--texto-xs);
+  color: var(--texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-item-hora {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.conv-item-preview {
+  font-size: var(--texto-xs);
+  color: var(--texto-suave);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-etiqueta-hilo {
+  font-size: 0.72rem;
+  padding: 1px var(--esp-2);
+}
+
+.conv-cargar-mas {
+  padding: var(--esp-3);
+  border-top: 1px solid var(--borde);
+  text-align: center;
+}
+
+/* Barra de herramientas de la bandeja del mentor */
+.mentor-msg-toolbar {
+  padding: var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.mentor-msg-toolbar-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+.mentor-msg-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1);
+}
+
+.nuevo-mensaje-popover {
+  padding: var(--esp-3);
+  border-radius: var(--radio-m);
+  background-color: var(--superficie-2);
+  border: 1px solid var(--borde);
+}
+
+.nuevo-mensaje-fila {
+  display: flex;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+
+.nuevo-mensaje-fila select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Panel lateral de contexto del estudiante en mentor.html */
+.mentor-msg-contexto {
+  padding: var(--esp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.mentor-ctx-perfil {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--esp-1);
+}
+
+.mentor-ctx-datos {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  border-top: 1px solid var(--borde);
+  border-bottom: 1px solid var(--borde);
+  padding: var(--esp-3) 0;
+}
+
+.mentor-ctx-datos dt {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+
+.mentor-ctx-datos dd {
+  margin: 0;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.ficha-cabecera-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+/* Mejoras del componente de chat compartido */
+.chat-panel-directo {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: var(--esp-4);
+}
+
+.chat-lista-wrap {
+  position: relative;
+}
+
+.chat-separador-dia {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: var(--esp-3) 0 var(--esp-2);
+}
+
+.chat-separador-dia span {
+  padding: 2px var(--esp-3);
+  border-radius: var(--radio-pastilla);
+  background-color: var(--superficie-2);
+  border: 1px solid var(--borde);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.chat-fila-agrupada {
+  margin-top: calc(var(--esp-1) * -1);
+}
+
+.chat-avatar-espaciador {
+  width: 32px;
+  height: 1px;
+  flex-shrink: 0;
+}
+
+.chat-enlace {
+  color: inherit;
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.chat-btn-nuevos {
+  position: absolute;
+  left: 50%;
+  bottom: var(--esp-3);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--radio-pastilla);
+  border: 1px solid var(--primario);
+  background-color: var(--primario);
+  color: var(--sobre-primario);
+  font: inherit;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  box-shadow: var(--sombra-2);
+  cursor: pointer;
+}
+
+/* Celular (< 768 px): alternancia lista <-> conversación */
+.solo-movil-chat {
+  display: inline-flex;
+}
+
+@media (max-width: 767px) {
+  .mensajes-layout:not(.mensajes-movil-en-chat) .mensajes-chat-panel,
+  .mentor-mensajes-layout:not(.mensajes-movil-en-chat) .mensajes-chat-panel,
+  .mentor-mensajes-layout .mentor-msg-contexto {
+    display: none;
+  }
+
+  .mensajes-layout.mensajes-movil-en-chat .mensajes-lista-panel,
+  .mentor-mensajes-layout.mensajes-movil-en-chat .mensajes-lista-panel {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .solo-movil-chat {
+    display: none;
+  }
+
+  .mensajes-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .mentor-mensajes-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .mentor-mensajes-layout .mentor-msg-contexto {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1120px) {
+  .mentor-mensajes-layout {
+    grid-template-columns: 310px minmax(0, 1fr) 240px;
+  }
+
+  .mentor-mensajes-layout .mentor-msg-contexto {
+    grid-column: auto;
+  }
+}

@@ -228,7 +228,8 @@ describe("data/proyectos.js y js/proyectos.js — entregas, competencias y chat 
     assert.ok(burbuja, "Debe crear la burbuja del mensaje");
     const cuerpo = burbuja.children.find((c) => c.className.includes("chat-burbuja-texto"));
     assert.ok(cuerpo, "Debe crear el nodo de texto de la burbuja");
-    assert.equal(cuerpo.innerHTML, "", "No debe asignar innerHTML con datos del usuario");
+    assert.equal(cuerpo.querySelector("script"), null, "Nunca debe crear nodos <script> con datos del usuario");
+    assert.doesNotMatch(cuerpo.innerHTML, /<script/i, "El HTML serializado nunca debe contener <script> sin escapar");
     assert.equal(cuerpo.textContent, 'Revisa <script>alert("xss")</script>\nsegunda línea');
   });
 

@@ -33,8 +33,10 @@
   let menuLocalAbierto = false;
   let drawerMovilAbierto = false;
   let pendientesMentorConteo = 0;
+  let noLeidosEstudianteConteo = 0;
   let timerSyncFade = null;
   let ultimoMentorUidContado = null;
+  let ultimoEstUidContado = null;
 
   function escapar(texto) {
     return String(texto === null || texto === undefined ? "" : texto)
@@ -55,9 +57,10 @@
   // 1. Función pura: enlaces de navegación según el rol (los 4 estados)
   // ===========================================================================
 
-  function enlacesPorRol(rol, paginaActual, pendientesMentor) {
+  function enlacesPorRol(rol, paginaActual, pendientesMentor, noLeidosMensajes) {
     const p = paginaActual || "";
     const nPend = typeof pendientesMentor === "number" && pendientesMentor > 0 ? pendientesMentor : 0;
+    const nMsg = typeof noLeidosMensajes === "number" && noLeidosMensajes > 0 ? noLeidosMensajes : 0;
 
     if (rol === "mentor") {
       return [
@@ -88,6 +91,13 @@
           href: "proyectos.html",
           icono: "martillo",
           activo: p === "proyectos" || p === "proyecto"
+        },
+        {
+          texto: "Mensajes",
+          href: "mensajes.html",
+          icono: "mensaje",
+          activo: p === "mensajes",
+          insignia: nMsg
         },
         {
           texto: "Competencias",
@@ -294,12 +304,16 @@
     if (!lista) {
       return;
     }
-    const enlaces = enlacesPorRol(rol, obtenerPaginaActual(), pendientesMentorConteo);
+    const enlaces = enlacesPorRol(rol, obtenerPaginaActual(), pendientesMentorConteo, noLeidosEstudianteConteo);
     lista.innerHTML = enlaces
       .map(function (item) {
+        const etiquetaInsignia =
+          item.texto === "Mensajes"
+            ? item.insignia + " mensajes sin leer"
+            : item.insignia + " por revisar";
         const insigniaHtml =
           item.insignia && item.insignia > 0
-            ? `<span class="nav-insignia" aria-label="${item.insignia} por revisar">${item.insignia > 9 ? "9+" : item.insignia}</span>`
+            ? `<span class="nav-insignia" aria-label="${etiquetaInsignia}">${item.insignia > 9 ? "9+" : item.insignia}</span>`
             : "";
         return `
           <li>
@@ -726,10 +740,14 @@
     }
     if (!drawer) return;
 
-    const enlaces = enlacesPorRol(rol, obtenerPaginaActual(), pendientesMentorConteo);
+    const enlaces = enlacesPorRol(rol, obtenerPaginaActual(), pendientesMentorConteo, noLeidosEstudianteConteo);
     const navHtml = enlaces
       .map(function (item) {
-        return `<li><a class="drawer-nav-enlace" href="${escapar(item.href)}"${item.activo ? ' aria-current="page"' : ""}>${svgIconoHtml(item.icono, 20)}<span>${escapar(item.texto)}</span></a></li>`;
+        const insHtml =
+          item.insignia && item.insignia > 0
+            ? `<span class="nav-insignia" style="margin-left:auto;">${item.insignia > 9 ? "9+" : item.insignia}</span>`
+            : "";
+        return `<li><a class="drawer-nav-enlace" href="${escapar(item.href)}"${item.activo ? ' aria-current="page"' : ""}>${svgIconoHtml(item.icono, 20)}<span>${escapar(item.texto)}</span>${insHtml}</a></li>`;
       })
       .join("");
 
@@ -803,6 +821,56 @@
     }
   }
 
+  async function cargarInsigniaMensajesEstudianteSiAplica(estadoSesion) {
+    if (!window.ACCESO || !window.ACCESO.esEstudiante(estadoSesion)) {
+      noLeidosEstudianteConteo = 0;
+      ultimoEstUidContado = null;
+      return;
+    }
+    const uid = estadoSesion.sesion && estadoSesion.sesion.user ? estadoSesion.sesion.user.id : null;
+    const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
+    if (!uid || !cliente || ultimoEstUidContado === uid) {
+      return;
+    }
+    ultimoEstUidContado = uid;
+    const resultados = await Promise.all([
+      cliente
+        .from("mensajes_entrega")
+        .select("estudiante_id, modulo_id, autor_id, creado_en")
+        .eq("estudiante_id", uid),
+      cliente
+        .from("lecturas_entrega")
+        .select("estudiante_id, modulo_id, leido_hasta")
+        .eq("usuario_id", uid)
+    ]);
+    const resMsg = resultados[0];
+    const resLec = resultados[1];
+    if (resMsg.error || !Array.isArray(resMsg.data)) {
+      return;
+    }
+    const lecturasMapa = {};
+    (Array.isArray(resLec.data) ? resLec.data : []).forEach(function (l) {
+      lecturasMapa[l.modulo_id] = l.leido_hasta;
+    });
+    let total = 0;
+    resMsg.data.forEach(function (m) {
+      if (m.autor_id === uid) return;
+      const lh = lecturasMapa[m.modulo_id];
+      if (!lh || Date.parse(m.creado_en || 0) > Date.parse(lh)) {
+        total += 1;
+      }
+    });
+    noLeidosEstudianteConteo = total;
+    pintarNavegacion("estudiante");
+  }
+
+  function actualizarInsigniaMensajes(cantidad) {
+    noLeidosEstudianteConteo = typeof cantidad === "number" && cantidad > 0 ? Math.floor(cantidad) : 0;
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const rol = window.ACCESO ? window.ACCESO.obtenerRol(estadoSesion) : "sin_sesion";
+    pintarNavegacion(rol);
+  }
+
   function pintar() {
     const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
     const rol = window.ACCESO ? window.ACCESO.obtenerRol(estadoSesion) : "sin_sesion";
@@ -829,8 +897,11 @@
         menuLocalAbierto = false;
         pintar();
         cargarInsigniaMentorSiAplica(estado);
+        cargarInsigniaMensajesEstudianteSiAplica(estado);
       });
-      cargarInsigniaMentorSiAplica(window.SESION.obtenerEstado());
+      const estadoInit = window.SESION.obtenerEstado();
+      cargarInsigniaMentorSiAplica(estadoInit);
+      cargarInsigniaMensajesEstudianteSiAplica(estadoInit);
     }
 
     if (window.PROGRESO && typeof window.PROGRESO.suscribirseSincronizacion === "function") {
@@ -922,6 +993,7 @@
     aplicarPreferenciaTema: aplicarPreferenciaTema,
     actualizarBarraProgresoFina: actualizarBarraProgresoFina,
     actualizarEstadoSyncDiscreto: actualizarEstadoSyncDiscreto,
+    actualizarInsigniaMensajes: actualizarInsigniaMensajes,
     svgIconoHtml: svgIconoHtml,
     pintar: pintar
   };

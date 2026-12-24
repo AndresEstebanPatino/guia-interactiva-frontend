@@ -74,6 +74,7 @@ function buscarEnArbol(raiz, selector, primero) {
 
 function textoRecursivo(nodo) {
   if (!nodo) return "";
+  if (nodo.nodeType === 3) return nodo.nodeValue || "";
   if (Array.isArray(nodo.children) && nodo.children.length > 0) {
     return (nodo._textoPropio || "") + nodo.children.map(textoRecursivo).join("");
   }
@@ -87,6 +88,12 @@ function serializarNodoHtml(nodo) {
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
+  if (nodo.nodeType === 3) {
+    return escaparTxt(nodo.nodeValue || "");
+  }
+  if (nodo.nodeType === 11) {
+    return (nodo.children || []).map(serializarNodoHtml).join("");
+  }
   const escaparAttr = (t) => escaparTxt(t).replace(/"/g, "&quot;");
   const tag = String(nodo.tagName || "div").toLowerCase();
   const partes = [];
@@ -212,6 +219,12 @@ function crearElementoMinimo(tag = "div", id = "") {
     },
     appendChild(hijo) {
       if (hijo) {
+        if (hijo.nodeType === 11 && Array.isArray(hijo.children)) {
+          const items = hijo.children.slice();
+          hijo.children = [];
+          items.forEach((h) => el.appendChild(h));
+          return hijo;
+        }
         if (hijo.parentNode && typeof hijo.parentNode.removeChild === "function") {
           hijo.parentNode.removeChild(hijo);
         }
@@ -360,6 +373,7 @@ async function crearEntorno(opciones = {}) {
     incluirMentor = false,
     incluirChat = false,
     incluirVistaProyectos = false,
+    incluirVistaMensajes = false,
     scripts = null,
     silenciarConsola = true
   } = opciones;
@@ -449,6 +463,48 @@ async function crearEntorno(opciones = {}) {
     },
     createElement(tag) {
       return crearElementoMinimo(tag);
+    },
+    createTextNode(texto) {
+      return {
+        nodeType: 3,
+        tagName: "#TEXT",
+        nodeValue: texto === null || texto === undefined ? "" : String(texto),
+        get textContent() {
+          return this.nodeValue;
+        },
+        set textContent(v) {
+          this.nodeValue = v === null || v === undefined ? "" : String(v);
+        },
+        parentNode: null,
+        children: []
+      };
+    },
+    createDocumentFragment() {
+      const frag = {
+        nodeType: 11,
+        tagName: "#FRAGMENT",
+        children: [],
+        get childNodes() {
+          return frag.children;
+        },
+        appendChild(hijo) {
+          if (hijo) {
+            hijo.parentNode = frag;
+            frag.children.push(hijo);
+          }
+          return hijo;
+        },
+        querySelector(sel) {
+          return buscarEnArbol(frag, sel, true);
+        },
+        querySelectorAll(sel) {
+          return buscarEnArbol(frag, sel, false);
+        },
+        get textContent() {
+          return textoRecursivo(frag);
+        }
+      };
+      return frag;
     },
     addEventListener(tipo, fn) {
       if (tipo === "DOMContentLoaded") {
@@ -576,6 +632,12 @@ async function crearEntorno(opciones = {}) {
       listaScripts.push("js/chat-entrega.js");
     }
     listaScripts.push("js/vista-proyectos.js");
+  }
+  if (!scripts && incluirVistaMensajes) {
+    if (!incluirChat && !incluirVistaProyectos) {
+      listaScripts.push("js/chat-entrega.js");
+    }
+    listaScripts.push("js/vista-mensajes.js");
   }
   if (!scripts && incluirMentor) {
     if (!incluirChat) {

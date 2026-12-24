@@ -20,4 +20,11 @@ const CONFIG_SUPABASE = {
   clavePublica: "sb_publishable_wb76Usu14nlPm0qPkR4wVQ_kYcDnEzJ"
 };
 
+/**
+ * Texto de expectativa mostrado al estudiante en la cabecera del chat directo.
+ * Puedes editarlo libremente aquí según tu disponibilidad como mentor.
+ */
+const TEXTO_TIEMPO_RESPUESTA = "Tu mentor responde normalmente en menos de 24 horas";
+
 window.CONFIG_SUPABASE = CONFIG_SUPABASE;
+window.TEXTO_TIEMPO_RESPUESTA = TEXTO_TIEMPO_RESPUESTA;

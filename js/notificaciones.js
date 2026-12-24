@@ -19,6 +19,7 @@
     "modulo.html",
     "proyectos.html",
     "proyecto.html",
+    "mensajes.html",
     "competencias.html",
     "bitacora.html",
     "mentor.html"

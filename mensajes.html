@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Mensajes directos con tu mentor y conversaciones de tus proyectos en Ruta Frontend.">
+  <meta name="theme-color" content="#1F5E43" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:site_name" content="Ruta Frontend · De Git a React">
+  <meta property="og:title" content="Mensajes — Ruta Frontend">
+  <meta property="og:description" content="Escribe directamente a tu mentor o revisa las conversaciones de tus proyectos.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+  <title>Mensajes — Ruta Frontend de Vacaciones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    try {
+      var temaGuardado = localStorage.getItem("ruta_frontend_tema_v1");
+      if (temaGuardado === "claro" || temaGuardado === "oscuro") {
+        document.documentElement.setAttribute("data-tema", temaGuardado);
+      }
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="enlace-saltar" href="#contenido-principal">Saltar al contenido principal</a>
+
+  <header id="cabecera-sitio" class="cabecera-sitio">
+    <div class="contenedor cabecera-contenido">
+      <a class="marca" href="index.html" aria-label="Ir al inicio de Ruta Frontend">
+        <span class="marca-icono" aria-hidden="true">
+          <svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#brujula"></use></svg>
+        </span>
+        <span class="marca-texto">
+          <strong>Ruta Frontend</strong>
+        </span>
+      </a>
+
+      <nav class="nav-principal" aria-label="Navegación principal">
+        <ul id="nav-principal-lista" class="nav-lista">
+          <li><a class="nav-enlace" href="index.html">Inicio</a></li>
+          <li><a class="nav-enlace" href="modulo.html?id=m0&amp;clase=m0-c00">Cómo funciona</a></li>
+        </ul>
+      </nav>
+
+      <div class="cabecera-utilidades">
+        <span id="indicador-sync-discreto" class="sync-discreto" hidden aria-live="polite"></span>
+        <div id="contenedor-notificaciones" class="cabecera-notificaciones"></div>
+        <div id="contenedor-sesion" class="cabecera-sesion"></div>
+      </div>
+    </div>
+    <div id="barra-progreso-cabecera-fino" class="barra-cabecera-fino" hidden></div>
+  </header>
+
+  <div id="aviso-file-protocolo" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>Para iniciar sesión abre la guía con Live Server o desde GitHub Pages</p>
+    </div>
+  </div>
+
+  <div id="aviso-sesion" class="aviso-sistema aviso-error-sesion" role="alert" hidden>
+    <div class="contenedor">
+      <p></p>
+    </div>
+  </div>
+
+  <div id="aviso-almacenamiento" class="aviso-sistema" role="status" hidden>
+    <div class="contenedor">
+      <p>Tu progreso no se podrá guardar en este navegador.</p>
+    </div>
+  </div>
+
+  <div id="zona-alertas-globales" class="contenedor zona-alertas-globales"></div>
+
+  <main id="contenido-principal" class="contenedor contenido-principal" tabindex="-1" data-pagina="mensajes">
+    <noscript>
+      <section class="tarjeta">
+        <h1>Activa JavaScript para ver tus mensajes</h1>
+        <p>Las conversaciones con tu mentor requieren JavaScript habilitado.</p>
+      </section>
+    </noscript>
+  </main>
+
+  <div id="anuncio-accesible" class="solo-lectores" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="pie-sitio">
+    <div class="contenedor pie-contenido">
+      <p>
+        <strong>Mensajes con tu mentor.</strong>
+        Pregunta tus dudas cuando te atasques o comparte cómo vas en la ruta.
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/alertas.js"></script>
+  <script src="js/toasts.js"></script>
+  <script src="js/sesion.js"></script>
+  <script src="js/acceso.js"></script>
+  <script src="data/ruta.js"></script>
+  <script src="data/clases.js"></script>
+  <script src="data/proyectos.js"></script>
+  <script src="js/clases.js"></script>
+  <script src="js/proyectos.js"></script>
+  <script src="js/progresion.js"></script>
+  <script src="js/progreso.js"></script>
+  <script src="js/cabecera.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/notificaciones.js"></script>
+  <script src="js/chat-entrega.js"></script>
+  <script src="js/vista-mensajes.js"></script>
+</body>
+</html>

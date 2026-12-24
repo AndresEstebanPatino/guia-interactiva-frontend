@@ -59,7 +59,7 @@ describe("Rediseño Entrega 1 — Bug #0, tokens, iconos SVG y cabecera por rol"
     assert.equal(navPend.includes("Mentor") || navPend.includes("Panel"), false);
 
     const navEst = Array.from(enlacesPorRol("estudiante", "proyectos"), (e) => e.texto);
-    assert.deepEqual(navEst, ["Inicio", "Clases", "Proyectos", "Competencias", "Bitácora"]);
+    assert.deepEqual(navEst, ["Inicio", "Clases", "Proyectos", "Mensajes", "Competencias", "Bitácora"]);
     assert.equal(navEst.includes("Mentor") || navEst.includes("Panel"), false);
 
     const navMentor = Array.from(enlacesPorRol("mentor", "mentor", 3), (e) => e.texto);

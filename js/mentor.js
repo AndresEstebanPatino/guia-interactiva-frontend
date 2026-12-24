@@ -53,7 +53,7 @@
   };
 
   let ocultosPendientes = {};
-  let pestanaPrincipal = "entregas"; // "entregas" | "estudiantes"
+  let pestanaPrincipal = "entregas"; // "entregas" | "estudiantes" | "mensajes"
   let filtroBandeja = "enviada"; // "enviada" | "en_revision" | "cambios" | "aprobada" | "todas"
   let filtroProyecto = null; // ej. "m2" cuando viene de mentor.html?proyecto=m2
   let entregaActiva = null; // { estudianteId, moduloId } | null
@@ -63,6 +63,20 @@
   let yaCargoConUid = null;
   let instanciaChatMentor = null;
   let entregaRecienEnRevision = null; // "estId::modId" cuando acaba de pasar de enviada → en_revision
+
+  // Estado de la bandeja unificada de mensajes del mentor (pestaña Mensajes)
+  const LIMITE_BANDEJA_MENSAJES = 500;
+  let mensajesBandeja = [];
+  let lecturasBandejaLista = [];
+  let bandejaMensajesCargada = false;
+  let cargandoMasMensajes = false;
+  let ultimoCreadoEnBandeja = null;
+  let hayMasMensajesBandeja = false;
+  let filtroMensajes = "todas"; // "todas" | "directos" | "proyectos" | "sin_leer"
+  let busquedaMensajes = "";
+  let conversacionActivaMentor = null; // { estudianteId, hilo } | null
+  let selectorNuevoMensajeAbierto = false;
+  let vistaMovilChatMentor = false;
 
   function formatearFechaCorta(iso) {
     if (!iso) {
@@ -106,26 +120,46 @@
     const params = new URLSearchParams(window.location.search);
     const est = (params.get("estudiante") || "").trim();
     const proy = (params.get("proyecto") || "").trim();
+    const chat = (params.get("chat") || "").trim();
+    const pestana = (params.get("pestana") || "").trim();
     return {
       estudianteId: est || null,
-      moduloId: proy || null
+      moduloId: proy || null,
+      chat: chat || null,
+      pestana: pestana || null
     };
   }
 
-  function actualizarUrlMentor(estId, modId) {
+  function actualizarUrlMentor(estId, modId, chatHilo) {
     if (!window.history || typeof window.history.pushState !== "function") {
       return;
     }
     let url = "mentor.html";
-    if (estId && modId) {
-      url = "mentor.html?estudiante=" + encodeURIComponent(estId) + "&proyecto=" + encodeURIComponent(modId);
+    if (estId && chatHilo) {
+      url =
+        "mentor.html?estudiante=" +
+        encodeURIComponent(estId) +
+        "&chat=" +
+        encodeURIComponent(chatHilo);
+    } else if (estId && modId) {
+      url =
+        "mentor.html?estudiante=" +
+        encodeURIComponent(estId) +
+        "&proyecto=" +
+        encodeURIComponent(modId);
     } else if (estId) {
       url = "mentor.html?estudiante=" + encodeURIComponent(estId);
     } else if (modId) {
       url = "mentor.html?proyecto=" + encodeURIComponent(modId);
+    } else if (pestanaPrincipal === "mensajes") {
+      url = "mentor.html?pestana=mensajes";
     }
     try {
-      window.history.pushState({ estudianteId: estId || null, moduloId: modId || null }, "", url);
+      window.history.pushState(
+        { estudianteId: estId || null, moduloId: modId || null, chat: chatHilo || null },
+        "",
+        url
+      );
     } catch (error) {
       // Ignoramos en entornos restringidos.
     }
@@ -364,7 +398,19 @@
 
       // Resolver vista inicial desde la URL
       const desdeUrl = leerParametrosMentorUrl();
-      if (desdeUrl.estudianteId && desdeUrl.moduloId) {
+      if (desdeUrl.estudianteId && desdeUrl.chat) {
+        pestanaPrincipal = "mensajes";
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        conversacionActivaMentor = { estudianteId: desdeUrl.estudianteId, hilo: desdeUrl.chat };
+        vistaMovilChatMentor = true;
+        await cargarBandejaMensajesMentor();
+      } else if (desdeUrl.pestana === "mensajes") {
+        pestanaPrincipal = "mensajes";
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        await cargarBandejaMensajesMentor();
+      } else if (desdeUrl.estudianteId && desdeUrl.moduloId) {
         entregaActiva = { estudianteId: desdeUrl.estudianteId, moduloId: desdeUrl.moduloId };
         fichaEstudianteId = null;
         pestanaPrincipal = "entregas";
@@ -388,6 +434,92 @@
     } finally {
       datosPanel.cargandoDatos = false;
       pintarPanel();
+    }
+  }
+
+  /**
+   * Carga la bandeja unificada de mensajes del mentor con máximo 2 consultas:
+   * 1) `mensajes_entrega` ordenado por `creado_en desc` con límite 500 (o
+   *    paginado con `.lt("creado_en", antesDe)` para "Cargar conversaciones anteriores").
+   * 2) `lecturas_entrega` del mentor (solo en la carga inicial).
+   */
+  async function cargarBandejaMensajesMentor(opciones) {
+    const opts = opciones || {};
+    const cliente = window.SESION ? window.SESION.obtenerCliente() : null;
+    const estadoSesion = window.SESION ? window.SESION.obtenerEstado() : null;
+    const miUid = estadoSesion && estadoSesion.sesion && estadoSesion.sesion.user
+      ? estadoSesion.sesion.user.id
+      : null;
+    if (!cliente || !miUid) {
+      return { mensajesNuevos: [], ultimoCreadoEn: null, hayMas: false };
+    }
+
+    const limite = typeof opts.limite === "number" && opts.limite > 0 ? opts.limite : LIMITE_BANDEJA_MENSAJES;
+    const antesDe = opts.antesDe || null;
+
+    let consultaMsg = cliente
+      .from("mensajes_entrega")
+      .select("id, estudiante_id, modulo_id, autor_id, texto, creado_en");
+
+    if (antesDe) {
+      consultaMsg = consultaMsg.lt("creado_en", antesDe);
+    }
+    consultaMsg = consultaMsg.order("creado_en", { ascending: false }).limit(limite);
+
+    cargandoMasMensajes = true;
+    try {
+      let resMsg;
+      let resLec = null;
+      if (!antesDe) {
+        const resultados = await Promise.all([
+          consultaMsg,
+          cliente
+            .from("lecturas_entrega")
+            .select("usuario_id, estudiante_id, modulo_id, leido_hasta")
+            .eq("usuario_id", miUid)
+        ]);
+        resMsg = resultados[0];
+        resLec = resultados[1];
+      } else {
+        resMsg = await consultaMsg;
+      }
+
+      const nuevos = !resMsg.error && Array.isArray(resMsg.data) ? resMsg.data : [];
+      if (!antesDe) {
+        mensajesBandeja = nuevos.slice();
+        if (resLec && !resLec.error && Array.isArray(resLec.data)) {
+          lecturasBandejaLista = resLec.data.slice();
+          resLec.data.forEach(function (l) {
+            datosPanel.lecturasMentor[l.estudiante_id + "::" + l.modulo_id] = l.leido_hasta;
+          });
+        }
+      } else {
+        const idsExistentes = new Set(
+          mensajesBandeja.map(function (m) {
+            return m.id;
+          })
+        );
+        nuevos.forEach(function (m) {
+          if (!idsExistentes.has(m.id)) {
+            mensajesBandeja.push(m);
+            idsExistentes.add(m.id);
+          }
+        });
+      }
+
+      bandejaMensajesCargada = true;
+      hayMasMensajesBandeja = nuevos.length >= limite;
+      if (nuevos.length > 0) {
+        ultimoCreadoEnBandeja = nuevos[nuevos.length - 1].creado_en || ultimoCreadoEnBandeja;
+      }
+
+      return {
+        mensajesNuevos: nuevos,
+        ultimoCreadoEn: ultimoCreadoEnBandeja,
+        hayMas: hayMasMensajesBandeja
+      };
+    } finally {
+      cargandoMasMensajes = false;
     }
   }
 
@@ -1454,20 +1586,31 @@
       ${avisoCambiosAntiguosHtml}
 
       <section class="tarjeta ficha-estudiante-cabecera" aria-labelledby="titulo-ficha-estudiante">
-        <div class="pendiente-info">
-          ${construirAvatar(est, true)}
-          <div class="pendiente-datos">
-            <h2 id="titulo-ficha-estudiante" style="margin: 0;">${APP.escaparHtml(nombreMostrar)}</h2>
-            <div class="pendiente-meta">
-              ${construirEnlaceGithub(est)}
-              <span aria-hidden="true">·</span>
-              <span>Alta: ${APP.escaparHtml(formatearFechaDia(est.creado_en))}</span>
-              <span aria-hidden="true">·</span>
-              <span class="${actividad.inactivoMasDe3Dias ? "texto-alerta-inactividad" : ""}">
-                ${actividad.inactivoMasDe3Dias ? "⚠️ " : ""}Última actividad: ${APP.escaparHtml(textoUltimaAct)}
-              </span>
+        <div class="ficha-cabecera-fila">
+          <div class="pendiente-info">
+            ${construirAvatar(est, true)}
+            <div class="pendiente-datos">
+              <h2 id="titulo-ficha-estudiante" style="margin: 0;">${APP.escaparHtml(nombreMostrar)}</h2>
+              <div class="pendiente-meta">
+                ${construirEnlaceGithub(est)}
+                <span aria-hidden="true">·</span>
+                <span>Alta: ${APP.escaparHtml(formatearFechaDia(est.creado_en))}</span>
+                <span aria-hidden="true">·</span>
+                <span class="${actividad.inactivoMasDe3Dias ? "texto-alerta-inactividad" : ""}">
+                  ${actividad.inactivoMasDe3Dias ? "⚠️ " : ""}Última actividad: ${APP.escaparHtml(textoUltimaAct)}
+                </span>
+              </div>
             </div>
           </div>
+          <button
+            type="button"
+            class="boton boton-primario boton-sm"
+            id="boton-ficha-mensaje-directo"
+            data-mensaje-directo-est="${APP.escaparHtml(est.id)}"
+          >
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#mensaje"></use></svg>
+            <span>Enviar mensaje directo</span>
+          </button>
         </div>
 
         <div class="barra-pestanas-mentor" role="tablist" aria-label="Secciones de la ficha del estudiante" style="margin-top: 1rem;">
@@ -1476,6 +1619,290 @@
       </section>
 
       ${cuerpoTabHtml}
+    `;
+  }
+
+  // ===========================================================================
+  // Render 5: Bandeja unificada de conversaciones del mentor (Directos + Proyectos)
+  // ===========================================================================
+
+  function contarNoLeidosTotalesMentor(miUid) {
+    if (bandejaMensajesCargada && CHAT && typeof CHAT.agruparConversaciones === "function") {
+      return CHAT.agruparConversaciones(mensajesBandeja, lecturasBandejaLista, miUid).reduce(function (acc, c) {
+        return acc + (c.noLeidos || 0);
+      }, 0);
+    }
+    let total = 0;
+    Object.keys(datosPanel.mensajesPorHilo || {}).forEach(function (clave) {
+      const lista = datosPanel.mensajesPorHilo[clave] || [];
+      const leido = datosPanel.lecturasMentor[clave] || null;
+      total += PROYECTOS.contarNoLeidos(lista, leido, miUid);
+    });
+    return total;
+  }
+
+  function recortarPreview(texto, max) {
+    const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+    if (!limpio) return "Sin mensajes todavía";
+    return limpio.length > max ? limpio.slice(0, max - 1) + "…" : limpio;
+  }
+
+  function construirVistaMensajesMentor(miUid) {
+    const estudiantesAprobados = (datosPanel.perfiles || []).filter(function (p) {
+      return p && p.rol === "estudiante";
+    });
+
+    const todasConv =
+      CHAT && typeof CHAT.agruparConversaciones === "function"
+        ? CHAT.agruparConversaciones(mensajesBandeja, lecturasBandejaLista, miUid)
+        : [];
+
+    // Si el mentor abrió un hilo nuevo vacío ("Nuevo mensaje" o desde ficha), lo mostramos arriba.
+    const listaBase = todasConv.slice();
+    if (
+      conversacionActivaMentor &&
+      !listaBase.some(function (c) {
+        return (
+          c.estudianteId === conversacionActivaMentor.estudianteId &&
+          c.hilo === conversacionActivaMentor.hilo
+        );
+      })
+    ) {
+      listaBase.unshift({
+        clave: conversacionActivaMentor.estudianteId + "::" + conversacionActivaMentor.hilo,
+        estudianteId: conversacionActivaMentor.estudianteId,
+        hilo: conversacionActivaMentor.hilo,
+        esDirecto: conversacionActivaMentor.hilo === "directo",
+        ultimoMensaje: "",
+        ultimaFecha: null,
+        noLeidos: 0,
+        totalMensajes: 0
+      });
+    }
+
+    const consultaBusq = busquedaMensajes.trim().toLowerCase();
+    const filtradas = listaBase.filter(function (c) {
+      if (filtroMensajes === "directos" && !c.esDirecto) return false;
+      if (filtroMensajes === "proyectos" && c.esDirecto) return false;
+      if (filtroMensajes === "sin_leer" && !(c.noLeidos > 0)) return false;
+      if (consultaBusq) {
+        const p = datosPanel.perfilesPorId[c.estudianteId] || {};
+        const textoBusq = ((p.nombre || "") + " " + obtenerHandlePerfil(p)).toLowerCase();
+        if (textoBusq.indexOf(consultaBusq) === -1) return false;
+      }
+      return true;
+    });
+
+    const filtrosHtml = [
+      { id: "todas", texto: "Todas" },
+      { id: "directos", texto: "Directos" },
+      { id: "proyectos", texto: "Proyectos" },
+      { id: "sin_leer", texto: "Sin leer" }
+    ]
+      .map(function (f) {
+        const act = filtroMensajes === f.id;
+        return `<button type="button" class="filtro-chip${act ? " filtro-chip-activo" : ""}" data-filtro-msg="${f.id}" aria-pressed="${act ? "true" : "false"}">${f.texto}</button>`;
+      })
+      .join("");
+
+    const selectorNuevoHtml = selectorNuevoMensajeAbierto
+      ? `
+        <div class="nuevo-mensaje-popover">
+          <label class="campo-ayuda" for="select-estudiante-nuevo-msg">Elige un estudiante aprobado:</label>
+          <div class="nuevo-mensaje-fila">
+            <select id="select-estudiante-nuevo-msg" class="campo-texto">
+              <option value="">Selecciona…</option>
+              ${estudiantesAprobados
+                .map(function (e) {
+                  const nom = (e.nombre && e.nombre.trim()) || obtenerHandlePerfil(e);
+                  return `<option value="${APP.escaparHtml(e.id)}">${APP.escaparHtml(nom)} (@${APP.escaparHtml(obtenerHandlePerfil(e))})</option>`;
+                })
+                .join("")}
+            </select>
+            <button type="button" class="boton boton-primario boton-sm" id="btn-confirmar-nuevo-msg">Abrir</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    const itemsHtml =
+      filtradas.length === 0
+        ? `
+          <div class="estado-vacio" style="padding: var(--esp-6) var(--esp-4);">
+            <span class="estado-vacio-icono" aria-hidden="true">
+              <svg class="icono" width="20" height="20" aria-hidden="true"><use href="img/iconos.svg#mensaje"></use></svg>
+            </span>
+            <h3>Sin conversaciones</h3>
+            <p>No hay conversaciones que coincidan con este filtro.</p>
+          </div>
+        `
+        : `<ul class="conv-lista">
+            ${filtradas
+              .map(function (c) {
+                const est = datosPanel.perfilesPorId[c.estudianteId] || {};
+                const nombre = (est.nombre && est.nombre.trim()) || obtenerHandlePerfil(est);
+                const activa =
+                  conversacionActivaMentor &&
+                  conversacionActivaMentor.estudianteId === c.estudianteId &&
+                  conversacionActivaMentor.hilo === c.hilo;
+                const etiquetaTipo = c.esDirecto ? "Directo" : "Proyecto " + c.hilo;
+                const claseEtiqueta = c.esDirecto ? "etiqueta-primaria" : "etiqueta-neutra";
+                const hace = c.ultimaFecha ? PROYECTOS.formatearHaceCuanto(c.ultimaFecha) : "";
+                const insHtml =
+                  c.noLeidos > 0
+                    ? `<span class="nav-insignia" aria-label="${c.noLeidos} sin leer">${c.noLeidos > 9 ? "9+" : c.noLeidos}</span>`
+                    : "";
+
+                return `
+                  <li>
+                    <button
+                      type="button"
+                      class="conv-item${activa ? " conv-item-activa" : ""}"
+                      data-mentor-conv-est="${APP.escaparHtml(c.estudianteId)}"
+                      data-mentor-conv-hilo="${APP.escaparHtml(c.hilo)}"
+                      aria-current="${activa ? "true" : "false"}"
+                    >
+                      <span class="conv-item-avatar">${construirAvatar(est, false)}</span>
+                      <span class="conv-item-cuerpo">
+                        <span class="conv-item-fila-sup">
+                          <strong class="conv-item-titulo">${APP.escaparHtml(nombre)}</strong>
+                          <span class="conv-item-hora">${APP.escaparHtml(hace)}</span>
+                        </span>
+                        <span class="conv-item-fila-media">
+                          <span class="etiqueta ${claseEtiqueta} conv-etiqueta-hilo">${APP.escaparHtml(etiquetaTipo)}</span>
+                        </span>
+                        <span class="conv-item-fila-inf">
+                          <span class="conv-item-preview">${APP.escaparHtml(recortarPreview(c.ultimoMensaje, 58))}</span>
+                          ${insHtml}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                `;
+              })
+              .join("")}
+          </ul>`;
+
+    const botonCargarMasHtml = hayMasMensajesBandeja
+      ? `<div class="conv-cargar-mas">
+          <button type="button" class="boton boton-secundario boton-sm" id="btn-cargar-conv-anteriores"${cargandoMasMensajes ? " disabled" : ""}>
+            ${cargandoMasMensajes ? "Cargando…" : "Cargar conversaciones anteriores"}
+          </button>
+        </div>`
+      : "";
+
+    let zonaDerechaHtml = `
+      <div class="estado-vacio" style="min-height: 320px;">
+        <span class="estado-vacio-icono" aria-hidden="true">
+          <svg class="icono" width="24" height="24" aria-hidden="true"><use href="img/iconos.svg#mensaje"></use></svg>
+        </span>
+        <h3>Selecciona una conversación</h3>
+        <p>Elige un hilo de la lista o inicia un mensaje directo con cualquier estudiante aprobado.</p>
+      </div>
+    `;
+
+    let panelContextoHtml = "";
+
+    if (conversacionActivaMentor) {
+      const estAct = datosPanel.perfilesPorId[conversacionActivaMentor.estudianteId] || {};
+      const nombreAct = (estAct.nombre && estAct.nombre.trim()) || obtenerHandlePerfil(estAct);
+      const esDir = conversacionActivaMentor.hilo === "directo";
+      const subHilo = esDir ? "Mensaje directo" : "Proyecto " + conversacionActivaMentor.hilo;
+
+      zonaDerechaHtml = `
+        <div class="mensajes-cabecera-hilo">
+          <button type="button" class="boton-fantasma solo-movil-chat" id="btn-volver-bandeja-msg">
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#flecha-izquierda"></use></svg>
+            <span>Volver</span>
+          </button>
+          <div class="mensajes-cabecera-identidad">
+            ${construirAvatar(estAct, false)}
+            <div>
+              <h2 class="mensajes-hilo-titulo">${APP.escaparHtml(nombreAct)}</h2>
+              <p class="mensajes-expectativa">${APP.escaparHtml(subHilo)}</p>
+            </div>
+          </div>
+          ${
+            !esDir
+              ? `<button type="button" class="boton boton-secundario boton-sm" data-abrir-entrega-est="${APP.escaparHtml(conversacionActivaMentor.estudianteId)}" data-abrir-entrega-mod="${APP.escaparHtml(conversacionActivaMentor.hilo)}">Revisar entrega</button>`
+              : ""
+          }
+        </div>
+        <div id="mentor-bandeja-chat-contenedor"></div>
+      `;
+
+      // Panel lateral de contexto del estudiante (escritorio)
+      const datosEstCtx = construirProgresoLocalDeEstudiante(conversacionActivaMentor.estudianteId);
+      const avanceCtx = PROGRESO.calcularAvanceGlobal(RUTA.modulos, datosEstCtx);
+      const modCtx = MENTOR_DATOS.moduloActual(RUTA.modulos, datosEstCtx, PROGRESO);
+      const entMapCtx = datosPanel.entregasPorEst[conversacionActivaMentor.estudianteId] || {};
+      const pendientesCtx = Object.keys(entMapCtx).filter(function (k) {
+        return entMapCtx[k] && (entMapCtx[k].estado === "enviada" || entMapCtx[k].estado === "en_revision");
+      }).length;
+
+      panelContextoHtml = `
+        <aside class="mentor-msg-contexto" aria-label="Contexto del estudiante">
+          <div class="mentor-ctx-perfil">
+            ${construirAvatar(estAct, true)}
+            <strong>${APP.escaparHtml(nombreAct)}</strong>
+            ${construirEnlaceGithub(estAct)}
+          </div>
+          <dl class="mentor-ctx-datos">
+            <div>
+              <dt>Módulo actual</dt>
+              <dd>${APP.escaparHtml(modCtx ? modCtx.id + " · " + modCtx.titulo : "Ruta completada")}</dd>
+            </div>
+            <div>
+              <dt>Progreso</dt>
+              <dd>${avanceCtx.porcentaje} %</dd>
+            </div>
+            <div>
+              <dt>Entregas pendientes</dt>
+              <dd>${pendientesCtx}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            class="boton boton-secundario boton-sm"
+            style="width: 100%;"
+            data-abrir-ficha-est="${APP.escaparHtml(conversacionActivaMentor.estudianteId)}"
+          >Abrir ficha</button>
+        </aside>
+      `;
+    }
+
+    return `
+      <section class="mentor-mensajes-layout${vistaMovilChatMentor ? " mensajes-movil-en-chat" : ""}" aria-label="Bandeja de conversaciones">
+        <aside class="mensajes-lista-panel" aria-label="Lista de conversaciones del mentor">
+          <div class="mentor-msg-toolbar">
+            <div class="mentor-msg-toolbar-fila">
+              <h2 style="margin:0; font-size: var(--texto-md);">Conversaciones</h2>
+              <button type="button" class="boton boton-primario boton-sm" id="btn-nuevo-mensaje-mentor">
+                <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#editar"></use></svg>
+                <span>Nuevo mensaje</span>
+              </button>
+            </div>
+            ${selectorNuevoHtml}
+            <label class="solo-lectores" for="input-buscar-conv-mentor">Buscar estudiante por nombre</label>
+            <input
+              id="input-buscar-conv-mentor"
+              type="search"
+              class="campo-texto"
+              placeholder="Buscar por nombre…"
+              value="${APP.escaparHtml(busquedaMensajes)}"
+            >
+            <div class="mentor-msg-filtros" role="group" aria-label="Filtrar conversaciones">${filtrosHtml}</div>
+          </div>
+          ${itemsHtml}
+          ${botonCargarMasHtml}
+        </aside>
+
+        <div class="mensajes-chat-panel">
+          ${zonaDerechaHtml}
+        </div>
+
+        ${panelContextoHtml}
+      </section>
     `;
   }
 
@@ -1547,23 +1974,37 @@
       cuerpoHtml = construirFichaEstudiante();
     } else if (pestanaPrincipal === "entregas") {
       cuerpoHtml = construirBandejaEntregas(miUid);
+    } else if (pestanaPrincipal === "mensajes") {
+      cuerpoHtml = construirVistaMensajesMentor(miUid);
     } else {
       cuerpoHtml = construirVistaEstudiantes(miUid);
     }
 
+    const totalNoLeidosMentor = contarNoLeidosTotalesMentor(miUid);
+    const insigniaMsgMentorHtml =
+      totalNoLeidosMentor > 0
+        ? `<span class="nav-insignia" aria-label="${totalNoLeidosMentor} sin leer">${totalNoLeidosMentor > 9 ? "9+" : totalNoLeidosMentor}</span>`
+        : "";
+
     contenedorPrincipal.innerHTML = `
       <section class="hero" style="padding: 1.35rem 1.5rem;" aria-labelledby="titulo-panel-mentor">
-        <span class="etiqueta etiqueta-acento">🛡️ Panel privado del mentor</span>
+        <span class="etiqueta etiqueta-acento">Panel privado del mentor</span>
         <h1 id="titulo-panel-mentor" style="margin-top: 0.55rem;">Revisión de entregas y competencias</h1>
         <p style="margin-bottom: 0.85rem;">
           Bandeja de proyectos, validación por competencias y seguimiento en vivo de cada estudiante.
         </p>
         <div class="barra-pestanas-mentor" role="tablist" aria-label="Secciones del panel del mentor">
           <button type="button" role="tab" class="pestana-modulo-mentor${pestanaPrincipal === "entregas" && !entregaActiva && !fichaEstudianteId ? " pestana-modulo-activa" : ""}" data-tab-principal="entregas" aria-selected="${pestanaPrincipal === "entregas" ? "true" : "false"}">
-            📥 Entregas (${pendientesConteo} por revisar)
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#bandeja"></use></svg>
+            <span>Entregas (${pendientesConteo})</span>
           </button>
           <button type="button" role="tab" class="pestana-modulo-mentor${pestanaPrincipal === "estudiantes" && !entregaActiva ? " pestana-modulo-activa" : ""}" data-tab-principal="estudiantes" aria-selected="${pestanaPrincipal === "estudiantes" ? "true" : "false"}">
-            👥 Estudiantes
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#usuarios"></use></svg>
+            <span>Estudiantes</span>
+          </button>
+          <button type="button" role="tab" class="pestana-modulo-mentor${pestanaPrincipal === "mensajes" && !entregaActiva && !fichaEstudianteId ? " pestana-modulo-activa" : ""}" data-tab-principal="mensajes" aria-selected="${pestanaPrincipal === "mensajes" ? "true" : "false"}">
+            <svg class="icono icono-sm" width="16" height="16" aria-hidden="true"><use href="img/iconos.svg#mensaje"></use></svg>
+            <span>Mensajes</span>${insigniaMsgMentorHtml}
           </button>
         </div>
       </section>
@@ -1619,16 +2060,158 @@
       });
     });
 
-    // Pestañas principales (Entregas / Estudiantes)
+    // Pestañas principales (Entregas / Estudiantes / Mensajes)
     contenedorPrincipal.querySelectorAll("[data-tab-principal]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", async function () {
         pestanaPrincipal = btn.getAttribute("data-tab-principal");
         entregaActiva = null;
         fichaEstudianteId = null;
+        if (pestanaPrincipal === "mensajes") {
+          actualizarUrlMentor(null, null, null);
+          if (!bandejaMensajesCargada) {
+            await cargarBandejaMensajesMentor();
+          }
+          pintarPanel();
+          return;
+        }
         actualizarUrlMentor(null, filtroProyecto && pestanaPrincipal === "entregas" ? filtroProyecto : null);
         pintarPanel();
       });
     });
+
+    // Botón "Enviar mensaje directo" desde la ficha del estudiante
+    const btnDirectoFicha = document.getElementById("boton-ficha-mensaje-directo");
+    if (btnDirectoFicha) {
+      btnDirectoFicha.addEventListener("click", async function () {
+        const estId = btnDirectoFicha.getAttribute("data-mensaje-directo-est");
+        if (!estId) return;
+        pestanaPrincipal = "mensajes";
+        fichaEstudianteId = null;
+        entregaActiva = null;
+        conversacionActivaMentor = { estudianteId: estId, hilo: "directo" };
+        vistaMovilChatMentor = true;
+        actualizarUrlMentor(estId, null, "directo");
+        if (!bandejaMensajesCargada) {
+          await cargarBandejaMensajesMentor();
+        }
+        pintarPanel();
+      });
+    }
+
+    // Eventos de la bandeja unificada de mensajes del mentor
+    if (pestanaPrincipal === "mensajes" && !entregaActiva && !fichaEstudianteId) {
+      const btnNuevo = document.getElementById("btn-nuevo-mensaje-mentor");
+      if (btnNuevo) {
+        btnNuevo.addEventListener("click", function () {
+          selectorNuevoMensajeAbierto = !selectorNuevoMensajeAbierto;
+          pintarPanel();
+        });
+      }
+
+      const btnConfNuevo = document.getElementById("btn-confirmar-nuevo-msg");
+      if (btnConfNuevo) {
+        btnConfNuevo.addEventListener("click", function () {
+          const sel = document.getElementById("select-estudiante-nuevo-msg");
+          const estId = sel ? sel.value : "";
+          if (!estId) return;
+          selectorNuevoMensajeAbierto = false;
+          conversacionActivaMentor = { estudianteId: estId, hilo: "directo" };
+          vistaMovilChatMentor = true;
+          actualizarUrlMentor(estId, null, "directo");
+          pintarPanel();
+        });
+      }
+
+      const inputBusq = document.getElementById("input-buscar-conv-mentor");
+      if (inputBusq) {
+        inputBusq.addEventListener("input", function () {
+          busquedaMensajes = inputBusq.value || "";
+          pintarPanel();
+          const re = document.getElementById("input-buscar-conv-mentor");
+          if (re && typeof re.focus === "function") {
+            re.focus();
+            if (typeof re.setSelectionRange === "function") {
+              const len = re.value.length;
+              re.setSelectionRange(len, len);
+            }
+          }
+        });
+      }
+
+      contenedorPrincipal.querySelectorAll("[data-filtro-msg]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          filtroMensajes = btn.getAttribute("data-filtro-msg") || "todas";
+          pintarPanel();
+        });
+      });
+
+      contenedorPrincipal.querySelectorAll("[data-mentor-conv-est]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const estId = btn.getAttribute("data-mentor-conv-est");
+          const hilo = btn.getAttribute("data-mentor-conv-hilo") || "directo";
+          conversacionActivaMentor = { estudianteId: estId, hilo: hilo };
+          vistaMovilChatMentor = true;
+          actualizarUrlMentor(estId, hilo === "directo" ? null : null, hilo === "directo" ? "directo" : null);
+          pintarPanel();
+        });
+      });
+
+      const btnVolverMsg = document.getElementById("btn-volver-bandeja-msg");
+      if (btnVolverMsg) {
+        btnVolverMsg.addEventListener("click", function () {
+          vistaMovilChatMentor = false;
+          const layout = contenedorPrincipal.querySelector(".mentor-mensajes-layout");
+          if (layout) layout.classList.remove("mensajes-movil-en-chat");
+        });
+      }
+
+      const btnCargarMas = document.getElementById("btn-cargar-conv-anteriores");
+      if (btnCargarMas) {
+        btnCargarMas.addEventListener("click", async function () {
+          if (!ultimoCreadoEnBandeja || cargandoMasMensajes) return;
+          await cargarBandejaMensajesMentor({ antesDe: ultimoCreadoEnBandeja });
+          pintarPanel();
+        });
+      }
+
+      const contChatBandeja = document.getElementById("mentor-bandeja-chat-contenedor");
+      if (contChatBandeja && conversacionActivaMentor && CHAT) {
+        const estPerfil = datosPanel.perfilesPorId[conversacionActivaMentor.estudianteId];
+        instanciaChatMentor = CHAT.montarChat(contChatBandeja, {
+          estudianteId: conversacionActivaMentor.estudianteId,
+          hilo: conversacionActivaMentor.hilo,
+          miId: miUid,
+          rol: "mentor",
+          puedeEscribir: true,
+          perfilesMapa: datosPanel.perfilesPorId,
+          aliasEstudiante: obtenerHandlePerfil(estPerfil),
+          ocultarCabecera: true,
+          alLeer: function (eId, h) {
+            const ahoraIso = new Date().toISOString();
+            datosPanel.lecturasMentor[eId + "::" + h] = ahoraIso;
+            lecturasBandejaLista.push({
+              usuario_id: miUid,
+              estudiante_id: eId,
+              modulo_id: h,
+              leido_hasta: ahoraIso
+            });
+            if (window.NOTIFICACIONES && typeof window.NOTIFICACIONES.marcarLeidasPorPaginaActual === "function") {
+              window.NOTIFICACIONES.marcarLeidasPorPaginaActual();
+            }
+          },
+          alEnviar: function (texto) {
+            mensajesBandeja.unshift({
+              id: "local-" + Date.now(),
+              estudiante_id: conversacionActivaMentor.estudianteId,
+              modulo_id: conversacionActivaMentor.hilo,
+              autor_id: miUid,
+              texto: texto,
+              creado_en: new Date().toISOString()
+            });
+          }
+        });
+      }
+    }
 
     const btnRecargar = document.getElementById("boton-recargar-panel-mentor");
     if (btnRecargar) {
@@ -2001,7 +2584,23 @@
 
     window.addEventListener("popstate", async function () {
       const p = leerParametrosMentorUrl();
-      if (p.estudianteId && p.moduloId) {
+      if (p.estudianteId && p.chat) {
+        pestanaPrincipal = "mensajes";
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        conversacionActivaMentor = { estudianteId: p.estudianteId, hilo: p.chat };
+        vistaMovilChatMentor = true;
+        if (!bandejaMensajesCargada) {
+          await cargarBandejaMensajesMentor();
+        }
+      } else if (p.pestana === "mensajes") {
+        pestanaPrincipal = "mensajes";
+        entregaActiva = null;
+        fichaEstudianteId = null;
+        if (!bandejaMensajesCargada) {
+          await cargarBandejaMensajesMentor();
+        }
+      } else if (p.estudianteId && p.moduloId) {
         entregaActiva = { estudianteId: p.estudianteId, moduloId: p.moduloId };
         fichaEstudianteId = null;
         await cargarDetalleEntregaExtra(p.estudianteId, p.moduloId);
@@ -2024,19 +2623,26 @@
     }
   }
 
-  window.PANEL_MENTOR = {
+  const apiMentor = {
     iniciar: iniciar,
     cargarDatosDelPanel: cargarDatosDelPanel,
+    cargarBandejaMensajes: cargarBandejaMensajesMentor,
     abrirFichaEstudiante: abrirFichaEstudiante,
-    cambiarPestanaPrincipal: function (nombre) {
-      if (nombre === "entregas" || nombre === "estudiantes") {
+    cambiarPestanaPrincipal: async function (nombre) {
+      if (nombre === "entregas" || nombre === "estudiantes" || nombre === "mensajes") {
         pestanaPrincipal = nombre;
         entregaActiva = null;
         fichaEstudianteId = null;
+        if (nombre === "mensajes" && !bandejaMensajesCargada) {
+          await cargarBandejaMensajesMentor();
+        }
         pintarPanel();
       }
     }
   };
+
+  window.PANEL_MENTOR = apiMentor;
+  window.MENTOR_PANEL = apiMentor;
 
   iniciar();
 })();
